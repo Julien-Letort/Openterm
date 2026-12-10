@@ -21,6 +21,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -87,6 +88,15 @@ def stop(p: subprocess.Popen) -> None:
         pass
 
 
+def ui_is_openterm() -> bool:
+    """Vrai si le port de l'interface est déjà occupé par une interface OpenTerm."""
+    try:
+        with urllib.request.urlopen(f"http://localhost:{UI_PORT}/", timeout=2) as r:
+            return b"<title>OpenTerm</title>" in r.read()
+    except Exception:
+        return False
+
+
 def setup_python() -> None:
     if sys.version_info < (3, 10):
         fail(f"Python 3.10 ou plus est requis (version actuelle : {sys.version.split()[0]}).")
@@ -146,15 +156,27 @@ def main() -> None:
             signal.signal(getattr(signal, sig), _stop)
     setup_python()
     npm = setup_node()
+    # Vérifié avant de démarrer quoi que ce soit, pour ne rien laisser tourner en cas d'échec.
+    reuse_ui = ui_is_openterm()
+    if not reuse_ui and port_busy(UI_PORT):
+        fail(f"le port {UI_PORT} est occupé par un autre programme. "
+             + (f"Trouvez-le avec « netstat -ano | findstr :{UI_PORT} » puis « Stop-Process -Id <PID> »."
+                if WINDOWS else f"Trouvez-le avec « lsof -i :{UI_PORT} » puis « kill <PID> »."))
     api = start_backend()
-    info(f"Démarrage de l'interface : http://localhost:{UI_PORT}  (Ctrl+C pour tout arrêter)")
-    ui = spawn([npm, "run", "dev", "--", "--port", str(UI_PORT), "--open"], FRONTEND)
+    ui: subprocess.Popen | None = None
+    if reuse_ui:
+        # Interface restée ouverte d'un lancement précédent : elle relaie déjà vers le port 8000.
+        info(f"Interface déjà lancée sur http://localhost:{UI_PORT}, je la réutilise.")
+        webbrowser.open(f"http://localhost:{UI_PORT}")
+    else:
+        ui = spawn([npm, "run", "dev", "--", "--port", str(UI_PORT), "--open"], FRONTEND)
+    info(f"OpenTerm : http://localhost:{UI_PORT}  (Ctrl+C pour tout arrêter)")
     try:
         while True:
             if api and api.poll() is not None:
                 info("Le serveur de données s'est arrêté : lisez le message d'erreur ci-dessus.")
                 break
-            if ui.poll() is not None:
+            if ui and ui.poll() is not None:
                 break
             time.sleep(1)
     except KeyboardInterrupt:
