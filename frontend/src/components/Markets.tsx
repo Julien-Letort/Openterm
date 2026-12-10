@@ -2,16 +2,23 @@ import { api } from '../api'
 import { usePolling } from '../hooks'
 import { Panel, Status } from './Panel'
 import { QuoteRow } from './QuoteRow'
+import type { ScreenName } from '../commands'
+
+// Chaque groupe du panneau ouvre l'écran détaillé de sa classe d'actifs.
+const GROUP_SCREEN: Record<string, ScreenName | 'YCRV'> = {
+  INDICES: 'EQ', DEVISES: 'FX', 'MATIÈRES': 'CMDTY', TAUX: 'YCRV', CRYPTO: 'CRYPTO',
+}
 
 interface Props {
   active: boolean
   selected: string
   onSelect: (symbol: string) => void
+  onScreen: (name: ScreenName | 'YCRV') => void
   onFocus: () => void
   onSource: (src: string) => void
 }
 
-export function Markets({ active, selected, onSelect, onFocus, onSource }: Props) {
+export function Markets({ active, selected, onSelect, onScreen, onFocus, onSource }: Props) {
   const { data, error, loading } = usePolling(
     () => api.markets().then((r) => (onSource(r.source), r)),
     20_000,
@@ -24,7 +31,15 @@ export function Markets({ active, selected, onSelect, onFocus, onSource }: Props
         <table key={g.name} className="qtable">
           <thead>
             <tr>
-              <th>{g.name}</th>
+              <th>
+                {GROUP_SCREEN[g.name] ? (
+                  <button className="group-link" onClick={() => onScreen(GROUP_SCREEN[g.name])} title="Ouvrir l'écran détaillé">
+                    {g.name} ›
+                  </button>
+                ) : (
+                  g.name
+                )}
+              </th>
               <th>DERNIER</th>
               <th>VAR</th>
               <th>VAR %</th>

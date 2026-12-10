@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { parse, type Panel, type PeriodKey } from './commands'
+import { parse, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
 import { CommandBar } from './components/CommandBar'
 import { Chart } from './components/Chart'
 import { Description } from './components/Description'
@@ -8,6 +8,9 @@ import { Help } from './components/Help'
 import { Markets } from './components/Markets'
 import { News } from './components/News'
 import { Watchlist } from './components/Watchlist'
+import { AssetScreen } from './components/screens/AssetScreen'
+import { Compare } from './components/screens/Compare'
+import { YieldCurve } from './components/screens/YieldCurve'
 import { useClock, usePolling } from './hooks'
 
 const DEFAULT_WATCHLIST = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'TSLA', 'MC.PA', 'TTE.PA', 'AIR.PA', 'ASML.AS', 'SAP.DE']
@@ -35,6 +38,7 @@ export default function App() {
   const [newsSymbol, setNewsSymbol] = useState<string | null>('AAPL')
   const [period, setPeriod] = useState<PeriodKey>('1Y')
   const [panel, setPanel] = useState<Panel>('GP')
+  const [view, setViewState] = useState<View>({ kind: 'security' })
   const [watchlist, setWatchlist] = useState<string[]>(loadWatchlist)
   const [help, setHelp] = useState(false)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -46,7 +50,18 @@ export default function App() {
 
   const { data: quote } = usePolling(() => api.quotes([symbol]), 15_000, [symbol])
 
+  const setView = useCallback((v: View) => {
+    setViewState(v)
+    setPanel(v.kind === 'security' ? 'GP' : 'V')
+  }, [])
+  const openScreen = useCallback(
+    (name: ScreenName | 'YCRV') => setView(name === 'YCRV' ? { kind: 'curve', region: 'US' } : { kind: 'screen', name }),
+    [setView],
+  )
+
   const select = useCallback((s: string) => {
+    setViewState({ kind: 'security' })
+    setPanel('GP')
     setSymbol(s)
     setNewsSymbol(s)
   }, [])
@@ -76,8 +91,16 @@ export default function App() {
         break
       case 'load':
         if (cmd.symbol) select(cmd.symbol)
+        else setViewState({ kind: 'security' })
         if (cmd.period) setPeriod(cmd.period)
         setPanel(cmd.panel ?? 'GP')
+        break
+      case 'compare':
+        if (cmd.period) setPeriod(cmd.period)
+        setView({ kind: 'compare', symbols: cmd.symbols })
+        break
+      case 'view':
+        setView(cmd.view)
         break
       case 'error':
         if (cmd.message) flash(cmd.message, true)
@@ -89,24 +112,42 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const fkeys: Record<string, () => void> = {
         F1: () => setHelp((h) => !h),
-        F2: () => setPanel('GP'),
-        F3: () => setPanel('DES'),
+        F2: () => {
+          setViewState({ kind: 'security' })
+          setPanel('GP')
+        },
+        F3: () => {
+          setViewState({ kind: 'security' })
+          setPanel('DES')
+        },
         F4: () => setPanel('N'),
         F5: () => setPanel('MKT'),
+        F6: () => openScreen('EQ'),
+        F7: () => openScreen('FX'),
+        F8: () => openScreen('YCRV'),
+        F9: () => openScreen('CMDTY'),
+        F10: () => openScreen('CRYPTO'),
       }
       if (fkeys[e.key]) {
         e.preventDefault()
         fkeys[e.key]()
         return
       }
-      if (e.key === 'Escape') setHelp(false)
+      if (e.key === 'Escape') {
+        setHelp(false)
+        // Échap avec une ligne de commande vide : retour à la vue du titre.
+        if (!input.current?.value) {
+          setViewState({ kind: 'security' })
+          setPanel('GP')
+        }
+      }
       if (document.activeElement !== input.current && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         input.current?.focus()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [openScreen])
 
   const q = quote?.data[0]
   const src = source || quote?.source || ''
@@ -129,22 +170,50 @@ export default function App() {
         </span>
       </div>
 
-      <main className="grid">
+      <main className={`grid ${view.kind === 'security' ? '' : 'wide'}`}>
         <Markets
           active={panel === 'MKT'}
           selected={symbol}
           onSelect={select}
+          onScreen={openScreen}
           onFocus={() => setPanel('MKT')}
           onSource={setSource}
         />
-        <Chart
-          symbol={symbol}
-          period={period}
-          quote={q}
-          active={panel === 'GP'}
-          onPeriod={setPeriod}
-          onFocus={() => setPanel('GP')}
-        />
+        {view.kind === 'security' && (
+          <>
+            <Chart
+              symbol={symbol}
+              period={period}
+              quote={q}
+              active={panel === 'GP'}
+              onPeriod={setPeriod}
+              onFocus={() => setPanel('GP')}
+            />
+            <Description symbol={symbol} active={panel === 'DES'} onFocus={() => setPanel('DES')} />
+          </>
+        )}
+        {view.kind === 'compare' && (
+          <Compare
+            symbols={view.symbols}
+            period={period}
+            active={panel === 'V'}
+            onPeriod={setPeriod}
+            onRemove={(sym) => setView({ kind: 'compare', symbols: view.symbols.filter((x) => x !== sym) })}
+            onSelect={select}
+            onFocus={() => setPanel('V')}
+          />
+        )}
+        {view.kind === 'screen' && (
+          <AssetScreen name={view.name} active={panel === 'V'} onSelect={select} onFocus={() => setPanel('V')} />
+        )}
+        {view.kind === 'curve' && (
+          <YieldCurve
+            region={view.region}
+            active={panel === 'V'}
+            onRegion={(region: Region) => setView({ kind: 'curve', region })}
+            onFocus={() => setPanel('V')}
+          />
+        )}
         <Watchlist
           symbols={watchlist}
           active={panel === 'W'}
@@ -153,20 +222,24 @@ export default function App() {
           onRemove={(s) => setWatchlist((w) => w.filter((x) => x !== s))}
           onFocus={() => setPanel('W')}
         />
-        <Description symbol={symbol} active={panel === 'DES'} onFocus={() => setPanel('DES')} />
         <News symbol={newsSymbol} active={panel === 'N'} onFocus={() => setPanel('N')} />
       </main>
 
       <footer className="fkeys">
-        {[
-          ['F1', 'AIDE', () => setHelp(true)],
-          ['F2', 'GRAPHIQUE', () => setPanel('GP')],
-          ['F3', 'DESCRIPTION', () => setPanel('DES')],
-          ['F4', 'ACTUALITÉS', () => setPanel('N')],
-          ['F5', 'MARCHÉS', () => setPanel('MKT')],
-        ].map(([k, label, fn]) => (
-          <button key={k as string} onClick={fn as () => void}>
-            <span className="fk">{k as string}</span> {label as string}
+        {(
+          [
+            ['F1', 'AIDE', () => setHelp(true), false],
+            ['F2', 'TITRE', () => setView({ kind: 'security' }), view.kind === 'security'],
+            ['F4', 'ACTUALITÉS', () => setPanel('N'), false],
+            ['F6', 'ACTIONS', () => openScreen('EQ'), view.kind === 'screen' && view.name === 'EQ'],
+            ['F7', 'DEVISES', () => openScreen('FX'), view.kind === 'screen' && view.name === 'FX'],
+            ['F8', 'TAUX', () => openScreen('YCRV'), view.kind === 'curve'],
+            ['F9', 'MATIÈRES', () => openScreen('CMDTY'), view.kind === 'screen' && view.name === 'CMDTY'],
+            ['F10', 'CRYPTO', () => openScreen('CRYPTO'), view.kind === 'screen' && view.name === 'CRYPTO'],
+          ] as [string, string, () => void, boolean][]
+        ).map(([k, label, fn, on]) => (
+          <button key={k} onClick={fn} className={on ? 'on' : ''}>
+            <span className="fk">{k}</span> {label}
           </button>
         ))}
         <span className="disclaimer">Données différées · à titre indicatif · pas un conseil en investissement</span>

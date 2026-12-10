@@ -16,11 +16,13 @@ import os
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+
+import screens
 
 MODE = os.environ.get("TERMINAL_DATA", "auto").lower()
 
@@ -53,6 +55,13 @@ BASE_PRICES: dict[str, float] = {
     "NVDA": 140, "AMZN": 215, "GOOGL": 185, "META": 610, "TSLA": 380, "JPM": 245, "MC.PA": 640,
     "TTE.PA": 56, "AIR.PA": 165, "SAN.PA": 95, "BNP.PA": 62, "OR.PA": 350, "ASML.AS": 690, "SAP.DE": 250,
 }
+
+# Les écrans par classe d'actifs apportent leurs propres noms et prix simulés.
+for _spec in screens.SCREENS.values():
+    for _items in [items for _, items in _spec["groups"]] + ([_spec["heatmap"][1]] if "heatmap" in _spec else []):
+        for _sym, _label in _items:
+            NAMES.setdefault(_sym, _label)
+BASE_PRICES.update({k: v for k, v in screens.MOCK_BASES.items() if k not in BASE_PRICES})
 
 PERIOD_DAYS = {"1d": 1, "5d": 5, "1mo": 31, "3mo": 92, "6mo": 183, "ytd": 0, "1y": 365, "2y": 730, "5y": 1826, "max": 3650}
 
@@ -177,6 +186,17 @@ class MockProvider:
                            "la fiche réelle de la société.",
         }
 
+    def closes(self, symbols: list[str]) -> dict[str, screens.Series]:
+        cutoff = date.today() - timedelta(days=400)
+        out = {}
+        for s in symbols:
+            pts = [(date.fromisoformat(c["time"]), c["close"]) for c in self.history(s, "2y", "1d")]
+            out[s] = [p for p in pts if p[0] >= cutoff]
+        return out
+
+    def curve(self, region: str) -> dict:
+        return screens.build_curve(region, screens.mock_history(region), self.source)
+
     def news(self, symbol: str | None) -> list[dict]:
         topic = NAMES.get(symbol or "", symbol or "Marchés")
         rng = random.Random(_seed(topic, str(int(time.time() // 600))))
@@ -280,6 +300,27 @@ class LiveProvider:
             "description": info.get("longBusinessSummary") or "",
         }
 
+    def closes(self, symbols: list[str]) -> dict[str, screens.Series]:
+        start = (date.today() - timedelta(days=400)).isoformat()
+        df = self.yf.download(symbols, start=start, interval="1d", group_by="ticker",
+                              progress=False, auto_adjust=False, threads=True)
+        if df.empty:
+            raise RuntimeError("aucune donnée")
+        multi = getattr(df.columns, "nlevels", 1) > 1
+        out: dict[str, screens.Series] = {}
+        for s in symbols:
+            if multi and s not in df.columns.get_level_values(0):
+                continue
+            col = (df[s] if multi else df)["Close"].dropna()
+            out[s] = [(ts.date(), float(v)) for ts, v in col.items()]
+        if not any(out.values()):
+            raise RuntimeError("aucune clôture exploitable")
+        return out
+
+    def curve(self, region: str) -> dict:
+        hist = screens.fetch_us_history() if region == "US" else screens.fetch_eu_history()
+        return screens.build_curve(region, hist, screens.REGIONS[region]["source"])
+
     def news(self, symbol: str | None) -> list[dict]:
         items = self.yf.Ticker(symbol or "^GSPC").news or []
         out = []
@@ -328,6 +369,8 @@ if MODE in ("auto", "live"):
 BREAKER_FAILURES = 2
 BREAKER_SECONDS = 60
 LIVE_TIMEOUT = float(os.environ.get("TERMINAL_LIVE_TIMEOUT", "8"))
+# Les écrans téléchargent un an de données pour 20 à 30 symboles : on leur laisse plus de temps.
+SLOW_METHODS = {"closes": 30.0, "curve": 30.0}
 _pool = ThreadPoolExecutor(max_workers=8)
 # Un coupe-circuit par type de donnée : une panne des actualités ne doit pas couper les cours.
 _failures: dict[str, int] = {}
@@ -339,7 +382,7 @@ def fetch(method: str, *args: Any) -> tuple[Any, str]:
     use_live = live is not None and MODE != "mock" and (MODE == "live" or time.time() >= _open_until.get(method, 0))
     if use_live:
         try:
-            result = _pool.submit(getattr(live, method), *args).result(timeout=LIVE_TIMEOUT)
+            result = _pool.submit(getattr(live, method), *args).result(timeout=SLOW_METHODS.get(method, LIVE_TIMEOUT))
             _failures[method] = 0
             return result, live.source
         except Exception as exc:  # réseau coupé, symbole inconnu, quota…
@@ -408,3 +451,35 @@ def news(symbol: str | None = None) -> dict:
     data, src = cached(f"n:{sym}", 300, lambda: fetch("news", sym))
     data = sorted(data, key=lambda n: n["time"] or 0, reverse=True)[:30]
     return {"source": src, "data": data}
+
+
+@app.get("/api/screen/{name}")
+def screen(name: str) -> dict:
+    name = name.upper()
+    if name not in screens.SCREENS:
+        raise HTTPException(404, f"écran inconnu : {name} (écrans : {', '.join(screens.SCREENS)})")
+    data, src = cached(f"s:{name}", 300, lambda: fetch("closes", screens.screen_symbols(name)))
+    return {"source": src, **screens.build_screen(name, data)}
+
+
+@app.get("/api/curve")
+def curve(region: str = "US") -> dict:
+    region = region.upper()
+    if region not in screens.REGIONS:
+        raise HTTPException(400, f"région inconnue : {region} (US ou EU)")
+    data, src = cached(f"c:{region}", 1800, lambda: fetch("curve", region))
+    return data
+
+
+@app.get("/api/compare")
+def compare(symbols: str = Query(...), period: str = "1y", interval: str = "1d") -> dict:
+    syms = _symbols(symbols)[:6]
+    if period not in PERIOD_DAYS:
+        raise HTTPException(400, f"période inconnue : {period}")
+    histories, sources = {}, set()
+    for sym in syms:
+        data, src = cached(f"h:{sym}:{period}:{interval}", 60, lambda s=sym: fetch("history", s, period, interval))
+        histories[sym] = data
+        sources.add(src)
+    source = sources.pop() if len(sources) == 1 else "MIXTE"
+    return {"source": source, "series": screens.compare(histories, NAMES)}

@@ -6,9 +6,13 @@ const ROWS: [string, string][] = [
   ['TOP', 'Actualités générales des marchés'],
   ['ADD NVDA SAP.DE', 'Ajouter à la liste de suivi'],
   ['DEL NVDA', 'Retirer de la liste de suivi'],
+  ['AAPL MSFT 7203.T COMP', 'Comparer jusqu\u2019à 6 titres (performance en %), ex. ^FCHI ^GDAXI COMP 5Y'],
+  ['EQ · FX · CMDTY · CRYPTO', 'Écrans actions (indices, secteurs), devises, matières premières, crypto'],
+  ['YCRV · YCRV EU', 'Courbe des taux américaine · zone euro'],
   ['EURUSD=X · GC=F · ^FCHI', 'Devises, contrats à terme, indices'],
-  ['↑ / ↓ · Échap', 'Historique des commandes · effacer'],
-  ['F1 … F5', 'Aide · Graphique · Description · Actualités · Marchés'],
+  ['↑ / ↓ · Échap', 'Historique des commandes · effacer, puis revenir au titre'],
+  ['F1 … F5', 'Aide · Titre · Description · Actualités · Marchés'],
+  ['F6 … F10', 'Actions · Devises · Taux · Matières premières · Crypto'],
 ]
 
 export function Help({ onClose }: { onClose: () => void }) {

@@ -29,7 +29,14 @@ http://localhost:8000/api/status, qui doit renvoyer `{"mode":"auto",...}`.
 | `MC.PA DES` | Fiche société (`.PA` Paris, `.DE` Francfort, `.AS` Amsterdam, `.L` Londres) |
 | `TSLA N` / `TOP` | Actualités du titre / générales |
 | `ADD NVDA` / `DEL NVDA` | Liste de suivi (enregistrée dans le navigateur) |
-| `HELP`, F1–F5 | Aide, changement de panneau |
+| `AAPL MSFT 7203.T COMP` | Compare jusqu'à 6 titres, en % depuis le début de la période (`... COMP 5Y`) |
+| `EQ` · F6 | Actions : indices mondiaux et carte de chaleur des secteurs du S&P 500 |
+| `FX` · F7 | Devises : matrice des taux croisés et principales paires |
+| `YCRV` / `YCRV EU` · F8 | Courbe des taux américaine / zone euro, avec écarts sur 1 mois et 1 an |
+| `CMDTY` · F9 | Matières premières : énergie, métaux, agricoles |
+| `CRYPTO` · F10 | Crypto-actifs |
+| `Échap` | Revient à la vue du titre |
+| `HELP`, F1–F4 | Aide, titre, actualités |
 
 ## Données
 
@@ -41,15 +48,25 @@ http://localhost:8000/api/status, qui doit renvoyer `{"mode":"auto",...}`.
 - `mock` : données simulées uniquement, sans réseau.
 
 Le badge en haut à droite indique la source : `YAHOO` ou `SIMULÉ`.
+
+La courbe des taux vient directement des sources officielles, gratuites et sans clé :
+le Trésor américain (home.treasury.gov) et la Banque centrale européenne
+(data-api.ecb.europa.eu, courbe des emprunts d'État de la zone euro notés AAA).
+
+Les écrans par classe d'actifs se règlent dans `backend/screens.py` (dictionnaire `SCREENS`) :
+ajoutez une ligne `("SYMBOLE", "Nom affiché")` dans un groupe pour l'afficher.
 yfinance n'est pas une API officielle : réservez-le à un usage personnel.
 
 ## Architecture
 
 ```
 backend/app.py          FastAPI : /api/quotes /api/markets /api/history /api/profile /api/news
+                        /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
+backend/screens.py      contenu des écrans, performances, matrice des devises, courbe des taux
 frontend/src/App.tsx    mise en page, routage des commandes, touches F1–F5
 frontend/src/commands.ts analyseur de la ligne de commande
 frontend/src/components/ un composant par panneau (Markets, Chart, Watchlist, Description, News)
+frontend/src/components/screens/ écrans larges : AssetScreen, YieldCurve, Compare
 ```
 
 Pour ajouter une source (FRED, Finnhub, CoinGecko…), créez un fournisseur avec les mêmes

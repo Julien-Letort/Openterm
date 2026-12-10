@@ -84,3 +84,57 @@ export const api = {
   profile: (symbol: string) => get<Sourced<Profile>>(`/api/profile?symbol=${q(symbol)}`),
   news: (symbol?: string) => get<Sourced<NewsItem[]>>(`/api/news${symbol ? `?symbol=${q(symbol)}` : ''}`),
 }
+
+// --------------------------------------------------------------------------- écrans
+
+/** Performances en % ; null quand l'historique est trop court. */
+export interface ScreenRow {
+  symbol: string
+  name: string
+  price: number | null
+  d1?: number | null
+  w1?: number | null
+  m1?: number | null
+  ytd?: number | null
+  y1?: number | null
+  spark?: number[]
+  date?: string
+}
+
+export interface ScreenData {
+  source: string
+  name: string
+  title: string
+  groups: { name: string; rows: ScreenRow[] }[]
+  heatmap?: { name: string; rows: ScreenRow[] }
+  matrix?: { currencies: string[]; rate: (number | null)[][]; change: (number | null)[][] }
+}
+
+export interface CurvePoint {
+  tenor: string
+  years: number
+  value: number | null
+}
+
+export interface CurveData {
+  region: string
+  label: string
+  source: string
+  curves: { label: string; date: string; points: CurvePoint[] }[]
+  spreads: { name: string; now: number | null; m1: number | null; y1: number | null }[]
+}
+
+export interface CompareSeries {
+  symbol: string
+  name: string
+  points: { time: string | number; value: number }[]
+}
+
+export const screensApi = {
+  screen: (name: string) => get<ScreenData>(`/api/screen/${q(name)}`),
+  curve: (region: string) => get<CurveData>(`/api/curve?region=${q(region)}`),
+  compare: (symbols: string[], period: string, interval: string) =>
+    get<{ source: string; series: CompareSeries[] }>(
+      `/api/compare?symbols=${q(symbols.join(','))}&period=${q(period)}&interval=${q(interval)}`,
+    ),
+}

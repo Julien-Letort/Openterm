@@ -187,6 +187,9 @@ a:hover {
 .panel-right {
   margin-left: auto;
   color: var(--dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .panel-body {
@@ -520,4 +523,286 @@ a:hover {
   background: var(--amber);
   font-weight: 700;
   padding: 0 4px;
+}
+
+/* ---------------------------------------------------------------- vues larges (écrans, comparaison, courbe) */
+
+.grid.wide {
+  grid-template-areas:
+    'mkt view w'
+    'mkt view n';
+}
+.area-view {
+  grid-area: view;
+}
+@media (max-width: 1100px) {
+  .grid.wide {
+    grid-template-rows: 640px 320px 320px;
+    grid-template-areas:
+      'view view'
+      'mkt w'
+      'mkt n';
+  }
+}
+
+.note {
+  margin: 6px 8px;
+  font-size: 11px;
+}
+.note b {
+  color: var(--amber-dim);
+  font-weight: 500;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 4px 8px;
+  color: var(--text);
+}
+.legend i {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* tableaux de performances */
+.perf .group th {
+  position: static;
+  background: #0d0d0d;
+}
+.perf .group th:first-child {
+  color: var(--amber);
+}
+.perf th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.perf th.sortable:hover,
+.perf th.sorted {
+  color: #fff;
+}
+.perf td.hl {
+  background: rgba(255, 160, 40, 0.07);
+  font-weight: 700;
+}
+.perf .sym {
+  max-width: 200px;
+}
+.sparkcell {
+  text-align: right;
+  line-height: 0;
+}
+.screen {
+  padding-bottom: 4px;
+}
+
+/* carte de chaleur */
+.heatmap header,
+.fxm header {
+  padding: 6px 8px 4px;
+  color: var(--amber);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 2px;
+  padding: 0 8px 8px;
+}
+.tile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 6px;
+  padding: 6px 8px;
+  text-align: left;
+  color: #efefef;
+  border: 1px solid transparent;
+  border-radius: 2px;
+}
+.tile:hover {
+  border-color: #fff;
+}
+.tile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tile-val {
+  font-weight: 700;
+  font-size: 13px;
+}
+.tile-sym {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  color: rgba(239, 239, 239, 0.65);
+}
+
+/* matrice des devises */
+.fxm table {
+  border-collapse: separate;
+  border-spacing: 2px;
+  margin: 0 6px 8px;
+}
+.fxm th {
+  color: var(--amber-dim);
+  font-weight: 500;
+  padding: 2px 6px;
+}
+.fxm td {
+  padding: 3px 6px;
+  text-align: right;
+  color: #efefef;
+  min-width: 78px;
+  border-radius: 2px;
+}
+.fxm td.diag {
+  background: #0b0b0b;
+}
+.fx-rate {
+  display: block;
+}
+.fx-chg {
+  display: block;
+  font-size: 10px;
+  color: rgba(239, 239, 239, 0.75);
+}
+
+/* courbe des taux */
+.area-view .panel-body:has(.curve),
+.area-view .panel-body:has(.compare) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.curve,
+.compare {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.curve-chart {
+  flex: 1;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+}
+.curve-plot {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.curve-plot svg {
+  position: absolute;
+  inset: 0;
+}
+.grid-line {
+  stroke: #1d1d1d;
+}
+.axis {
+  fill: var(--dim);
+  font-size: 11px;
+  font-family: var(--mono);
+}
+.end-label {
+  fill: var(--text);
+  font-size: 11px;
+  font-family: var(--mono);
+}
+.hairline {
+  stroke: #777;
+  stroke-dasharray: 3 3;
+}
+.tip {
+  position: absolute;
+  pointer-events: none;
+  background: #0d0d0d;
+  border: 1px solid #444;
+  padding: 4px 8px;
+  min-width: 170px;
+}
+.tip-head {
+  color: var(--amber);
+  margin-bottom: 2px;
+}
+.tip-row i {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.tip-row b {
+  color: #fff;
+}
+.curve-tables {
+  flex: none;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.ctable td,
+.ctable th {
+  text-align: right;
+}
+.ctable td:first-child,
+.ctable th:first-child {
+  text-align: left;
+}
+.ctable .sep td {
+  border-top: 1px solid #222;
+}
+.stable {
+  width: auto;
+  margin-top: 6px;
+}
+
+/* comparaison */
+.compare .chart-box {
+  flex: 1;
+  min-height: 0;
+}
+.cmp-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cmp-item b {
+  min-width: 64px;
+  text-align: right;
+}
+.cmp-sym {
+  color: var(--amber);
+  font-weight: 700;
+  padding: 0;
+}
+.cmp-sym:hover {
+  text-decoration: underline;
+}
+.cmp-rm {
+  color: var(--dim);
+  padding: 0 2px;
+}
+.cmp-rm:hover {
+  color: var(--down);
+}
+.cmp-date {
+  margin-left: auto;
+}
+
+/* panneau Marchés : en-têtes cliquables, pied de page */
+.group-link {
+  color: var(--amber);
+  padding: 0;
+}
+.group-link:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+.fkeys button.on {
+  border-color: var(--amber);
+  background: #1a1408;
 }

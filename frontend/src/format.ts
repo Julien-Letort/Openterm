@@ -12,7 +12,9 @@ export function price(v: number | null | undefined): string {
 
 export function signed(v: number, digits = 2): string {
   const s = nf(digits, digits).format(Math.abs(v))
-  return (v > 0 ? '+' : v < 0 ? '-' : '') + s
+  // Pas de signe pour une valeur qui s'arrondit à zéro (évite « -0.00 »).
+  if (Number(s.replace(/,/g, '')) === 0) return s
+  return (v > 0 ? '+' : '-') + s
 }
 
 export function pct(v: number): string {
