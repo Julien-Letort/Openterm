@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Lanceur d'OpenTerm, pour Windows, macOS et Linux.
+
+    python start.py        (Windows : py start.py)
+
+1. Crée l'environnement Python (.venv) et installe les dépendances si besoin.
+2. Installe les dépendances de l'interface (npm install) si besoin.
+3. Démarre le serveur de données (port 8000) et vérifie qu'il répond.
+4. Démarre l'interface (port 5173) et ouvre le navigateur.
+Ctrl+C arrête tout.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BACKEND = ROOT / "backend"
+FRONTEND = ROOT / "frontend"
+VENV = ROOT / ".venv"
+WINDOWS = os.name == "nt"
+VENV_PY = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
+API_PORT = 8000
+UI_PORT = 5173
+STATUS_URL = f"http://127.0.0.1:{API_PORT}/api/status"
+
+
+def info(msg: str) -> None:
+    print(f"[openterm] {msg}", flush=True)
+
+
+def fail(msg: str) -> None:
+    print(f"\n[openterm] ERREUR : {msg}\n", file=sys.stderr, flush=True)
+    sys.exit(1)
+
+
+def run(cmd: list[str], cwd: Path, what: str) -> None:
+    info(f"{what}…")
+    if subprocess.call(cmd, cwd=cwd, shell=False) != 0:
+        fail(f"échec de l'étape « {what} » (commande : {' '.join(cmd)}).")
+
+
+def port_busy(port: int) -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def api_ok() -> bool:
+    try:
+        with urllib.request.urlopen(STATUS_URL, timeout=2) as r:
+            return "mode" in json.load(r)
+    except Exception:
+        return False
+
+
+def setup_python() -> None:
+    if sys.version_info < (3, 10):
+        fail(f"Python 3.10 ou plus est requis (version actuelle : {sys.version.split()[0]}).")
+    if not VENV_PY.exists():
+        info("Création de l'environnement Python (.venv)…")
+        if VENV.exists():
+            shutil.rmtree(VENV)  # environnement incomplet d'un essai précédent
+        if subprocess.call([sys.executable, "-m", "venv", str(VENV)]) != 0:
+            fail("impossible de créer .venv. Sous Debian/Ubuntu : sudo apt install python3-venv")
+    # On vérifie les imports plutôt que l'existence du dossier : une installation
+    # interrompue est ainsi réparée au lancement suivant.
+    if subprocess.call([str(VENV_PY), "-c", "import fastapi, uvicorn, yfinance"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+        run([str(VENV_PY), "-m", "pip", "install", "-r", str(BACKEND / "requirements.txt")], ROOT,
+            "Installation des dépendances Python")
+
+
+def setup_node() -> str:
+    npm = shutil.which("npm")
+    if not npm:
+        fail("Node.js (npm) est introuvable. Installez Node 20 ou plus : https://nodejs.org")
+    if not (FRONTEND / "node_modules" / ".bin").exists():
+        run([npm, "install"], FRONTEND, "Installation des dépendances de l'interface (npm install)")
+    return npm
+
+
+def start_backend() -> subprocess.Popen | None:
+    if api_ok():
+        info(f"Serveur de données déjà lancé sur le port {API_PORT}, je le réutilise.")
+        return None
+    if port_busy(API_PORT):
+        fail(f"le port {API_PORT} est occupé par un autre programme. Fermez-le puis relancez.")
+    info(f"Démarrage du serveur de données (port {API_PORT})…")
+    proc = subprocess.Popen([str(VENV_PY), "-m", "uvicorn", "app:app", "--host", "127.0.0.1",
+                             "--port", str(API_PORT)], cwd=BACKEND)
+    for _ in range(60):
+        if proc.poll() is not None:
+            fail("le serveur de données s'est arrêté au démarrage : lisez le message d'erreur juste au-dessus.")
+        if api_ok():
+            info("Serveur de données prêt.")
+            return proc
+        time.sleep(0.5)
+    proc.terminate()
+    fail(f"le serveur de données ne répond pas sur {STATUS_URL} après 30 s.")
+    return None
+
+
+def main() -> None:
+    os.chdir(ROOT)
+    setup_python()
+    npm = setup_node()
+    api = start_backend()
+    info(f"Démarrage de l'interface : http://localhost:{UI_PORT}  (Ctrl+C pour tout arrêter)")
+    ui = subprocess.Popen([npm, "run", "dev", "--", "--port", str(UI_PORT), "--open"], cwd=FRONTEND)
+    try:
+        while True:
+            if api and api.poll() is not None:
+                info("Le serveur de données s'est arrêté : lisez le message d'erreur ci-dessus.")
+                break
+            if ui.poll() is not None:
+                break
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for p in (ui, api):
+            if p and p.poll() is None:
+                p.terminate()
+        info("Arrêté.")
+
+
+if __name__ == "__main__":
+    main()

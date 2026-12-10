@@ -7,11 +7,18 @@ ligne de commande, graphiques en chandeliers, liste de suivi, fiche société, a
 
 Prérequis : Python 3.10+ et Node 20+.
 
-```bash
-./start.sh
-```
+| Système | Commande, depuis le dossier du projet |
+|---|---|
+| Windows | double-cliquez sur `start.bat`, ou `py start.py` |
+| macOS / Linux | `./start.sh`, ou `python3 start.py` |
 
-Le serveur tourne sur http://localhost:8000 et l'interface sur http://localhost:5173.
+Au premier lancement, le script installe les dépendances (une à deux minutes). Il démarre ensuite
+le serveur de données (http://localhost:8000), vérifie qu'il répond, puis ouvre l'interface
+(http://localhost:5173). `Ctrl+C` arrête tout.
+
+**Les panneaux affichent « serveur de données injoignable » ?** Le serveur Python ne tourne pas.
+Lisez le message affiché dans la fenêtre où vous avez lancé `start.py`. Vous pouvez aussi ouvrir
+http://localhost:8000/api/status, qui doit renvoyer `{"mode":"auto",...}`.
 
 ## Commandes
 

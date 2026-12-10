@@ -255,7 +255,11 @@ class LiveProvider:
         info = self.yf.Ticker(symbol).info or {}
         if not info or (not info.get("longName") and not info.get("shortName")):
             raise RuntimeError(f"profil introuvable pour {symbol}")
-        dy = info.get("dividendYield")
+        # Rendement en % : dividende annuel / cours. L'unité du champ « dividendYield »
+        # de Yahoo a changé selon les versions (0.004 ou 0.4), on ne s'y fie qu'en dernier recours.
+        rate = info.get("dividendRate")
+        px = info.get("currentPrice") or info.get("regularMarketPrice") or info.get("previousClose")
+        dy = rate / px * 100 if rate and px else info.get("dividendYield")
         return {
             "symbol": symbol,
             "name": info.get("longName") or info.get("shortName") or symbol,
@@ -267,8 +271,7 @@ class LiveProvider:
             "marketCap": info.get("marketCap"),
             "pe": info.get("trailingPE"),
             "forwardPe": info.get("forwardPE"),
-            # yfinance renvoie selon les versions 0.0045 ou 0.45 : on normalise en %.
-            "dividendYield": (dy * 100 if dy is not None and dy < 1 else dy),
+            "dividendYield": dy,
             "beta": info.get("beta"),
             "high52": info.get("fiftyTwoWeekHigh"),
             "low52": info.get("fiftyTwoWeekLow"),
