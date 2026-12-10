@@ -68,7 +68,11 @@ def cached(key: str, ttl: float, fn: Callable[[], Any]) -> Any:
     if hit and now - hit[0] < ttl:
         return hit[1]
     value = fn()
-    _cache[key] = (now, value)
+    stamp = now
+    # Repli simulé : on ne le garde que 15 s, pour revenir vite aux vraies données.
+    if isinstance(value, tuple) and len(value) == 2 and value[1] == "SIMULÉ" and MODE != "mock":
+        stamp = now - ttl + 15
+    _cache[key] = (stamp, value)
     return value
 
 
@@ -322,26 +326,26 @@ BREAKER_FAILURES = 2
 BREAKER_SECONDS = 60
 LIVE_TIMEOUT = float(os.environ.get("TERMINAL_LIVE_TIMEOUT", "8"))
 _pool = ThreadPoolExecutor(max_workers=8)
-_failures = 0
-_open_until = 0.0
+# Un coupe-circuit par type de donnée : une panne des actualités ne doit pas couper les cours.
+_failures: dict[str, int] = {}
+_open_until: dict[str, float] = {}
 
 
 def fetch(method: str, *args: Any) -> tuple[Any, str]:
     """Appelle le fournisseur live, puis retombe sur le simulé si nécessaire."""
-    global _failures, _open_until
-    use_live = live is not None and MODE != "mock" and (MODE == "live" or time.time() >= _open_until)
+    use_live = live is not None and MODE != "mock" and (MODE == "live" or time.time() >= _open_until.get(method, 0))
     if use_live:
         try:
             result = _pool.submit(getattr(live, method), *args).result(timeout=LIVE_TIMEOUT)
-            _failures = 0
+            _failures[method] = 0
             return result, live.source
         except Exception as exc:  # réseau coupé, symbole inconnu, quota…
             if MODE == "live":
                 raise HTTPException(502, f"source live indisponible : {exc}") from exc
-            _failures += 1
-            if _failures >= BREAKER_FAILURES:
-                _open_until = time.time() + BREAKER_SECONDS
-                _failures = 0
+            _failures[method] = _failures.get(method, 0) + 1
+            if _failures[method] >= BREAKER_FAILURES:
+                _open_until[method] = time.time() + BREAKER_SECONDS
+                _failures[method] = 0
     return getattr(mock, method)(*args), mock.source
 
 

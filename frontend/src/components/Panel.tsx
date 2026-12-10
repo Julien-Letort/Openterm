@@ -29,3 +29,8 @@ export function Status({ error, loading, empty }: { error?: string | null; loadi
   if (empty) return <div className="status">AUCUNE DONNÉE</div>
   return null
 }
+
+/** Étiquette affichée quand un panneau montre des données simulées. */
+export function MockTag({ source }: { source?: string }) {
+  return source === 'SIMULÉ' ? <span className="mock-tag">SIMULÉ</span> : null
+}

@@ -1,7 +1,7 @@
 import { api } from '../api'
 import { compact, num, price } from '../format'
 import { usePolling } from '../hooks'
-import { Panel, Status } from './Panel'
+import { MockTag, Panel, Status } from './Panel'
 
 interface Props {
   symbol: string
@@ -33,7 +33,12 @@ export function Description({ symbol, active, onFocus }: Props) {
     <Panel
       code="DES"
       title={<>DESCRIPTION · <span className="ticker">{p?.name ?? symbol}</span></>}
-      right={p?.website ? <a href={p.website} target="_blank" rel="noreferrer">{p.website.replace(/^https?:\/\//, '')}</a> : null}
+      right={
+        <>
+          <MockTag source={data?.source} />{' '}
+          {p?.website ? <a href={p.website} target="_blank" rel="noreferrer">{p.website.replace(/^https?:\/\//, '')}</a> : null}
+        </>
+      }
       active={active}
       onFocus={onFocus}
       className="area-des"

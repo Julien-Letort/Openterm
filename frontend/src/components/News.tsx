@@ -1,7 +1,7 @@
 import { api } from '../api'
 import { timeAgo } from '../format'
 import { usePolling } from '../hooks'
-import { Panel, Status } from './Panel'
+import { MockTag, Panel, Status } from './Panel'
 
 interface Props {
   symbol: string | null
@@ -15,6 +15,7 @@ export function News({ symbol, active, onFocus }: Props) {
     <Panel
       code="N"
       title={<>ACTUALITÉS · <span className="ticker">{symbol ?? 'TOP'}</span></>}
+      right={<MockTag source={data?.source} />}
       active={active}
       onFocus={onFocus}
       className="area-n"
