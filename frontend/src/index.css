@@ -1,0 +1,516 @@
+:root {
+  --mono: 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+  --bg: #000;
+  --panel: #050505;
+  --line: #2a2a2a;
+  --amber: #ffa028;
+  --amber-dim: #c8a14a;
+  --text: #e6e6e6;
+  --dim: #8a8a8a;
+  --up: #2fd27a;
+  --down: #ff4d4d;
+  --blue: #4aa8ff;
+  --sel: #1c2a3d;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 12px/1.35 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+a {
+  color: var(--blue);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+.dim {
+  color: var(--dim);
+}
+.up {
+  color: var(--up);
+}
+.down {
+  color: var(--down);
+}
+.ticker {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- structure */
+
+.app {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  background: #0b0b0b;
+}
+
+.brand {
+  background: var(--amber);
+  color: #000;
+  font-weight: 800;
+  padding: 2px 8px;
+  letter-spacing: 1px;
+}
+
+.clocks {
+  display: flex;
+  gap: 12px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.clocks b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.src {
+  padding: 1px 6px;
+  font-weight: 700;
+  border: 1px solid;
+}
+.src.live {
+  color: var(--up);
+}
+.src.mock {
+  color: var(--amber);
+}
+
+.grid {
+  display: grid;
+  gap: 2px;
+  padding: 2px;
+  min-height: 0;
+  grid-template-columns: minmax(300px, 1fr) minmax(420px, 2.2fr) minmax(300px, 1fr);
+  grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-areas:
+    'mkt gp w'
+    'mkt des n';
+}
+.area-mkt {
+  grid-area: mkt;
+}
+.area-gp {
+  grid-area: gp;
+}
+.area-w {
+  grid-area: w;
+}
+.area-des {
+  grid-area: des;
+}
+.area-n {
+  grid-area: n;
+}
+
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 420px 320px 320px;
+    grid-template-areas:
+      'gp gp'
+      'mkt w'
+      'des n';
+    overflow: auto;
+  }
+}
+
+/* ---------------------------------------------------------------- panneaux */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.panel.active {
+  border-color: var(--amber);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px;
+  background: #141414;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  min-height: 22px;
+}
+.panel-code {
+  background: var(--amber);
+  color: #000;
+  font-weight: 700;
+  padding: 0 5px;
+}
+.panel.active .panel-code {
+  background: #fff;
+}
+.panel-title {
+  color: var(--amber);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel-right {
+  margin-left: auto;
+  color: var(--dim);
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+.panel-body::-webkit-scrollbar {
+  width: 6px;
+}
+.panel-body::-webkit-scrollbar-thumb {
+  background: #333;
+}
+
+.status {
+  padding: 8px;
+  color: var(--amber-dim);
+}
+.status.err {
+  color: var(--down);
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.qtable {
+  width: 100%;
+  border-collapse: collapse;
+}
+.qtable th {
+  position: sticky;
+  top: 0;
+  background: #0d0d0d;
+  color: var(--amber-dim);
+  font-weight: 500;
+  text-align: right;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.qtable th:first-child {
+  text-align: left;
+  color: var(--amber);
+}
+.qtable td {
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.qrow {
+  cursor: pointer;
+}
+.qrow:nth-child(even) {
+  background: #0a0a0a;
+}
+.qrow:hover {
+  background: #161616;
+}
+.qrow.selected {
+  background: var(--sel);
+}
+.sym {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.num {
+  text-align: right;
+}
+.rm button {
+  color: var(--dim);
+  padding: 0 2px;
+}
+.rm button:hover {
+  color: var(--down);
+}
+
+.flash-up {
+  animation: fu 0.9s ease-out;
+}
+.flash-down {
+  animation: fd 0.9s ease-out;
+}
+@keyframes fu {
+  from {
+    background: rgba(47, 210, 122, 0.45);
+  }
+}
+@keyframes fd {
+  from {
+    background: rgba(255, 77, 77, 0.45);
+  }
+}
+
+/* ---------------------------------------------------------------- commande */
+
+.cmdbar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  background: #000;
+  border: 1px solid #444;
+  padding: 2px 6px;
+  position: relative;
+}
+.cmdbar:focus-within {
+  border-color: var(--amber);
+}
+.prompt {
+  color: var(--amber);
+}
+.cmdbar input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  caret-color: var(--amber);
+}
+.cmdbar input::placeholder {
+  color: #555;
+}
+.go {
+  color: #000;
+  background: var(--up);
+  padding: 0 4px;
+  font-weight: 700;
+}
+.cmd-msg {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  background: #111;
+  border: 1px solid var(--amber);
+  color: var(--amber);
+  padding: 2px 8px;
+}
+.cmd-msg.err {
+  border-color: var(--down);
+  color: var(--down);
+}
+
+/* ---------------------------------------------------------------- graphique */
+
+.area-gp .panel-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.chart-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 4px 8px;
+  flex-wrap: wrap;
+}
+.big {
+  font-size: 18px;
+  font-weight: 700;
+}
+.ohlc {
+  margin-left: auto;
+  color: var(--dim);
+}
+.ohlc b {
+  color: var(--text);
+  font-weight: 500;
+}
+.ohlc .ma {
+  color: var(--blue);
+}
+.chart-box {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.chart-status {
+  position: absolute;
+  z-index: 2;
+}
+.periods {
+  display: flex;
+  gap: 2px;
+}
+.periods button {
+  padding: 0 5px;
+  color: var(--dim);
+}
+.periods button:hover {
+  color: var(--text);
+}
+.periods button.on {
+  background: var(--amber);
+  color: #000;
+}
+
+/* ---------------------------------------------------------------- description */
+
+.des {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) 1.4fr;
+  gap: 10px;
+  padding: 6px 8px;
+}
+.kv {
+  margin: 0;
+}
+.kv > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px dotted #222;
+  padding: 1px 0;
+}
+.kv dt {
+  color: var(--amber-dim);
+}
+.kv dd {
+  margin: 0;
+  text-align: right;
+}
+.summary {
+  margin: 0;
+  color: #cfcfcf;
+  font-family: system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* ---------------------------------------------------------------- actualités */
+
+.news {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+}
+.news li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 6px;
+  padding: 3px 8px;
+  border-bottom: 1px solid #141414;
+}
+.news li:hover {
+  background: #111;
+}
+.news .idx {
+  color: var(--amber);
+}
+.news a,
+.news span:not(.idx):not(.meta) {
+  color: var(--text);
+}
+.news .meta {
+  grid-column: 2;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- pied */
+
+.fkeys {
+  display: flex;
+  gap: 4px;
+  padding: 3px 6px;
+  border-top: 1px solid var(--line);
+  background: #0b0b0b;
+  align-items: center;
+}
+.fkeys button {
+  padding: 1px 6px;
+  color: var(--text);
+  border: 1px solid #333;
+}
+.fkeys button:hover {
+  border-color: var(--amber);
+}
+.fk {
+  color: #000;
+  background: var(--amber-dim);
+  padding: 0 3px;
+  font-weight: 700;
+}
+.disclaimer {
+  margin-left: auto;
+  color: #555;
+}
+
+/* ---------------------------------------------------------------- aide */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: grid;
+  place-items: center;
+  z-index: 100;
+}
+.help {
+  background: #0b0b0b;
+  border: 1px solid var(--amber);
+  min-width: 560px;
+  max-width: 90vw;
+}
+.help header {
+  display: flex;
+  justify-content: space-between;
+  background: var(--amber);
+  color: #000;
+  font-weight: 700;
+  padding: 3px 8px;
+}
+.help table {
+  border-collapse: collapse;
+  margin: 8px;
+}
+.help td {
+  padding: 3px 10px;
+  border-bottom: 1px solid #1a1a1a;
+}
+.help p {
+  margin: 0 8px 8px;
+}

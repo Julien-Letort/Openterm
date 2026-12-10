@@ -1,0 +1,42 @@
+import { api } from '../api'
+import { usePolling } from '../hooks'
+import { Panel, Status } from './Panel'
+import { QuoteRow } from './QuoteRow'
+
+interface Props {
+  active: boolean
+  selected: string
+  onSelect: (symbol: string) => void
+  onFocus: () => void
+  onSource: (src: string) => void
+}
+
+export function Markets({ active, selected, onSelect, onFocus, onSource }: Props) {
+  const { data, error, loading } = usePolling(
+    () => api.markets().then((r) => (onSource(r.source), r)),
+    20_000,
+    [],
+  )
+  return (
+    <Panel code="MKT" title="MARCHÉS MONDIAUX" active={active} onFocus={onFocus} className="area-mkt">
+      <Status error={error} loading={loading && !data} />
+      {data?.groups.map((g) => (
+        <table key={g.name} className="qtable">
+          <thead>
+            <tr>
+              <th>{g.name}</th>
+              <th>DERNIER</th>
+              <th>VAR</th>
+              <th>VAR %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {g.quotes.map((q) => (
+              <QuoteRow key={q.symbol} q={q} selected={q.symbol === selected} onClick={() => onSelect(q.symbol)} />
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </Panel>
+  )
+}

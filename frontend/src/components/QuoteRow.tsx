@@ -1,0 +1,39 @@
+import type { Quote } from '../api'
+import { pct, price, signed, tone } from '../format'
+import { useFlash } from '../hooks'
+
+interface Props {
+  q: Quote
+  selected?: boolean
+  showSymbol?: boolean
+  onClick?: () => void
+  onRemove?: () => void
+}
+
+export function QuoteRow({ q, selected, showSymbol, onClick, onRemove }: Props) {
+  const flash = useFlash(q.price)
+  const t = tone(q.change)
+  return (
+    <tr className={`qrow ${selected ? 'selected' : ''}`} onClick={onClick}>
+      <td className="sym" title={q.symbol}>
+        {showSymbol ? q.symbol : q.name}
+      </td>
+      <td className={`num ${flash}`}>{price(q.price)}</td>
+      <td className={`num ${t}`}>{signed(q.change, Math.abs(q.price) < 10 ? 4 : 2)}</td>
+      <td className={`num ${t}`}>{pct(q.changePct)}</td>
+      {onRemove && (
+        <td className="rm">
+          <button
+            title="Retirer"
+            onClick={(e) => {
+              e.stopPropagation()
+              onRemove()
+            }}
+          >
+            ×
+          </button>
+        </td>
+      )}
+    </tr>
+  )
+}
