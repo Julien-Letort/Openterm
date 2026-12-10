@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -62,6 +63,30 @@ def api_ok() -> bool:
         return False
 
 
+def spawn(cmd: list[str], cwd: Path) -> subprocess.Popen:
+    """Lance un processus dans son propre groupe, pour pouvoir l'arrêter avec ses enfants."""
+    if WINDOWS:
+        return subprocess.Popen(cmd, cwd=cwd, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    return subprocess.Popen(cmd, cwd=cwd, start_new_session=True)
+
+
+def stop(p: subprocess.Popen) -> None:
+    """Arrête un processus et tous ses enfants (npm lance Vite comme sous-processus)."""
+    if p.poll() is not None:
+        return
+    if WINDOWS:
+        subprocess.call(["taskkill", "/T", "/F", "/PID", str(p.pid)],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+        p.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def setup_python() -> None:
     if sys.version_info < (3, 10):
         fail(f"Python 3.10 ou plus est requis (version actuelle : {sys.version.split()[0]}).")
@@ -95,8 +120,8 @@ def start_backend() -> subprocess.Popen | None:
     if port_busy(API_PORT):
         fail(f"le port {API_PORT} est occupé par un autre programme. Fermez-le puis relancez.")
     info(f"Démarrage du serveur de données (port {API_PORT})…")
-    proc = subprocess.Popen([str(VENV_PY), "-m", "uvicorn", "app:app", "--host", "127.0.0.1",
-                             "--port", str(API_PORT)], cwd=BACKEND)
+    proc = spawn([str(VENV_PY), "-m", "uvicorn", "app:app", "--host", "127.0.0.1",
+                  "--port", str(API_PORT)], BACKEND)
     for _ in range(60):
         if proc.poll() is not None:
             fail("le serveur de données s'est arrêté au démarrage : lisez le message d'erreur juste au-dessus.")
@@ -104,18 +129,26 @@ def start_backend() -> subprocess.Popen | None:
             info("Serveur de données prêt.")
             return proc
         time.sleep(0.5)
-    proc.terminate()
+    stop(proc)
     fail(f"le serveur de données ne répond pas sur {STATUS_URL} après 30 s.")
     return None
 
 
+def _stop(*_: object) -> None:
+    raise KeyboardInterrupt
+
+
 def main() -> None:
     os.chdir(ROOT)
+    # Arrêt par fermeture de la fenêtre ou « kill » : on arrête aussi les deux serveurs.
+    for sig in ("SIGTERM", "SIGHUP", "SIGBREAK"):
+        if hasattr(signal, sig):
+            signal.signal(getattr(signal, sig), _stop)
     setup_python()
     npm = setup_node()
     api = start_backend()
     info(f"Démarrage de l'interface : http://localhost:{UI_PORT}  (Ctrl+C pour tout arrêter)")
-    ui = subprocess.Popen([npm, "run", "dev", "--", "--port", str(UI_PORT), "--open"], cwd=FRONTEND)
+    ui = spawn([npm, "run", "dev", "--", "--port", str(UI_PORT), "--open"], FRONTEND)
     try:
         while True:
             if api and api.poll() is not None:
@@ -128,8 +161,8 @@ def main() -> None:
         pass
     finally:
         for p in (ui, api):
-            if p and p.poll() is None:
-                p.terminate()
+            if p:
+                stop(p)
         info("Arrêté.")
 
 
