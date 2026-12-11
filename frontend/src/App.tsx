@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { parse, type MacroRegion, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
+import { parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
 import { CommandBar } from './components/CommandBar'
 import { Chart } from './components/Chart'
 import { Description } from './components/Description'
@@ -13,6 +13,9 @@ import { Watchlist } from './components/Watchlist'
 import { AssetScreen } from './components/screens/AssetScreen'
 import { Compare } from './components/screens/Compare'
 import { MacroScreen } from './components/screens/MacroScreen'
+import { Movers } from './components/screens/Movers'
+import { OptionsMonitor } from './components/screens/OptionsMonitor'
+import { VolScreen } from './components/screens/VolScreen'
 import { YieldCurve } from './components/screens/YieldCurve'
 import { useClock, usePolling } from './hooks'
 import {
@@ -149,6 +152,16 @@ export default function App() {
       case 'view':
         setView(cmd.view)
         break
+      case 'symbolView': {
+        // « AAPL OMON » charge aussi AAPL dans les autres panneaux (fiche, actualités).
+        const sym = cmd.symbol ?? symbol
+        if (cmd.symbol) {
+          setSymbol(cmd.symbol)
+          setNewsSymbol(cmd.symbol)
+        }
+        setView(cmd.view === 'options' ? { kind: 'options', symbol: sym } : { kind: 'ivol', symbol: sym })
+        break
+      }
       case 'layout':
         if (cmd.action === 'menu') setLayoutMenu(true)
         else if (cmd.action === 'load') loadNamed(cmd.name!)
@@ -247,6 +260,24 @@ export default function App() {
         />
       )
       break
+    case 'options':
+      mainPanel = (
+        <OptionsMonitor symbol={view.symbol} active={mainActive} onFocus={focusMain}
+          onIVol={() => setView({ kind: 'ivol', symbol: view.symbol })} />
+      )
+      break
+    case 'ivol':
+      mainPanel = (
+        <VolScreen symbol={view.symbol} active={mainActive} onFocus={focusMain}
+          onOptions={() => setView({ kind: 'options', symbol: view.symbol })} />
+      )
+      break
+    case 'movers':
+      mainPanel = (
+        <Movers kind={view.mover} active={mainActive} onFocus={focusMain} onSelect={select}
+          onKind={(mover: MoverKind) => setView({ kind: 'movers', mover })} />
+      )
+      break
     default:
       mainPanel = (
         <Chart symbol={symbol} period={period} quote={q} active={mainActive} onPeriod={setPeriod} onFocus={focusMain} />
@@ -327,6 +358,9 @@ export default function App() {
             ['F9', 'MATIÈRES', () => openScreen('CMDTY'), view.kind === 'screen' && view.name === 'CMDTY'],
             ['F10', 'CRYPTO', () => openScreen('CRYPTO'), view.kind === 'screen' && view.name === 'CRYPTO'],
             ['ECO', 'ÉCONOMIE', () => setView({ kind: 'macro', region: 'US' }), view.kind === 'macro'],
+            ['VOL', 'VOLATILITÉ', () => openScreen('VOL'), view.kind === 'screen' && view.name === 'VOL'],
+            ['MOST', 'ACTIVES', () => setView({ kind: 'movers', mover: 'ACTIFS' }), view.kind === 'movers'],
+            ['OMON', 'OPTIONS', () => setView({ kind: 'options', symbol }), view.kind === 'options'],
           ] as [string, string, () => void, boolean][]
         ).map(([k, label, fn, on]) => (
           <button key={k} onClick={fn} className={on ? 'on' : ''}>

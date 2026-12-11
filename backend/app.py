@@ -23,6 +23,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 import macro
+import options as opt
 import screens
 
 MODE = os.environ.get("TERMINAL_DATA", "auto").lower()
@@ -201,6 +202,31 @@ class MockProvider:
     def macro(self, region: str) -> dict:
         return macro.mock_region(region)
 
+    @staticmethod
+    def _has_options(symbol: str) -> bool:
+        # Comme chez Yahoo : options cotées seulement pour les titres et indices américains.
+        return not any(c in symbol for c in (".", "=", "-")) or symbol in ("^SPX", "^NDX", "^RUT")
+
+    def option_expirations(self, symbol: str) -> dict:
+        exps = opt.mock_expirations() if self._has_options(symbol) else []
+        return {"spot": self._last(symbol), "name": NAMES.get(symbol, symbol), "expirations": exps}
+
+    def option_chain(self, symbol: str, expiry: str) -> dict:
+        spot = self._last(symbol)
+        return {"spot": spot, "name": NAMES.get(symbol, symbol), "rows": opt.mock_rows(symbol, spot, expiry)}
+
+    def vol(self, symbol: str) -> dict:
+        candles = self.history(symbol, "2y", "1d")
+        spot = self._last(symbol)
+        chains = {}
+        if self._has_options(symbol):
+            chains = {e: opt.mock_rows(symbol, spot, e) for e in opt.pick_expiries(opt.mock_expirations())}
+        return opt.build_vol(symbol, [c["time"] for c in candles], [c["close"] for c in candles], spot,
+                             chains, NAMES.get(symbol, symbol))
+
+    def movers(self, kind: str) -> list[dict]:
+        return opt.mock_movers(kind, self._last)
+
     def policy(self) -> dict:
         return macro.mock_policy()
 
@@ -328,6 +354,48 @@ class LiveProvider:
         hist = screens.fetch_us_history() if region == "US" else screens.fetch_eu_history()
         return screens.build_curve(region, hist, screens.REGIONS[region]["source"])
 
+    def option_expirations(self, symbol: str) -> dict:
+        t = self.yf.Ticker(symbol)
+        exps = list(t.options or [])
+        # Quand Yahoo limite les requêtes, il renvoie une liste vide au lieu d'une erreur :
+        # pour un titre américain, on traite ce vide comme une panne (pas de mise en cache).
+        if not exps and MockProvider._has_options(symbol):
+            raise RuntimeError(f"Yahoo n'a renvoyé aucune échéance pour {symbol}")
+        spot, name = None, symbol
+        if exps:
+            u = t.option_chain(exps[0]).underlying or {}
+            spot, name = _num(u.get("regularMarketPrice")), u.get("shortName") or symbol
+        return {"spot": spot, "name": name, "expirations": exps}
+
+    def option_chain(self, symbol: str, expiry: str) -> dict:
+        c = self.yf.Ticker(symbol).option_chain(expiry)
+        u = c.underlying or {}
+        return {"spot": _num(u.get("regularMarketPrice")), "name": u.get("shortName") or symbol,
+                "rows": opt.rows_from_frames(c.calls, c.puts)}
+
+    def vol(self, symbol: str) -> dict:
+        candles = self.history(symbol, "2y", "1d")
+        dates, closes = [c["time"] for c in candles], [c["close"] for c in candles]
+        t = self.yf.Ticker(symbol)
+        exps = list(t.options or [])
+        chains, spot, name = {}, closes[-1] if closes else None, NAMES.get(symbol, symbol)
+        for e in opt.pick_expiries(exps):
+            try:
+                c = t.option_chain(e)
+            except Exception:
+                continue  # une échéance manquante ne doit pas faire échouer tout l'écran
+            u = c.underlying or {}
+            spot = _num(u.get("regularMarketPrice")) or spot
+            name = u.get("shortName") or name
+            chains[e] = opt.rows_from_frames(c.calls, c.puts)
+        return opt.build_vol(symbol, dates, closes, spot, chains, name)
+
+    def movers(self, kind: str) -> list[dict]:
+        quotes = self.yf.screen(opt.MOVERS[kind], count=25).get("quotes") or []
+        if not quotes:
+            raise RuntimeError("écran Yahoo vide")
+        return [opt.mover_row(q) for q in quotes]
+
     def macro(self, region: str) -> dict:
         return macro.disk_cached(f"macro_{region}", lambda: macro.build_region(region))
 
@@ -354,6 +422,14 @@ class LiveProvider:
 
 
 # --------------------------------------------------------------------------- helpers
+
+def _num(v: Any) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return None if math.isnan(f) else f
+
 
 def _quote(symbol: str, last: float, prev: float, volume: int) -> dict:
     chg = last - prev
@@ -383,7 +459,8 @@ BREAKER_FAILURES = 2
 BREAKER_SECONDS = 60
 LIVE_TIMEOUT = float(os.environ.get("TERMINAL_LIVE_TIMEOUT", "8"))
 # Les écrans téléchargent un an de données pour 20 à 30 symboles : on leur laisse plus de temps.
-SLOW_METHODS = {"closes": 30.0, "curve": 30.0, "macro": 60.0, "policy": 60.0}
+SLOW_METHODS = {"closes": 30.0, "curve": 30.0, "macro": 60.0, "policy": 60.0, "vol": 60.0,
+                "option_expirations": 20.0, "option_chain": 20.0, "movers": 20.0}
 _pool = ThreadPoolExecutor(max_workers=8)
 # Un coupe-circuit par type de donnée : une panne des actualités ne doit pas couper les cours.
 _failures: dict[str, int] = {}
@@ -512,3 +589,35 @@ def macro_region(region: str = "US") -> dict:
 def policy_rates() -> dict:
     data, src = cached("policy", 6 * 3600, lambda: fetch("policy"))
     return {"source": "SIMULÉ" if src == "SIMULÉ" else "FRED", **data}
+
+
+@app.get("/api/options")
+def options_chain(symbol: str, expiry: str | None = None) -> dict:
+    symbol = symbol.upper()
+    meta, src = cached(f"oe:{symbol}", 600, lambda: fetch("option_expirations", symbol))
+    exps = meta["expirations"]
+    if not exps:
+        return {"source": src, "symbol": symbol, "name": meta["name"], "expirations": [], "rows": [],
+                "summary": None, "noOptions": True}
+    if expiry not in exps:
+        # Par défaut : la première échéance à au moins une semaine (les plus proches sont très bruitées).
+        expiry = next((e for e in exps if opt.days_to(e) >= 7), exps[0])
+    data, src2 = cached(f"oc:{symbol}:{expiry}", 60, lambda: fetch("option_chain", symbol, expiry))
+    spot = data["spot"] or meta["spot"]
+    return {"source": src2, **opt.build_chain(symbol, expiry, spot, data["rows"], exps, data["name"])}
+
+
+@app.get("/api/ivol")
+def implied_vol(symbol: str) -> dict:
+    symbol = symbol.upper()
+    data, src = cached(f"iv:{symbol}", 600, lambda: fetch("vol", symbol))
+    return {"source": src, **data}
+
+
+@app.get("/api/movers")
+def movers(kind: str = "ACTIFS") -> dict:
+    kind = kind.upper()
+    if kind not in opt.MOVERS:
+        raise HTTPException(400, f"liste inconnue : {kind} ({', '.join(opt.MOVERS)})")
+    data, src = cached(f"mv:{kind}", 120, lambda: fetch("movers", kind))
+    return {"source": src, "kind": kind, "rows": data}

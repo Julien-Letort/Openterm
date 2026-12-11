@@ -1083,3 +1083,227 @@ button:disabled {
 .area-view .panel-body:has(.eco) {
   overflow: auto;
 }
+
+/* ---------------------------------------------------------------- options, volatilité, volumes */
+
+.strong {
+  color: #fff;
+  font-weight: 700;
+}
+.link-btn {
+  color: var(--amber);
+  padding: 0 4px;
+  border: 1px solid #444;
+}
+.link-btn:hover {
+  border-color: var(--amber);
+}
+.relvol-head {
+  color: var(--dim);
+}
+.relvol-head b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.area-view .panel-body:has(.omon) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.omon {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.exp-bar {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.exp-bar button {
+  white-space: nowrap;
+  padding: 1px 6px;
+  border: 1px solid #2a2a2a;
+}
+.exp-bar button.on {
+  background: var(--amber);
+  color: #000;
+  border-color: var(--amber);
+}
+.exp-bar button.on .dim {
+  color: #3a2a00;
+}
+.omon-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 2px;
+  padding: 4px 6px;
+  flex: none;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  background: #0a0a0a;
+  border: 1px solid #1c1c1c;
+  padding: 4px 8px;
+  min-width: 0;
+}
+.stat.hl {
+  border-color: #5a4210;
+}
+.stat-label {
+  color: var(--amber-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat-value {
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stat-sub {
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.omon-table {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.chain th {
+  text-align: right;
+}
+.chain .chain-sides th {
+  text-align: center;
+  color: var(--text);
+  font-weight: 700;
+}
+.chain .calls-h {
+  border-bottom: 2px solid #338ced !important;
+}
+.chain .puts-h {
+  border-bottom: 2px solid #e76624 !important;
+}
+.chain thead tr:nth-child(2) th {
+  top: 22px;
+}
+.chain td.itm {
+  background-color: #0d1826;
+}
+.chain td.strike,
+.chain th.strike {
+  text-align: center;
+  color: var(--amber);
+  font-weight: 700;
+  background: #111;
+  border-left: 1px solid #2a2a2a;
+  border-right: 1px solid #2a2a2a;
+}
+.chain td.oi {
+  background-repeat: no-repeat;
+}
+.chain td.unusual {
+  color: var(--amber);
+  font-weight: 700;
+}
+.chain tr.atm td {
+  border-top: 1px solid var(--amber);
+  border-bottom: 1px solid var(--amber);
+}
+.chain tr.spot-line td {
+  border-bottom: 2px dashed #888;
+}
+.chain tr:hover td {
+  background-color: #1a1a1a;
+}
+
+/* volatilité d'un titre */
+.ivol {
+  display: flex;
+  flex-direction: column;
+}
+.ivol-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 260px;
+  gap: 2px;
+  padding: 2px 6px;
+}
+.ivol-cell {
+  display: flex;
+  flex-direction: column;
+  background: #070707;
+  border: 1px solid #1c1c1c;
+  min-width: 0;
+}
+.ivol-cell.wide {
+  grid-column: 1 / -1;
+}
+.ivol-cell header,
+.vix-term header {
+  padding: 4px 8px;
+  color: var(--amber);
+}
+.marker-line {
+  stroke: var(--amber-dim);
+  stroke-dasharray: 2 3;
+}
+.marker-label {
+  fill: var(--amber-dim);
+}
+
+/* courbe du VIX */
+.vix-term {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.vix-chart {
+  height: 190px;
+  display: flex;
+}
+
+/* valeurs les plus actives */
+.movers .name {
+  max-width: 260px;
+  color: var(--text);
+}
+.movers td.relvol {
+  position: relative;
+  min-width: 120px;
+}
+.movers td.relvol .bar {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  background: rgba(51, 140, 237, 0.3);
+}
+.movers td.relvol span:last-child {
+  position: relative;
+}
+.fkeys {
+  overflow: hidden;
+}
+.fkeys .disclaimer {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qtable th.left {
+  text-align: left;
+}
+.fkeys button {
+  white-space: nowrap;
+  flex: none;
+}

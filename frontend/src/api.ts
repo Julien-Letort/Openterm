@@ -105,6 +105,7 @@ export interface ScreenData {
   source: string
   name: string
   title: string
+  term?: { label: string; days: number; symbol: string; now: number; m1: number | null }[]
   groups: { name: string; rows: ScreenRow[] }[]
   heatmap?: { name: string; rows: ScreenRow[] }
   matrix?: { currencies: string[]; rate: (number | null)[][]; change: (number | null)[][] }
@@ -165,4 +166,81 @@ export const macroApi = {
       `/api/macro?region=${q(region)}`,
     ),
   policy: () => get<{ source: string; series: { name: string; series: string; points: MacroPoint[] }[] }>('/api/policy'),
+}
+
+// --------------------------------------------------------------------------- options, volatilité, volumes
+
+export interface OptionSide {
+  bid: number | null
+  ask: number | null
+  last: number | null
+  change: number | null
+  volume: number
+  oi: number
+  iv: number | null
+  itm: boolean
+  contract: string | null
+}
+
+export interface OptionRow {
+  strike: number
+  call: OptionSide | null
+  put: OptionSide | null
+}
+
+export interface OptionChain {
+  source: string
+  symbol: string
+  name: string
+  spot: number | null
+  expiry?: string
+  expirations: { date: string; days: number }[]
+  rows: OptionRow[]
+  noOptions?: boolean
+  summary: {
+    callVolume: number
+    putVolume: number
+    pcVolume: number | null
+    callOI: number
+    putOI: number
+    pcOI: number | null
+    atmIV: number | null
+    atmStrike: number | null
+    expectedMove: number | null
+    expectedMovePct: number | null
+    maxPain: number | null
+    days: number
+  } | null
+}
+
+export interface IVolData {
+  source: string
+  symbol: string
+  name: string
+  spot: number | null
+  hv: Record<'hv10' | 'hv20' | 'hv30' | 'hv60' | 'hv90' | 'hv252', number | null>
+  iv30: number | null
+  ivHvRatio: number | null
+  hvSeries: { hv20: MacroPoint[]; hv60: MacroPoint[] }
+  term: { expiry: string; days: number; iv: number }[]
+  smile: { expiry: string; days: number; points: { strike: number; iv: number; type: 'call' | 'put' }[] } | null
+  hasOptions: boolean
+}
+
+export interface MoverRow {
+  symbol: string
+  name: string
+  price: number | null
+  changePct: number | null
+  volume: number | null
+  avgVolume: number | null
+  relVolume: number | null
+  marketCap: number | null
+}
+
+export const optionsApi = {
+  chain: (symbol: string, expiry?: string) =>
+    get<OptionChain>(`/api/options?symbol=${q(symbol)}${expiry ? `&expiry=${q(expiry)}` : ''}`),
+  ivol: (symbol: string) => get<IVolData>(`/api/ivol?symbol=${q(symbol)}`),
+  movers: (kind: string) => get<{ source: string; kind: string; rows: MoverRow[] }>(`/api/movers?kind=${q(kind)}`),
 }

@@ -68,7 +68,20 @@ SCREENS: dict[str, dict] = {
                             ("DOT-USD", "Polkadot")]),
         ],
     },
+    "VOL": {
+        "title": "VOLATILITÉ · INDICES",
+        "groups": [
+            ("ACTIONS US (S&P 500)", [("^VIX9D", "VIX 9 jours"), ("^VIX", "VIX 1 mois"), ("^VIX3M", "VIX 3 mois"),
+                                     ("^VIX6M", "VIX 6 mois")]),
+            ("AUTRES MARCHÉS", [("^VXN", "Nasdaq 100 (VXN)"), ("^VXEEM", "Émergents (VXEEM)"),
+                                ("^OVX", "Pétrole (OVX)"), ("^GVZ", "Or (GVZ)"), ("^MOVE", "Taux US (MOVE)")]),
+            ("VOLATILITÉ DE LA VOLATILITÉ", [("^VVIX", "VVIX")]),
+        ],
+    },
 }
+
+# Courbe du VIX : volatilité implicite du S&P 500 attendue à différents horizons.
+VIX_TERM = [("9 j", 9, "^VIX9D"), ("1 mois", 30, "^VIX"), ("3 mois", 91, "^VIX3M"), ("6 mois", 182, "^VIX6M")]
 
 # Devises de la matrice : valeur d'une unité en USD = cotation (ou son inverse).
 FX_MATRIX = [("USD", None, False), ("EUR", "EURUSD=X", False), ("GBP", "GBPUSD=X", False),
@@ -84,7 +97,8 @@ MOCK_BASES: dict[str, float] = {
     "USDCNY=X": 7.2, "EURGBP=X": 0.84, "EURJPY=X": 160, "EURCHF=X": 0.94, "EURCAD=X": 1.5,
     "DX-Y.NYB": 104, "NG=F": 3.2, "RB=F": 2.0, "HO=F": 2.3, "SI=F": 31, "PL=F": 950, "PA=F": 1000,
     "ALI=F": 2600, "ZW=F": 540, "ZC=F": 430, "ZS=F": 990, "KC=F": 320, "SB=F": 20, "CC=F": 9000,
-    "CT=F": 70, "SOL-USD": 220, "XRP-USD": 2.3, "BNB-USD": 700, "ADA-USD": 1.0, "DOGE-USD": 0.38,
+    "CT=F": 70, "^VIX": 18, "^VIX9D": 17, "^VIX3M": 19.5, "^VIX6M": 20.5, "^VXN": 22, "^VXEEM": 21,
+    "^OVX": 33, "^GVZ": 17, "^MOVE": 95, "^VVIX": 95, "SOL-USD": 220, "XRP-USD": 2.3, "BNB-USD": 700, "ADA-USD": 1.0, "DOGE-USD": 0.38,
     "AVAX-USD": 45, "LINK-USD": 24, "DOT-USD": 8.5,
 }
 
@@ -153,7 +167,23 @@ def build_screen(name: str, closes: dict[str, Series]) -> dict:
         result["heatmap"] = {"name": title, "rows": rows(items)}
     if name == "FX":
         result["matrix"] = fx_matrix(closes)
+    if name == "VOL":
+        result["term"] = vix_term(closes)
     return result
+
+
+def vix_term(closes: dict[str, Series]) -> list[dict]:
+    """Courbe du VIX aujourd'hui et il y a un mois. Croissante (contango) = marché calme ;
+    décroissante (backwardation) = tension à court terme."""
+    out = []
+    for label, days, sym in VIX_TERM:
+        s = closes.get(sym, [])
+        if not s:
+            continue
+        last_d, last = s[-1]
+        out.append({"label": label, "days": days, "symbol": sym, "now": last,
+                    "m1": _close_at(s, last_d - timedelta(days=30))})
+    return out
 
 
 def fx_matrix(closes: dict[str, Series]) -> dict:

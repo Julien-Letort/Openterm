@@ -36,6 +36,10 @@ http://localhost:8000/api/status, qui doit renvoyer `{"mode":"auto",...}`.
 | `CMDTY` · F9 | Matières premières : énergie, métaux, agricoles |
 | `CRYPTO` · F10 | Crypto-actifs |
 | `ECO` / `ECO EU` / `ECO FR` | Économie : inflation, chômage, PIB, taux à 10 ans, taux directeurs Fed et BCE |
+| `AAPL OMON` (ou `OMON`) | Options : chaîne par échéance, volume, intérêt ouvert, volatilité implicite, ratio put/call, mouvement attendu, max pain |
+| `AAPL IVOL` | Volatilité : historique (10 j à 1 an), implicite à 30 j, smile, structure par échéance |
+| `VOL` | Indices de volatilité : courbe du VIX, VXN, OVX (pétrole), GVZ (or), MOVE (taux), VVIX |
+| `MOST` · `MOST HAUSSES` · `MOST BAISSES` | Valeurs américaines les plus échangées, plus fortes hausses ou baisses, avec volume relatif |
 | `LYT` · `LYT nom` | Menu des dispositions · charger un modèle (STANDARD, GRAPHIQUE, ÉCRANS, LECTURE) ou une disposition enregistrée |
 | `LYT SAVE nom` · `LYT DEL nom` | Enregistrer · supprimer la disposition actuelle (`LYT RESET` annule les changements, `LYT LOCK` verrouille) |
 | `Échap` | Revient à la vue du titre |
@@ -61,6 +65,10 @@ comprises) et de la BCE, sans clé. Leur téléchargement prend 10 à 20 s : ils
 `backend/.cache/` et rafraîchis au plus toutes les 6 heures. Si la source ne répond pas, la
 dernière version téléchargée reste affichée. La liste se règle dans `backend/macro.py`.
 
+Les options viennent de Yahoo et ne couvrent que les titres et indices américains (AAPL, SPY,
+QQQ, ^SPX…) : Yahoo ne publie pas d'options sur les actions européennes. La volatilité historique,
+elle, est calculée pour tous les titres.
+
 ## Panneaux
 
 Chaque panneau se déplace par sa barre de titre et se redimensionne par ses bords. Un panneau ne
@@ -79,8 +87,10 @@ yfinance n'est pas une API officielle : réservez-le à un usage personnel.
 backend/app.py          FastAPI : /api/quotes /api/markets /api/history /api/profile /api/news
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
+                        /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
 backend/screens.py      contenu des écrans, performances, matrice des devises, courbe des taux
 backend/macro.py        indicateurs économiques (FRED, BCE), cache disque
+backend/options.py      chaînes d'options, volatilité historique et implicite, valeurs les plus actives
 frontend/src/App.tsx    mise en page, routage des commandes, touches F1–F5
 frontend/src/commands.ts analyseur de la ligne de commande
 frontend/src/components/ un composant par panneau (Markets, Chart, Watchlist, Description, News)

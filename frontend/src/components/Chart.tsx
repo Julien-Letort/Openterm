@@ -12,7 +12,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { api, type Candle, type Quote } from '../api'
 import { PERIODS, type PeriodKey } from '../commands'
-import { pct, price, signed, tone } from '../format'
+import { compact, pct, price, signed, tone } from '../format'
 import { usePolling } from '../hooks'
 import { Panel, Status } from './Panel'
 
@@ -137,6 +137,14 @@ export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Prop
   }, [candles])
 
   const t = quote ? tone(quote.change) : 'flat'
+
+  // Volume relatif : volume de la dernière séance / moyenne des 20 précédentes (données quotidiennes).
+  let relVol: { last: number; avg: number } | null = null
+  if (candles && interval === '1d' && candles.length > 21) {
+    const prev = candles.slice(-21, -1).map((c) => c.volume).filter((v) => v > 0)
+    const last = candles[candles.length - 1].volume
+    if (prev.length >= 10 && last > 0) relVol = { last, avg: prev.reduce((a, b) => a + b, 0) / prev.length }
+  }
   return (
     <Panel
       code="GP"
@@ -165,6 +173,14 @@ export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Prop
             <span className={`big ${t}`}>{signed(quote.change, Math.abs(quote.price) < 10 ? 4 : 2)}</span>
             <span className={`big ${t}`}>{pct(quote.changePct)}</span>
           </>
+        )}
+        {relVol && (
+          <span className="relvol-head" title="Volume de la dernière séance comparé à la moyenne des 20 séances précédentes">
+            VOL <b>{compact(relVol.last)}</b>{' '}
+            <span className={relVol.last / relVol.avg >= 1.5 ? 'strong' : 'dim'}>
+              {(relVol.last / relVol.avg).toFixed(2)} × moy. 20 j
+            </span>
+          </span>
         )}
         {legend && (
           <span className="ohlc">

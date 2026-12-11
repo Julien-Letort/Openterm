@@ -13,13 +13,18 @@
  *   EQ · FX · CMDTY · CRYPTO → écran par classe d'actifs
  *   YCRV [US|EU]    → courbe des taux
  *   ECO [US|EU|FR]  → indicateurs économiques (inflation, chômage, PIB, taux directeurs)
+ *   AAPL OMON       → chaîne d'options (titres américains)
+ *   AAPL IVOL       → volatilité historique et implicite du titre
+ *   VOL             → indices de volatilité (VIX…)
+ *   MOST [HAUSSES|BAISSES] → valeurs les plus échangées, plus fortes hausses ou baisses (US)
  *   LYT [nom]       → dispositions des panneaux (LYT SAVE nom · LYT DEL nom · LYT RESET)
  *   HELP            → aide
  */
 
 export type Panel = 'GP' | 'DES' | 'N' | 'MKT' | 'W' | 'V'
 
-export type ScreenName = 'EQ' | 'FX' | 'CMDTY' | 'CRYPTO'
+export type ScreenName = 'EQ' | 'FX' | 'CMDTY' | 'CRYPTO' | 'VOL'
+export type MoverKind = 'ACTIFS' | 'HAUSSES' | 'BAISSES'
 export type Region = 'US' | 'EU'
 export type MacroRegion = 'US' | 'EU' | 'FR'
 
@@ -30,6 +35,9 @@ export type View =
   | { kind: 'screen'; name: ScreenName }
   | { kind: 'curve'; region: Region }
   | { kind: 'macro'; region: MacroRegion }
+  | { kind: 'options'; symbol: string }
+  | { kind: 'ivol'; symbol: string }
+  | { kind: 'movers'; mover: MoverKind }
 
 export const MAX_COMPARE = 6
 
@@ -39,6 +47,7 @@ const SCREENS: Record<string, ScreenName | 'YCRV'> = {
   FX: 'FX', FXC: 'FX', DEVISES: 'FX',
   CMDTY: 'CMDTY', MATIERES: 'CMDTY', 'MATIÈRES': 'CMDTY',
   CRYPTO: 'CRYPTO',
+  VOL: 'VOL', VOLATILITE: 'VOL', 'VOLATILITÉ': 'VOL',
   YCRV: 'YCRV', TAUX: 'YCRV', GC: 'YCRV',
 }
 
@@ -60,6 +69,7 @@ export type Command =
   | { kind: 'load'; symbol?: string; panel?: Panel; period?: PeriodKey }
   | { kind: 'compare'; symbols: string[]; period?: PeriodKey }
   | { kind: 'view'; view: View }
+  | { kind: 'symbolView'; view: 'options' | 'ivol'; symbol?: string }
   | { kind: 'layout'; action: 'menu' | 'load' | 'save' | 'del' | 'reset' | 'lock'; name?: string }
   | { kind: 'add'; symbols: string[] }
   | { kind: 'del'; symbols: string[] }
@@ -81,6 +91,19 @@ export function parse(input: string): Command {
   if (head === 'ECO' || head === 'ECON' || head === 'MACRO') {
     const r = rest[0] === 'EU' || rest[0] === 'EUR' || rest[0] === 'EZ' ? 'EU' : rest[0] === 'FR' ? 'FR' : 'US'
     return { kind: 'view', view: { kind: 'macro', region: r } }
+  }
+  if (head === 'MOST' || head === 'MOV' || head === 'MOVERS') {
+    const k = rest[0]
+    const mover: MoverKind = k === 'HAUSSES' || k === 'UP' || k === 'GAINERS' ? 'HAUSSES'
+      : k === 'BAISSES' || k === 'DOWN' || k === 'LOSERS' ? 'BAISSES' : 'ACTIFS'
+    return { kind: 'view', view: { kind: 'movers', mover } }
+  }
+  // Fonctions d'un titre : « AAPL OMON », ou « OMON » seul pour le titre affiché.
+  const fn = tokens.find((t) => t === 'OMON' || t === 'OPT' || t === 'IVOL' || t === 'HVOL')
+  if (fn) {
+    const others = tokens.filter((t) => t !== fn && !NOISE.has(t))
+    if (others.length > 1) return { kind: 'error', message: `${fn} : un seul symbole, ex. AAPL ${fn}` }
+    return { kind: 'symbolView', view: fn === 'OMON' || fn === 'OPT' ? 'options' : 'ivol', symbol: others[0] }
   }
   if (head === 'LYT' || head === 'LAYOUT' || head === 'DISPO') {
     const [sub, ...name] = rest

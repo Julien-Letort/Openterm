@@ -6,6 +6,8 @@ import { usePolling } from '../../hooks'
 import { diverging } from '../../palette'
 import { MockTag, Panel, Status } from '../Panel'
 import { Spark } from './Spark'
+import { XYChart } from './XYChart'
+import { SERIES } from '../../palette'
 
 export const HORIZONS = [
   { key: 'd1', label: '1J', scale: 3 },
@@ -53,6 +55,7 @@ export function AssetScreen({ name, active, onSelect, onFocus }: Props) {
         <div className="screen">
           {data.heatmap && <Heatmap title={data.heatmap.name} rows={data.heatmap.rows} horizon={horizon} onSelect={onSelect} />}
           {data.matrix && <FxMatrix matrix={data.matrix} />}
+          {data.term && data.term.length > 1 && <VixTerm term={data.term} />}
           <PerfTable data={data} horizon={horizon} sort={sort} onSort={setSort} onSelect={onSelect} />
           <p className="dim note">
             Cliquez sur une ligne pour ouvrir le titre · Comparez avec par ex. <b>^GSPC ^FCHI ^N225 COMP</b> · Données
@@ -211,6 +214,39 @@ function FxMatrix({ matrix }: { matrix: NonNullable<ScreenData['matrix']> }) {
           ))}
         </tbody>
       </table>
+    </section>
+  )
+}
+
+function VixTerm({ term }: { term: NonNullable<ScreenData['term']> }) {
+  const now = term.map((t) => ({ x: t.days, y: t.now }))
+  const m1 = term.filter((t) => t.m1 != null).map((t) => ({ x: t.days, y: t.m1! }))
+  const rising = term[term.length - 1].now > term[0].now
+  return (
+    <section className="vix-term">
+      <header>
+        COURBE DU VIX ·{' '}
+        <span className="dim">
+          volatilité attendue du S&P 500 selon l'horizon ·{' '}
+          {rising ? 'croissante : marché plutôt calme' : 'décroissante : tension à court terme'}
+        </span>
+      </header>
+      <div className="legend">
+        <span><i style={{ background: SERIES[0] }} />Dernier</span>
+        <span><i style={{ background: SERIES[1] }} />Il y a 1 mois</span>
+      </div>
+      <div className="vix-chart">
+        <XYChart
+          sqrtX
+          series={[
+            { name: 'Dernier', color: SERIES[0], points: now },
+            { name: 'Il y a 1 mois', color: SERIES[1], points: m1, dashed: true },
+          ]}
+          xLabel={(d) => term.find((t) => t.days === d)?.label ?? `${d} j`}
+          yLabel={(v) => v.toFixed(1)}
+          xTicks={term.map((t) => ({ x: t.days, label: t.label }))}
+        />
+      </div>
     </section>
   )
 }
