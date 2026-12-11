@@ -138,3 +138,31 @@ export const screensApi = {
       `/api/compare?symbols=${q(symbols.join(','))}&period=${q(period)}&interval=${q(interval)}`,
     ),
 }
+
+// --------------------------------------------------------------------------- macro
+
+export interface MacroPoint {
+  date: string
+  value: number
+}
+
+export interface MacroIndicator {
+  id: string
+  name: string
+  unit: string
+  note: string
+  source: string
+  series: string
+  last: MacroPoint
+  prev: MacroPoint | null
+  yearAgo: MacroPoint | null
+  points: MacroPoint[]
+}
+
+export const macroApi = {
+  region: (region: string) =>
+    get<{ source: string; region: string; label: string; indicators: MacroIndicator[] }>(
+      `/api/macro?region=${q(region)}`,
+    ),
+  policy: () => get<{ source: string; series: { name: string; series: string; points: MacroPoint[] }[] }>('/api/policy'),
+}

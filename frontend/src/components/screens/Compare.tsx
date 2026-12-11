@@ -58,6 +58,13 @@ export function Compare({ symbols, period, active, onPeriod, onRemove, onSelect,
       localization: { priceFormatter: (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} %` },
     })
     chart.current = c
+    // Panneau redimensionné : on recadre pour garder toute la période visible.
+    let frame = 0
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => c.timeScale().fitContent())
+    })
+    ro.observe(box.current)
     const handler = (param: { time?: Time; seriesData: Map<unknown, unknown> }) => {
       if (param.time == null) {
         setHoverVals(null)
@@ -81,6 +88,8 @@ export function Compare({ symbols, period, active, onPeriod, onRemove, onSelect,
     }
     c.subscribeCrosshairMove(handler)
     return () => {
+      ro.disconnect()
+      cancelAnimationFrame(frame)
       c.unsubscribeCrosshairMove(handler)
       c.remove()
       chart.current = null

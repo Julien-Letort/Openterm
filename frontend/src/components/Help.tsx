@@ -9,6 +9,9 @@ const ROWS: [string, string][] = [
   ['AAPL MSFT 7203.T COMP', 'Comparer jusqu\u2019à 6 titres (performance en %), ex. ^FCHI ^GDAXI COMP 5Y'],
   ['EQ · FX · CMDTY · CRYPTO', 'Écrans actions (indices, secteurs), devises, matières premières, crypto'],
   ['YCRV · YCRV EU', 'Courbe des taux américaine · zone euro'],
+  ['ECO · ECO EU · ECO FR', 'Économie : inflation, chômage, PIB, taux directeurs Fed et BCE'],
+  ['LYT · LYT GRAPHIQUE', 'Dispositions des panneaux : menu · charger un modèle ou une disposition enregistrée'],
+  ['LYT SAVE nom · LYT DEL nom', 'Enregistrer · supprimer la disposition actuelle (LYT RESET, LYT LOCK)'],
   ['EURUSD=X · GC=F · ^FCHI', 'Devises, contrats à terme, indices'],
   ['↑ / ↓ · Échap', 'Historique des commandes · effacer, puis revenir au titre'],
   ['F1 … F5', 'Aide · Titre · Description · Actualités · Marchés'],
@@ -32,7 +35,10 @@ export function Help({ onClose }: { onClose: () => void }) {
             ))}
           </tbody>
         </table>
-        <p className="dim">Tapez n'importe où pour écrire dans la ligne de commande. Entrée pour valider.</p>
+        <p className="dim">
+          Tapez n'importe où pour écrire dans la ligne de commande. Entrée pour valider. Déplacez un panneau par sa barre
+          de titre, redimensionnez-le par ses bords.
+        </p>
       </div>
     </div>
   )

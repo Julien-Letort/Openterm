@@ -35,6 +35,9 @@ http://localhost:8000/api/status, qui doit renvoyer `{"mode":"auto",...}`.
 | `YCRV` / `YCRV EU` · F8 | Courbe des taux américaine / zone euro, avec écarts sur 1 mois et 1 an |
 | `CMDTY` · F9 | Matières premières : énergie, métaux, agricoles |
 | `CRYPTO` · F10 | Crypto-actifs |
+| `ECO` / `ECO EU` / `ECO FR` | Économie : inflation, chômage, PIB, taux à 10 ans, taux directeurs Fed et BCE |
+| `LYT` · `LYT nom` | Menu des dispositions · charger un modèle (STANDARD, GRAPHIQUE, ÉCRANS, LECTURE) ou une disposition enregistrée |
+| `LYT SAVE nom` · `LYT DEL nom` | Enregistrer · supprimer la disposition actuelle (`LYT RESET` annule les changements, `LYT LOCK` verrouille) |
 | `Échap` | Revient à la vue du titre |
 | `HELP`, F1–F4 | Aide, titre, actualités |
 
@@ -53,6 +56,19 @@ La courbe des taux vient directement des sources officielles, gratuites et sans 
 le Trésor américain (home.treasury.gov) et la Banque centrale européenne
 (data-api.ecb.europa.eu, courbe des emprunts d'État de la zone euro notés AAA).
 
+Les indicateurs économiques viennent de FRED (Réserve fédérale de Saint-Louis, séries Eurostat
+comprises) et de la BCE, sans clé. Leur téléchargement prend 10 à 20 s : ils sont gardés dans
+`backend/.cache/` et rafraîchis au plus toutes les 6 heures. Si la source ne répond pas, la
+dernière version téléchargée reste affichée. La liste se règle dans `backend/macro.py`.
+
+## Panneaux
+
+Chaque panneau se déplace par sa barre de titre et se redimensionne par ses bords. Un panneau ne
+peut pas sortir de l'écran : s'il n'y a pas la place, il revient à sa position et un message
+l'indique. Le menu « DISPOSITION » (ou `LYT`) permet de charger un modèle, d'enregistrer ses
+propres dispositions, de masquer des panneaux et de verrouiller l'écran. Tout est conservé dans
+le navigateur.
+
 Les écrans par classe d'actifs se règlent dans `backend/screens.py` (dictionnaire `SCREENS`) :
 ajoutez une ligne `("SYMBOLE", "Nom affiché")` dans un groupe pour l'afficher.
 yfinance n'est pas une API officielle : réservez-le à un usage personnel.
@@ -62,11 +78,14 @@ yfinance n'est pas une API officielle : réservez-le à un usage personnel.
 ```
 backend/app.py          FastAPI : /api/quotes /api/markets /api/history /api/profile /api/news
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
+                        /api/macro?region=US|EU|FR /api/policy
 backend/screens.py      contenu des écrans, performances, matrice des devises, courbe des taux
+backend/macro.py        indicateurs économiques (FRED, BCE), cache disque
 frontend/src/App.tsx    mise en page, routage des commandes, touches F1–F5
 frontend/src/commands.ts analyseur de la ligne de commande
 frontend/src/components/ un composant par panneau (Markets, Chart, Watchlist, Description, News)
-frontend/src/components/screens/ écrans larges : AssetScreen, YieldCurve, Compare
+frontend/src/components/screens/ écrans : AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
+frontend/src/layout.ts  modèles de disposition, enregistrement ; components/Workspace.tsx, LayoutMenu.tsx
 ```
 
 Pour ajouter une source (FRED, Finnhub, CoinGecko…), créez un fournisseur avec les mêmes

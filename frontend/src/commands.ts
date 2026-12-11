@@ -12,6 +12,8 @@
  *   AAPL MSFT COMP  → compare des titres (jusqu'à 6), en % depuis le début de la période
  *   EQ · FX · CMDTY · CRYPTO → écran par classe d'actifs
  *   YCRV [US|EU]    → courbe des taux
+ *   ECO [US|EU|FR]  → indicateurs économiques (inflation, chômage, PIB, taux directeurs)
+ *   LYT [nom]       → dispositions des panneaux (LYT SAVE nom · LYT DEL nom · LYT RESET)
  *   HELP            → aide
  */
 
@@ -19,6 +21,7 @@ export type Panel = 'GP' | 'DES' | 'N' | 'MKT' | 'W' | 'V'
 
 export type ScreenName = 'EQ' | 'FX' | 'CMDTY' | 'CRYPTO'
 export type Region = 'US' | 'EU'
+export type MacroRegion = 'US' | 'EU' | 'FR'
 
 /** Ce qu'affiche la zone centrale. */
 export type View =
@@ -26,6 +29,7 @@ export type View =
   | { kind: 'compare'; symbols: string[] }
   | { kind: 'screen'; name: ScreenName }
   | { kind: 'curve'; region: Region }
+  | { kind: 'macro'; region: MacroRegion }
 
 export const MAX_COMPARE = 6
 
@@ -56,6 +60,7 @@ export type Command =
   | { kind: 'load'; symbol?: string; panel?: Panel; period?: PeriodKey }
   | { kind: 'compare'; symbols: string[]; period?: PeriodKey }
   | { kind: 'view'; view: View }
+  | { kind: 'layout'; action: 'menu' | 'load' | 'save' | 'del' | 'reset' | 'lock'; name?: string }
   | { kind: 'add'; symbols: string[] }
   | { kind: 'del'; symbols: string[] }
   | { kind: 'top' }
@@ -73,6 +78,20 @@ export function parse(input: string): Command {
   const [head, ...rest] = tokens
   if (head === 'HELP' || head === '?') return { kind: 'help' }
   if (head === 'TOP') return { kind: 'top' }
+  if (head === 'ECO' || head === 'ECON' || head === 'MACRO') {
+    const r = rest[0] === 'EU' || rest[0] === 'EUR' || rest[0] === 'EZ' ? 'EU' : rest[0] === 'FR' ? 'FR' : 'US'
+    return { kind: 'view', view: { kind: 'macro', region: r } }
+  }
+  if (head === 'LYT' || head === 'LAYOUT' || head === 'DISPO') {
+    const [sub, ...name] = rest
+    const n = name.join(' ')
+    if (!sub) return { kind: 'layout', action: 'menu' }
+    if (sub === 'SAVE') return n ? { kind: 'layout', action: 'save', name: n } : { kind: 'error', message: 'LYT SAVE : indiquez un nom, ex. LYT SAVE EUROPE' }
+    if (sub === 'DEL') return n ? { kind: 'layout', action: 'del', name: n } : { kind: 'error', message: 'LYT DEL : indiquez un nom' }
+    if (sub === 'RESET') return { kind: 'layout', action: 'reset' }
+    if (sub === 'LOCK') return { kind: 'layout', action: 'lock' }
+    return { kind: 'layout', action: 'load', name: rest.join(' ') }
+  }
   if (head in SCREENS) {
     const code = SCREENS[head]
     if (code === 'YCRV') {

@@ -87,8 +87,17 @@ export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Prop
       crosshairMarkerVisible: false,
     })
     chart.current = c
+    // Panneau redimensionné : on recadre pour garder toute la période visible.
+    let frame = 0
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => c.timeScale().fitContent())
+    })
+    ro.observe(box.current)
     series.current = { candles, volume, ma }
     return () => {
+      ro.disconnect()
+      cancelAnimationFrame(frame)
       c.remove()
       chart.current = null
       series.current = null

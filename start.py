@@ -118,7 +118,11 @@ def setup_node() -> str:
     npm = shutil.which("npm")
     if not npm:
         fail("Node.js (npm) est introuvable. Installez Node 20 ou plus : https://nodejs.org")
-    if not (FRONTEND / "node_modules" / ".bin").exists():
+    # npm tient à jour node_modules/.package-lock.json : s'il est plus ancien que
+    # package-lock.json (après un git pull qui ajoute une dépendance), on réinstalle.
+    lock = FRONTEND / "package-lock.json"
+    installed = FRONTEND / "node_modules" / ".package-lock.json"
+    if not installed.exists() or (lock.exists() and lock.stat().st_mtime > installed.stat().st_mtime):
         run([npm, "install"], FRONTEND, "Installation des dépendances de l'interface (npm install)")
     return npm
 

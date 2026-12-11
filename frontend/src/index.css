@@ -806,3 +806,280 @@ a:hover {
   border-color: var(--amber);
   background: #1a1408;
 }
+
+/* ---------------------------------------------------------------- espace de travail (panneaux déplaçables) */
+
+.workspace {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+}
+.workspace .cell {
+  display: flex;
+}
+.workspace .cell > .panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.workspace:not(.locked) .panel-head {
+  cursor: grab;
+}
+.workspace:not(.locked) .panel-head:active {
+  cursor: grabbing;
+}
+.workspace .react-grid-item.react-grid-placeholder {
+  background: var(--amber);
+  opacity: 0.12;
+  border-radius: 0;
+}
+.workspace .react-grid-item.react-draggable-dragging,
+.workspace .react-grid-item.resizing {
+  z-index: 20;
+  opacity: 0.92;
+}
+/* Poignées de redimensionnement : discrètes, visibles au survol du panneau. */
+.workspace .react-resizable-handle {
+  background-image: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.workspace .react-grid-item:hover > .react-resizable-handle {
+  opacity: 1;
+}
+.workspace .react-grid-item > .react-resizable-handle-se::after {
+  border-right: 2px solid var(--amber);
+  border-bottom: 2px solid var(--amber);
+  width: 7px;
+  height: 7px;
+  right: 2px;
+  bottom: 2px;
+}
+/* La bibliothèque fait pivoter ces poignées : on les remet à plat, au-dessus du contenu. */
+.workspace .react-grid-item > .react-resizable-handle {
+  z-index: 5;
+}
+.workspace .react-grid-item > .react-resizable-handle.react-resizable-handle-e,
+.workspace .react-grid-item > .react-resizable-handle.react-resizable-handle-s {
+  transform: none;
+  margin: 0;
+}
+.workspace .react-grid-item > .react-resizable-handle.react-resizable-handle-e {
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 100%;
+  cursor: ew-resize;
+}
+.workspace .react-grid-item > .react-resizable-handle.react-resizable-handle-s {
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  width: 100%;
+  cursor: ns-resize;
+}
+.workspace .react-grid-item > .react-resizable-handle.react-resizable-handle-e:hover,
+.workspace .react-grid-item > .react-resizable-handle.react-resizable-handle-s:hover {
+  background: rgba(255, 160, 40, 0.35);
+}
+
+/* ---------------------------------------------------------------- menu des dispositions */
+
+.lyt {
+  position: relative;
+}
+.lyt-btn {
+  border: 1px solid #444;
+  padding: 2px 8px;
+  white-space: nowrap;
+  color: var(--dim);
+}
+.lyt-btn b {
+  color: var(--amber);
+  font-weight: 700;
+}
+.lyt-btn:hover,
+.lyt-btn.on {
+  border-color: var(--amber);
+}
+.lyt-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 60;
+  width: 360px;
+  background: #0b0b0b;
+  border: 1px solid var(--amber);
+  padding: 4px 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+.lyt-section {
+  color: var(--amber-dim);
+  padding: 6px 10px 2px;
+  font-size: 11px;
+}
+.lyt-item {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  gap: 8px;
+  padding: 3px 10px;
+}
+.lyt-item:hover,
+.lyt-item.saved:hover {
+  background: #161616;
+}
+.lyt-item.on b {
+  color: var(--amber);
+}
+.lyt-item.saved > button:first-child {
+  flex: 1;
+  text-align: left;
+  padding: 0;
+}
+.lyt-del {
+  color: var(--dim);
+}
+.lyt-del:hover {
+  color: var(--down);
+}
+.lyt-empty {
+  padding: 2px 10px;
+}
+.lyt-save {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+}
+.lyt-save input {
+  flex: 1;
+  background: #000;
+  border: 1px solid #444;
+  color: #fff;
+  font: inherit;
+  padding: 2px 6px;
+  text-transform: uppercase;
+}
+.lyt-save input:focus {
+  outline: none;
+  border-color: var(--amber);
+}
+.lyt-save button,
+.lyt-actions button {
+  border: 1px solid #444;
+  padding: 2px 8px;
+}
+.lyt-save button:hover:not(:disabled),
+.lyt-actions button:hover:not(:disabled) {
+  border-color: var(--amber);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.lyt-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.lyt-check input {
+  accent-color: var(--amber);
+}
+.lyt-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 4px;
+}
+.lyt-help {
+  margin: 4px 10px;
+  font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- économie */
+
+.eco {
+  display: flex;
+  flex-direction: column;
+}
+.eco-policy {
+  height: 230px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--line);
+}
+.eco-policy header {
+  padding: 6px 8px 2px;
+  color: var(--amber);
+  display: flex;
+  gap: 8px;
+}
+.tchart {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.tchart svg {
+  position: absolute;
+  inset: 0;
+}
+.zero-line {
+  stroke: #555;
+}
+.eco-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 2px;
+  padding: 2px;
+}
+.eco-card {
+  background: #0a0a0a;
+  border: 1px solid #1c1c1c;
+  padding: 6px 8px 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.eco-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.eco-name {
+  color: var(--amber);
+}
+.eco-figures {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 2px 0 4px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.eco-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+}
+.eco-chart {
+  height: 92px;
+  display: flex;
+}
+.eco-card footer {
+  font-size: 10.5px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tchart.compact .tip {
+  min-width: 110px;
+  padding: 2px 6px;
+}
+.area-view .panel-body:has(.eco) {
+  overflow: auto;
+}

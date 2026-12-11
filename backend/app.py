@@ -22,6 +22,7 @@ from typing import Any, Callable
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+import macro
 import screens
 
 MODE = os.environ.get("TERMINAL_DATA", "auto").lower()
@@ -197,6 +198,12 @@ class MockProvider:
     def curve(self, region: str) -> dict:
         return screens.build_curve(region, screens.mock_history(region), self.source)
 
+    def macro(self, region: str) -> dict:
+        return macro.mock_region(region)
+
+    def policy(self) -> dict:
+        return macro.mock_policy()
+
     def news(self, symbol: str | None) -> list[dict]:
         topic = NAMES.get(symbol or "", symbol or "Marchés")
         rng = random.Random(_seed(topic, str(int(time.time() // 600))))
@@ -321,6 +328,12 @@ class LiveProvider:
         hist = screens.fetch_us_history() if region == "US" else screens.fetch_eu_history()
         return screens.build_curve(region, hist, screens.REGIONS[region]["source"])
 
+    def macro(self, region: str) -> dict:
+        return macro.disk_cached(f"macro_{region}", lambda: macro.build_region(region))
+
+    def policy(self) -> dict:
+        return macro.disk_cached("policy", macro.build_policy)
+
     def news(self, symbol: str | None) -> list[dict]:
         items = self.yf.Ticker(symbol or "^GSPC").news or []
         out = []
@@ -370,7 +383,7 @@ BREAKER_FAILURES = 2
 BREAKER_SECONDS = 60
 LIVE_TIMEOUT = float(os.environ.get("TERMINAL_LIVE_TIMEOUT", "8"))
 # Les écrans téléchargent un an de données pour 20 à 30 symboles : on leur laisse plus de temps.
-SLOW_METHODS = {"closes": 30.0, "curve": 30.0}
+SLOW_METHODS = {"closes": 30.0, "curve": 30.0, "macro": 60.0, "policy": 60.0}
 _pool = ThreadPoolExecutor(max_workers=8)
 # Un coupe-circuit par type de donnée : une panne des actualités ne doit pas couper les cours.
 _failures: dict[str, int] = {}
@@ -483,3 +496,19 @@ def compare(symbols: str = Query(...), period: str = "1y", interval: str = "1d")
         sources.add(src)
     source = sources.pop() if len(sources) == 1 else "MIXTE"
     return {"source": source, "series": screens.compare(histories, NAMES)}
+
+
+@app.get("/api/macro")
+def macro_region(region: str = "US") -> dict:
+    region = region.upper()
+    if region not in macro.REGIONS:
+        raise HTTPException(400, f"région inconnue : {region} (US, EU ou FR)")
+    # Séries mensuelles ou trimestrielles : un rafraîchissement toutes les 6 heures suffit.
+    data, src = cached(f"m:{region}", 6 * 3600, lambda: fetch("macro", region))
+    return {"source": "SIMULÉ" if src == "SIMULÉ" else "FRED · BCE", **data}
+
+
+@app.get("/api/policy")
+def policy_rates() -> dict:
+    data, src = cached("policy", 6 * 3600, lambda: fetch("policy"))
+    return {"source": "SIMULÉ" if src == "SIMULÉ" else "FRED", **data}

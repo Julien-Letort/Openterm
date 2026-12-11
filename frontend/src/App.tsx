@@ -1,17 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { parse, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
+import { parse, type MacroRegion, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
 import { CommandBar } from './components/CommandBar'
 import { Chart } from './components/Chart'
 import { Description } from './components/Description'
 import { Help } from './components/Help'
+import { LayoutMenu } from './components/LayoutMenu'
+import { Workspace } from './components/Workspace'
 import { Markets } from './components/Markets'
 import { News } from './components/News'
 import { Watchlist } from './components/Watchlist'
 import { AssetScreen } from './components/screens/AssetScreen'
 import { Compare } from './components/screens/Compare'
+import { MacroScreen } from './components/screens/MacroScreen'
 import { YieldCurve } from './components/screens/YieldCurve'
 import { useClock, usePolling } from './hooks'
+import {
+  PRESETS,
+  findLayout,
+  hidePanel,
+  loadLayout,
+  saveLayout,
+  showPanel,
+  type Item,
+  type LayoutState,
+  type PanelId,
+} from './layout'
 
 const DEFAULT_WATCHLIST = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'TSLA', 'MC.PA', 'TTE.PA', 'AIR.PA', 'ASML.AS', 'SAP.DE']
 const WL_KEY = 'openterm.watchlist'
@@ -39,6 +53,8 @@ export default function App() {
   const [period, setPeriod] = useState<PeriodKey>('1Y')
   const [panel, setPanel] = useState<Panel>('GP')
   const [view, setViewState] = useState<View>({ kind: 'security' })
+  const [layout, setLayout] = useState<LayoutState>(loadLayout)
+  const [layoutMenu, setLayoutMenu] = useState(false)
   const [watchlist, setWatchlist] = useState<string[]>(loadWatchlist)
   const [help, setHelp] = useState(false)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
@@ -65,6 +81,37 @@ export default function App() {
     setSymbol(s)
     setNewsSymbol(s)
   }, [])
+
+  useEffect(() => saveLayout(layout), [layout])
+
+  const loadNamed = (name: string) => {
+    const items = findLayout(layout, name)
+    if (!items) return flash(`Disposition inconnue : ${name}. Tapez LYT pour la liste.`, true)
+    setLayout((l) => ({ ...l, name, items }))
+    setLayoutMenu(false)
+  }
+  const saveNamed = (name: string) => {
+    if (name in PRESETS) return flash(`${name} est un modèle : choisissez un autre nom.`, true)
+    setLayout((l) => ({ ...l, name, saved: { ...l.saved, [name]: l.items } }))
+    flash(`Disposition enregistrée : ${name}`)
+  }
+  const deleteNamed = (name: string) => {
+    if (!(name in layout.saved)) return flash(`Aucune disposition enregistrée sous le nom ${name}.`, true)
+    setLayout((l) => {
+      const saved = { ...l.saved }
+      delete saved[name]
+      return { ...l, saved, name: l.name === name ? 'STANDARD' : l.name }
+    })
+    flash(`Disposition supprimée : ${name}`)
+  }
+  const resetLayout = () => setLayout((l) => ({ ...l, items: findLayout(l, l.name) ?? PRESETS.STANDARD }))
+  const toggleLock = () => setLayout((l) => ({ ...l, locked: !l.locked }))
+  const togglePanel = (id: PanelId) =>
+    setLayout((l) => ({
+      ...l,
+      items: l.items.some((it) => it.i === id) ? hidePanel(l.items, id) : showPanel(l.items, id),
+    }))
+  const onLayoutChange = useCallback((items: Item[]) => setLayout((l) => ({ ...l, items })), [])
 
   const flash = (text: string, error = false) => {
     setMessage({ text, error })
@@ -101,6 +148,14 @@ export default function App() {
         break
       case 'view':
         setView(cmd.view)
+        break
+      case 'layout':
+        if (cmd.action === 'menu') setLayoutMenu(true)
+        else if (cmd.action === 'load') loadNamed(cmd.name!)
+        else if (cmd.action === 'save') saveNamed(cmd.name!)
+        else if (cmd.action === 'del') deleteNamed(cmd.name!)
+        else if (cmd.action === 'reset') resetLayout()
+        else toggleLock()
         break
       case 'error':
         if (cmd.message) flash(cmd.message, true)
@@ -150,6 +205,53 @@ export default function App() {
   }, [openScreen])
 
   const q = quote?.data[0]
+
+  // Le panneau principal montre le graphique du titre, ou l'écran demandé.
+  const focusMain = () => setPanel(view.kind === 'security' ? 'GP' : 'V')
+  const mainActive = panel === 'GP' || panel === 'V'
+  let mainPanel
+  switch (view.kind) {
+    case 'compare':
+      mainPanel = (
+        <Compare
+          symbols={view.symbols}
+          period={period}
+          active={mainActive}
+          onPeriod={setPeriod}
+          onRemove={(sym) => setView({ kind: 'compare', symbols: view.symbols.filter((x) => x !== sym) })}
+          onSelect={select}
+          onFocus={focusMain}
+        />
+      )
+      break
+    case 'screen':
+      mainPanel = <AssetScreen name={view.name} active={mainActive} onSelect={select} onFocus={focusMain} />
+      break
+    case 'curve':
+      mainPanel = (
+        <YieldCurve
+          region={view.region}
+          active={mainActive}
+          onRegion={(region: Region) => setView({ kind: 'curve', region })}
+          onFocus={focusMain}
+        />
+      )
+      break
+    case 'macro':
+      mainPanel = (
+        <MacroScreen
+          region={view.region}
+          active={mainActive}
+          onRegion={(region: MacroRegion) => setView({ kind: 'macro', region })}
+          onFocus={focusMain}
+        />
+      )
+      break
+    default:
+      mainPanel = (
+        <Chart symbol={symbol} period={period} quote={q} active={mainActive} onPeriod={setPeriod} onFocus={focusMain} />
+      )
+  }
   const src = source || quote?.source || ''
 
   return (
@@ -157,6 +259,17 @@ export default function App() {
       <div className="topbar">
         <span className="brand">OPENTERM</span>
         <CommandBar ref={input} message={message} onSubmit={run} />
+        <LayoutMenu
+          state={layout}
+          open={layoutMenu}
+          onOpen={setLayoutMenu}
+          onLoad={loadNamed}
+          onSave={saveNamed}
+          onDelete={deleteNamed}
+          onToggle={togglePanel}
+          onLock={toggleLock}
+          onReset={resetLayout}
+        />
         <span className="clocks">
           {CLOCKS.map(([label, tz]) => (
             <span key={label}>
@@ -170,60 +283,37 @@ export default function App() {
         </span>
       </div>
 
-      <main className={`grid ${view.kind === 'security' ? '' : 'wide'}`}>
-        <Markets
-          active={panel === 'MKT'}
-          selected={symbol}
-          onSelect={select}
-          onScreen={openScreen}
-          onFocus={() => setPanel('MKT')}
-          onSource={setSource}
-        />
-        {view.kind === 'security' && (
-          <>
-            <Chart
-              symbol={symbol}
-              period={period}
-              quote={q}
-              active={panel === 'GP'}
-              onPeriod={setPeriod}
-              onFocus={() => setPanel('GP')}
+      <Workspace
+        items={layout.items}
+        locked={layout.locked}
+        onChange={onLayoutChange}
+        onReject={() => flash("Pas assez de place : réduisez d'abord un autre panneau.", true)}
+        panels={{
+          MKT: (
+            <Markets
+              active={panel === 'MKT'}
+              selected={symbol}
+              onSelect={select}
+              onScreen={openScreen}
+              onFocus={() => setPanel('MKT')}
+              onSource={setSource}
             />
-            <Description symbol={symbol} active={panel === 'DES'} onFocus={() => setPanel('DES')} />
-          </>
-        )}
-        {view.kind === 'compare' && (
-          <Compare
-            symbols={view.symbols}
-            period={period}
-            active={panel === 'V'}
-            onPeriod={setPeriod}
-            onRemove={(sym) => setView({ kind: 'compare', symbols: view.symbols.filter((x) => x !== sym) })}
-            onSelect={select}
-            onFocus={() => setPanel('V')}
-          />
-        )}
-        {view.kind === 'screen' && (
-          <AssetScreen name={view.name} active={panel === 'V'} onSelect={select} onFocus={() => setPanel('V')} />
-        )}
-        {view.kind === 'curve' && (
-          <YieldCurve
-            region={view.region}
-            active={panel === 'V'}
-            onRegion={(region: Region) => setView({ kind: 'curve', region })}
-            onFocus={() => setPanel('V')}
-          />
-        )}
-        <Watchlist
-          symbols={watchlist}
-          active={panel === 'W'}
-          selected={symbol}
-          onSelect={select}
-          onRemove={(s) => setWatchlist((w) => w.filter((x) => x !== s))}
-          onFocus={() => setPanel('W')}
-        />
-        <News symbol={newsSymbol} active={panel === 'N'} onFocus={() => setPanel('N')} />
-      </main>
+          ),
+          MAIN: mainPanel,
+          DES: <Description symbol={symbol} active={panel === 'DES'} onFocus={() => setPanel('DES')} />,
+          W: (
+            <Watchlist
+              symbols={watchlist}
+              active={panel === 'W'}
+              selected={symbol}
+              onSelect={select}
+              onRemove={(s) => setWatchlist((w) => w.filter((x) => x !== s))}
+              onFocus={() => setPanel('W')}
+            />
+          ),
+          N: <News symbol={newsSymbol} active={panel === 'N'} onFocus={() => setPanel('N')} />,
+        }}
+      />
 
       <footer className="fkeys">
         {(
@@ -236,6 +326,7 @@ export default function App() {
             ['F8', 'TAUX', () => openScreen('YCRV'), view.kind === 'curve'],
             ['F9', 'MATIÈRES', () => openScreen('CMDTY'), view.kind === 'screen' && view.name === 'CMDTY'],
             ['F10', 'CRYPTO', () => openScreen('CRYPTO'), view.kind === 'screen' && view.name === 'CRYPTO'],
+            ['ECO', 'ÉCONOMIE', () => setView({ kind: 'macro', region: 'US' }), view.kind === 'macro'],
           ] as [string, string, () => void, boolean][]
         ).map(([k, label, fn, on]) => (
           <button key={k} onClick={fn} className={on ? 'on' : ''}>
