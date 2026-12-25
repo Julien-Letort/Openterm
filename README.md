@@ -140,6 +140,22 @@ especially on the economy screen.
 `backend/requirements.txt` in a fresh Python 3.13 environment, then replace the file's contents
 with the output of `pip freeze`.
 
+## Tests
+
+```bash
+pip install -r backend/requirements-dev.txt
+```
+
+```bash
+python -m pytest backend/tests
+```
+
+```bash
+cd frontend && npm test
+```
+
+They run on every pull request, and again before each deployment: a failure stops the deployment.
+
 ## Architecture
 
 ```

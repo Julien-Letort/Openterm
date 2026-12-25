@@ -65,6 +65,9 @@ for _spec in screens.SCREENS.values():
 BASE_PRICES.update({k: v for k, v in screens.MOCK_BASES.items() if k not in BASE_PRICES})
 
 PERIOD_DAYS = {"1d": 1, "5d": 5, "1mo": 31, "3mo": 92, "6mo": 183, "ytd": 0, "1y": 365, "2y": 730, "5y": 1826, "max": 3650}
+INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"}  # ceux de Yahoo
+# Indices américains dont Yahoo publie les options.
+INDEX_OPTIONS = {"^SPX", "^XSP", "^NDX", "^RUT", "^VIX"}
 
 
 # --------------------------------------------------------------------------- cache
@@ -204,7 +207,9 @@ class MockProvider:
     @staticmethod
     def _has_options(symbol: str) -> bool:
         # Comme chez Yahoo : options cotées seulement pour les titres et indices américains.
-        return not any(c in symbol for c in (".", "=", "-")) or symbol in ("^SPX", "^NDX", "^RUT")
+        if symbol.startswith("^"):
+            return symbol in INDEX_OPTIONS
+        return not any(c in symbol for c in (".", "=", "-"))
 
     def option_expirations(self, symbol: str) -> dict:
         exps = opt.mock_expirations() if self._has_options(symbol) else []
@@ -496,6 +501,13 @@ def _symbols(raw: str) -> list[str]:
     return syms[:50]
 
 
+def _check_range(period: str, interval: str) -> None:
+    if period not in PERIOD_DAYS:
+        raise HTTPException(400, f"période inconnue : {period}")
+    if interval not in INTERVALS:
+        raise HTTPException(400, f"intervalle inconnu : {interval}")
+
+
 @app.get("/api/status")
 def status() -> dict:
     return {"mode": MODE, "live_available": live is not None}
@@ -520,8 +532,7 @@ def markets() -> dict:
 @app.get("/api/history")
 def history(symbol: str, period: str = "1y", interval: str = "1d") -> dict:
     symbol = symbol.upper()
-    if period not in PERIOD_DAYS:
-        raise HTTPException(400, f"période inconnue : {period}")
+    _check_range(period, interval)
     data, src = cached(f"h:{symbol}:{period}:{interval}", 60, lambda: fetch("history", symbol, period, interval))
     return {"source": src, "symbol": symbol, "candles": data}
 
@@ -562,8 +573,7 @@ def curve(region: str = "US") -> dict:
 @app.get("/api/compare")
 def compare(symbols: str = Query(...), period: str = "1y", interval: str = "1d") -> dict:
     syms = _symbols(symbols)[:6]
-    if period not in PERIOD_DAYS:
-        raise HTTPException(400, f"période inconnue : {period}")
+    _check_range(period, interval)
     histories, sources = {}, set()
     for sym in syms:
         data, src = cached(f"h:{sym}:{period}:{interval}", 60, lambda s=sym: fetch("history", s, period, interval))
@@ -578,8 +588,9 @@ def macro_region(region: str = "US") -> dict:
     region = region.upper()
     if region not in macro.REGIONS:
         raise HTTPException(400, f"région inconnue : {region} (US, EU ou FR)")
-    # Séries mensuelles ou trimestrielles : un rafraîchissement toutes les 6 heures suffit.
-    data, src = cached(f"m:{region}", 6 * 3600, lambda: fetch("macro", region))
+    # macro.disk_cached limite les téléchargements à un toutes les 6 heures ; ce cache plus court
+    # permet de réessayer vite quand une série manque.
+    data, src = cached(f"m:{region}", macro.RETRY_SECONDS, lambda: fetch("macro", region))
     return {"source": "SIMULÉ" if src == "SIMULÉ" else "FRED · BCE", **data}
 
 
@@ -587,6 +598,17 @@ def macro_region(region: str = "US") -> dict:
 def policy_rates() -> dict:
     data, src = cached("policy", 6 * 3600, lambda: fetch("policy"))
     return {"source": "SIMULÉ" if src == "SIMULÉ" else "FRED", **data}
+
+
+def _last_price(symbol: str, source: str) -> float:
+    """Dernière cotation, de la même source que les options : jamais un prix simulé avec de vraies options."""
+    try:
+        data, src = cached(f"q:{symbol}", 15, lambda: fetch("quotes", [symbol]))
+    except HTTPException:
+        data, src = [], source
+    if src != source or not data or not data[0]["price"]:
+        raise HTTPException(502, f"cours indisponible pour {symbol}")
+    return data[0]["price"]
 
 
 @app.get("/api/options")
@@ -601,7 +623,7 @@ def options_chain(symbol: str, expiry: str | None = None) -> dict:
         # Par défaut : la première échéance à au moins une semaine (les plus proches sont très bruitées).
         expiry = next((e for e in exps if opt.days_to(e) >= 7), exps[0])
     data, src2 = cached(f"oc:{symbol}:{expiry}", 60, lambda: fetch("option_chain", symbol, expiry))
-    spot = data["spot"] or meta["spot"]
+    spot = data["spot"] or meta["spot"] or _last_price(symbol, src2)
     return {"source": src2, **opt.build_chain(symbol, expiry, spot, data["rows"], exps, data["name"])}
 
 

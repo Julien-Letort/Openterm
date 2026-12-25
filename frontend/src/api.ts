@@ -163,7 +163,7 @@ export interface MacroIndicator {
 
 export const macroApi = {
   region: (region: string) =>
-    get<{ source: string; region: string; label: string; indicators: MacroIndicator[] }>(
+    get<{ source: string; region: string; label: string; indicators: MacroIndicator[]; missing?: { id: string; name: string }[] }>(
       `/api/macro?region=${q(region)}`,
     ),
   policy: () => get<{ source: string; series: { name: string; series: string; points: MacroPoint[] }[] }>('/api/policy'),
