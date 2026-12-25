@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# One-time Google Cloud setup, so that GitHub Actions can deploy OpenTerm without a stored key.
+#
+#     bash deploy/setup-gcp.sh PROJECT_ID
+#
+# Run it in Cloud Shell as an owner of the project. It can be run again: it skips what exists.
+set -euo pipefail
+
+PROJECT="${1:?Usage: bash deploy/setup-gcp.sh PROJECT_ID}"
+REGION="europe-west1"
+# GitHub's permanent ID for Julien-Letort/Openterm: unlike the name, nobody else can reuse it.
+REPO="Julien-Letort/Openterm"
+REPO_ID="1491936604"
+
+APP="openterm@${PROJECT}.iam.gserviceaccount.com"
+DEPLOYER="openterm-deploy@${PROJECT}.iam.gserviceaccount.com"
+
+gc() { gcloud --project "$PROJECT" --quiet "$@"; }
+step() { printf '\n==> %s\n' "$*"; }
+
+# A new service account can take a few seconds to be visible to the other services.
+retry() {
+  local attempt
+  for attempt in 1 2 3 4 5 6; do
+    if "$@" >/dev/null; then return 0; fi
+    echo "    attempt $attempt failed, retrying in 10 s"
+    sleep 10
+  done
+  "$@" >/dev/null
+}
+
+step "Enabling the services"
+gc services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
+  iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com cloudresourcemanager.googleapis.com
+NUMBER="$(gc projects describe "$PROJECT" --format='value(projectNumber)')"
+
+step "App password"
+gc secrets describe openterm-password >/dev/null 2>&1 ||
+  gc secrets create openterm-password --replication-policy=automatic
+if [ -z "$(gc secrets versions list openterm-password --filter=state=ENABLED --format='value(name)')" ]; then
+  openssl rand -hex 24 | tr -d '\n' | gc secrets versions add openterm-password --data-file=-
+fi
+
+step "Image repository (keeps the 5 latest images)"
+gc artifacts repositories describe openterm --location "$REGION" >/dev/null 2>&1 ||
+  gc artifacts repositories create openterm --location "$REGION" --repository-format docker
+POLICY="$(mktemp)"
+trap 'rm -f "$POLICY"' EXIT
+cat > "$POLICY" <<'JSON'
+[
+  {"name": "delete-old", "action": {"type": "Delete"}, "condition": {"tagState": "any"}},
+  {"name": "keep-latest", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 5}}
+]
+JSON
+gc artifacts repositories set-cleanup-policies openterm --location "$REGION" --policy "$POLICY" --no-dry-run >/dev/null
+
+step "Service accounts: one runs the app, the other deploys it"
+for name in openterm openterm-deploy; do
+  gc iam service-accounts describe "${name}@${PROJECT}.iam.gserviceaccount.com" >/dev/null 2>&1 ||
+    gc iam service-accounts create "$name"
+done
+
+step "Permissions"
+for account in "$APP" "$DEPLOYER"; do
+  retry gc secrets add-iam-policy-binding openterm-password \
+    --role roles/secretmanager.secretAccessor --member "serviceAccount:$account"
+done
+retry gc artifacts repositories add-iam-policy-binding openterm --location "$REGION" \
+  --role roles/artifactregistry.writer --member "serviceAccount:$DEPLOYER"
+retry gc projects add-iam-policy-binding "$PROJECT" \
+  --role roles/run.admin --member "serviceAccount:$DEPLOYER" --condition=None
+retry gc iam service-accounts add-iam-policy-binding "$APP" \
+  --role roles/iam.serviceAccountUser --member "serviceAccount:$DEPLOYER"
+
+step "Trusting the deploy workflow of $REPO"
+gc iam workload-identity-pools describe github --location global >/dev/null 2>&1 ||
+  gc iam workload-identity-pools create github --location global --display-name GitHub
+gc iam workload-identity-pools providers describe openterm \
+  --location global --workload-identity-pool github >/dev/null 2>&1 ||
+  gc iam workload-identity-pools providers create-oidc openterm \
+    --location global --workload-identity-pool github \
+    --issuer-uri "https://token.actions.githubusercontent.com" \
+    --attribute-mapping "google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
+    --attribute-condition "assertion.repository_id == '$REPO_ID' && assertion.workflow_ref.startsWith('$REPO/.github/workflows/deploy.yml@')"
+retry gc iam service-accounts add-iam-policy-binding "$DEPLOYER" \
+  --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/${NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/${REPO_ID}"
+
+cat <<DONE
+
+Done. Put this number in PROJECT_NUMBER, in .github/workflows/deploy.yml (it is not a secret):
+
+    $NUMBER
+
+To read the app password (username: openterm):
+
+    gcloud secrets versions access latest --secret openterm-password --project $PROJECT
+DONE

@@ -20,7 +20,6 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.middleware.cors import CORSMiddleware
 
 import macro
 import options as opt
@@ -488,7 +487,6 @@ def fetch(method: str, *args: Any) -> tuple[Any, str]:
 # --------------------------------------------------------------------------- API
 
 app = FastAPI(title="Terminal API")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 
 
 def _symbols(raw: str) -> list[str]:

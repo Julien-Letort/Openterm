@@ -53,8 +53,9 @@ export interface Sourced<T> {
   data: T
 }
 
-const UNREACHABLE =
-  'serveur de données injoignable (port 8000). Lancez OpenTerm avec « python start.py » et vérifiez la fenêtre du serveur.'
+const UNREACHABLE = import.meta.env.DEV
+  ? 'serveur de données injoignable (port 8000). Lancez OpenTerm avec « python start.py » et vérifiez la fenêtre du serveur.'
+  : 'serveur injoignable. Vérifiez votre connexion, puis rechargez la page.'
 
 async function get<T>(path: string): Promise<T> {
   let res: Response
@@ -65,7 +66,7 @@ async function get<T>(path: string): Promise<T> {
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    // Sans réponse JSON, l'erreur vient du relais de Vite : le serveur Python ne répond pas.
+    // Sans réponse JSON, l'erreur vient du relais (Vite ou l'hébergeur) : le serveur Python ne répond pas.
     if (!body) throw new Error([500, 502, 503, 504].includes(res.status) ? UNREACHABLE : `${res.status} ${res.statusText}`)
     throw new Error(body.detail ?? `${res.status} ${res.statusText}`)
   }

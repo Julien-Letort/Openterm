@@ -1,0 +1,83 @@
+name: Deploy
+
+# Google only trusts this file, in this repository (see deploy/setup-gcp.sh).
+# The repository is public, so these logs are too: never print the password or the app's logs.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [backend/**, frontend/**, Dockerfile, .dockerignore, .github/workflows/deploy.yml]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy
+
+env:
+  PROJECT: openterm-518821
+  PROJECT_NUMBER: "491150737884"  # printed by deploy/setup-gcp.sh
+  REGION: europe-west1
+
+jobs:
+  cloud-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check that Google Cloud is set up
+        run: |
+          if [ -z "$PROJECT_NUMBER" ]; then
+            echo "::error::PROJECT_NUMBER is empty: run deploy/setup-gcp.sh, then fill it in here."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/openterm
+          service_account: openterm-deploy@${{ env.PROJECT }}.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push the image
+        run: |
+          image="$REGION-docker.pkg.dev/$PROJECT/openterm/app:$GITHUB_SHA"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --provenance=false -t "$image" .
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      # --no-invoker-iam-check turns off Google sign-in for this service: OpenTerm asks for its own password.
+      - name: Deploy
+        run: |
+          gcloud run deploy openterm --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
+            --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
+            --set-secrets OPENTERM_PASSWORD=openterm-password:latest \
+            --no-invoker-iam-check --max-instances 1 --memory 1Gi
+
+      - name: Check the password and the live data
+        run: |
+          url="$(gcloud run services describe openterm --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
+          password="$(gcloud secrets versions access latest --secret openterm-password --project "$PROJECT")"
+          echo "::add-mask::$password"
+          # The password goes through a file, not the command line.
+          printf 'user = "openterm:%s"\n' "$password" > "$RUNNER_TEMP/curl.conf"
+
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$url/" || true)"
+          if [ "$code" != 401 ]; then echo "::error::Expected 401 without the password, got $code"; exit 1; fi
+          curl -sf --max-time 60 -K "$RUNNER_TEMP/curl.conf" -o "$RUNNER_TEMP/page" "$url/"
+          grep -q '<title>OpenTerm</title>' "$RUNNER_TEMP/page"
+          echo "OpenTerm is online: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # Yahoo sometimes blocks hosting providers. That is worth knowing, but the deployment itself worked.
+          for path in "quotes?symbols=AAPL,MC.PA" "history?symbol=AAPL&period=1mo&interval=1d" "curve?region=US"; do
+            code="$(curl -s -o "$RUNNER_TEMP/body" -w '%{http_code}' --max-time 90 -K "$RUNNER_TEMP/curl.conf" "$url/api/$path" || true)"
+            if [ "$code" = 200 ]; then
+              echo "OK $path (source: $(jq -r .source "$RUNNER_TEMP/body"))" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Live data failed for $path: HTTP $code $(head -c 300 "$RUNNER_TEMP/body" | tr -d '\r\n')"
+            fi
+          done

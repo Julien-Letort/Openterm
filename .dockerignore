@@ -1,0 +1,6 @@
+*
+!backend/*.py
+!backend/requirements.lock
+!frontend
+frontend/node_modules
+frontend/dist
