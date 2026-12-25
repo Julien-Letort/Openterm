@@ -87,47 +87,33 @@ The `Dockerfile` puts the interface and the API in a single container, protected
 password. Cloud Run's free tier should be enough for one person, but Google requires a billing
 account: create a budget alert. Keep access to personal use (see the note on yfinance above).
 
-Requirements: a Google Cloud project with billing, and the `gcloud` command connected to it
-(`gcloud auth login`, then `gcloud config set project YOUR_PROJECT`).
+GitHub Actions deploys the app on every push to `main` that changes it
+(`.github/workflows/deploy.yml`). Google trusts that workflow directly, so no key is stored.
 
-1. Enable the services:
+To set it up, once, with a Google Cloud project that has billing:
 
-   ```bash
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
-   ```
-
-2. Create a random password, stored in Secret Manager:
+1. In [Cloud Shell](https://shell.cloud.google.com), from a clone of this repository, create the
+   password, the accounts and their permissions:
 
    ```bash
-   openssl rand -hex 24 | tr -d '\n' | gcloud secrets create openterm-password --data-file=-
+   bash deploy/setup-gcp.sh YOUR_PROJECT_ID
    ```
 
-3. Create a service account that can only access this secret:
+2. In `.github/workflows/deploy.yml`, set `PROJECT` to the project ID and `PROJECT_NUMBER` to the
+   number the script prints. In a fork, also change `REPO` and `REPO_ID` in the script first.
+
+3. Push to `main`. The address appears in the summary of the "Deploy" run, in the Actions tab.
+
+4. Read the password (username: `openterm`):
 
    ```bash
-   gcloud iam service-accounts create openterm
+   gcloud secrets versions access latest --secret openterm-password --project YOUR_PROJECT_ID
    ```
 
-   ```bash
-   gcloud secrets add-iam-policy-binding openterm-password --role=roles/secretmanager.secretAccessor --member="serviceAccount:openterm@$(gcloud config get-value project).iam.gserviceaccount.com"
-   ```
-
-4. Deploy from the project folder (use the same command for every update):
-
-   ```bash
-   gcloud run deploy openterm --source . --region europe-west1 --allow-unauthenticated --max-instances 1 --memory 1Gi --service-account "openterm@$(gcloud config get-value project).iam.gserviceaccount.com" --set-secrets OPENTERM_PASSWORD=openterm-password:latest
-   ```
-
-5. Read the password, then open the address shown in step 4 (username: `openterm`):
-
-   ```bash
-   gcloud secrets versions access latest --secret openterm-password
-   ```
-
-`--allow-unauthenticated` only turns off Google sign-in: OpenTerm itself asks for the password, and
-refuses to start without one. `--max-instances 1` limits spending and keeps a single cache. Each
-deployment keeps an image in Artifact Registry: delete old ones from time to time, as storage is
-billed beyond the free quota.
+The workflow turns off Google sign-in for this service (`--no-invoker-iam-check`): OpenTerm itself
+asks for the password, and refuses to start without one. It also limits the service to one instance,
+which caps spending and keeps a single cache. Anyone who can push to this repository can deploy, and
+therefore reach the password.
 
 | Variable | Effect |
 |---|---|
@@ -161,6 +147,7 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/prof
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
+deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
 backend/serve.py        deployment: password, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache
