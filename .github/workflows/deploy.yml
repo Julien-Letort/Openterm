@@ -6,7 +6,7 @@ name: Deploy
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, claude/determined-ramanujan-kmo97p]  # second branch: test before merging, to remove
     paths: [backend/**, frontend/**, Dockerfile, .dockerignore, .github/workflows/deploy.yml]
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
 
 env:
   PROJECT: openterm-518821
-  PROJECT_NUMBER: ""  # printed by deploy/setup-gcp.sh
+  PROJECT_NUMBER: "491150737884"  # printed by deploy/setup-gcp.sh
   REGION: europe-west1
 
 jobs:
