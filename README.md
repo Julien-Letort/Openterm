@@ -1,109 +1,108 @@
-# OpenTerm — terminal financier
+# OpenTerm — financial terminal
 
-Interface inspirée des terminaux de marché professionnels : panneaux denses sur fond noir,
-ligne de commande, graphiques en chandeliers, liste de suivi, fiche société, actualités.
+An interface inspired by professional market terminals: dense panels on a black background,
+a command line, candlestick charts, a watchlist, company profiles and news.
+The interface itself is in French.
 
-## Lancer
+## Run locally
 
-Prérequis : Python 3.10+ et Node 20+.
+Requirements: Python 3.10+ and Node 20+.
 
-| Système | Commande, depuis le dossier du projet |
+| System | Command, from the project folder |
 |---|---|
-| Windows | double-cliquez sur `start.bat`, ou `py start.py` |
-| macOS / Linux | `./start.sh`, ou `python3 start.py` |
+| Windows | double-click `start.bat`, or `py start.py` |
+| macOS / Linux | `./start.sh`, or `python3 start.py` |
 
-Au premier lancement, le script installe les dépendances (une à deux minutes). Il démarre ensuite
-le serveur de données (http://localhost:8000), vérifie qu'il répond, puis ouvre l'interface
-(http://localhost:5173). `Ctrl+C` arrête tout.
+On first launch, the script installs the dependencies (one to two minutes). It then starts the
+data server (http://localhost:8000), checks that it responds, and opens the interface
+(http://localhost:5173). `Ctrl+C` stops everything.
 
-**Les panneaux affichent « serveur de données injoignable » ?** Le serveur Python ne tourne pas.
-Lisez le message affiché dans la fenêtre où vous avez lancé `start.py`. Vous pouvez aussi ouvrir
-http://localhost:8000/api/status, qui doit renvoyer `{"mode":"auto",...}`.
+**Do the panels show "serveur de données injoignable" (data server unreachable)?** The Python
+server is not running. Read the message in the window where you launched `start.py`. You can also
+open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`.
 
-## Commandes
+## Commands
 
-| Commande | Effet |
+| Command | Effect |
 |---|---|
-| `AAPL` | Charge un titre (graphique, fiche, actualités) |
-| `AAPL GP 6M` | Graphique sur 1D 5D 1M 3M 6M YTD 1Y 5Y MAX |
-| `MC.PA DES` | Fiche société (`.PA` Paris, `.DE` Francfort, `.AS` Amsterdam, `.L` Londres) |
-| `TSLA N` / `TOP` | Actualités du titre / générales |
-| `ADD NVDA` / `DEL NVDA` | Liste de suivi (enregistrée dans le navigateur) |
-| `AAPL MSFT 7203.T COMP` | Compare jusqu'à 6 titres, en % depuis le début de la période (`... COMP 5Y`) |
-| `EQ` · F6 | Actions : indices mondiaux et carte de chaleur des secteurs du S&P 500 |
-| `FX` · F7 | Devises : matrice des taux croisés et principales paires |
-| `YCRV` / `YCRV EU` · F8 | Courbe des taux américaine / zone euro, avec écarts sur 1 mois et 1 an |
-| `CMDTY` · F9 | Matières premières : énergie, métaux, agricoles |
-| `CRYPTO` · F10 | Crypto-actifs |
-| `ECO` / `ECO EU` / `ECO FR` | Économie : inflation, chômage, PIB, taux à 10 ans, taux directeurs Fed et BCE |
-| `AAPL OMON` (ou `OMON`) | Options : chaîne par échéance, volume, intérêt ouvert, volatilité implicite, ratio put/call, mouvement attendu, max pain |
-| `AAPL IVOL` | Volatilité : historique (10 j à 1 an), implicite à 30 j, smile, structure par échéance |
-| `VOL` | Indices de volatilité : courbe du VIX, VXN, OVX (pétrole), GVZ (or), MOVE (taux), VVIX |
-| `MOST` · `MOST HAUSSES` · `MOST BAISSES` | Valeurs américaines les plus échangées, plus fortes hausses ou baisses, avec volume relatif |
-| `LYT` · `LYT nom` | Menu des dispositions · charger un modèle (STANDARD, GRAPHIQUE, ÉCRANS, LECTURE) ou une disposition enregistrée |
-| `LYT SAVE nom` · `LYT DEL nom` | Enregistrer · supprimer la disposition actuelle (`LYT RESET` annule les changements, `LYT LOCK` verrouille) |
-| `Échap` | Revient à la vue du titre |
-| `HELP`, F1–F4 | Aide, titre, actualités |
+| `AAPL` | Load a security (chart, profile, news) |
+| `AAPL GP 6M` | Chart over 1D 5D 1M 3M 6M YTD 1Y 5Y MAX |
+| `MC.PA DES` | Company profile (`.PA` Paris, `.DE` Frankfurt, `.AS` Amsterdam, `.L` London) |
+| `TSLA N` / `TOP` | News for the security / general news |
+| `ADD NVDA` / `DEL NVDA` | Watchlist (saved in the browser) |
+| `AAPL MSFT 7203.T COMP` | Compare up to 6 securities, in % since the start of the period (`... COMP 5Y`) |
+| `EQ` · F6 | Equities: world indices and S&P 500 sector heatmap |
+| `FX` · F7 | Currencies: cross-rate matrix and major pairs |
+| `YCRV` / `YCRV EU` · F8 | US / euro area yield curve, with 1-month and 1-year changes |
+| `CMDTY` · F9 | Commodities: energy, metals, agriculture |
+| `CRYPTO` · F10 | Crypto-assets |
+| `ECO` / `ECO EU` / `ECO FR` | Economy: inflation, unemployment, GDP, 10-year yield, Fed and ECB policy rates |
+| `AAPL OMON` (or `OMON`) | Options: chain by expiry, volume, open interest, implied volatility, put/call ratio, expected move, max pain |
+| `AAPL IVOL` | Volatility: historical (10 days to 1 year), 30-day implied, smile, term structure |
+| `VOL` | Volatility indices: VIX curve, VXN, OVX (oil), GVZ (gold), MOVE (rates), VVIX |
+| `MOST` · `MOST HAUSSES` · `MOST BAISSES` | US stocks: most active, biggest gainers or biggest losers, with relative volume |
+| `LYT` · `LYT name` | Layout menu · load a template (STANDARD, GRAPHIQUE, ÉCRANS, LECTURE) or a saved layout |
+| `LYT SAVE name` · `LYT DEL name` | Save · delete the current layout (`LYT RESET` undoes changes, `LYT LOCK` locks it) |
+| `Esc` | Return to the security view |
+| `HELP`, F1–F4 | Help, security, news |
 
-## Données
+## Data
 
-`backend/app.py` choisit la source avec `TERMINAL_DATA` :
+`backend/app.py` picks the source from `TERMINAL_DATA`:
 
-- `auto` (par défaut) : Yahoo Finance via yfinance ; données simulées si Yahoo est injoignable.
-  Après 2 échecs de suite, le serveur reste 60 s sur les données simulées.
-- `live` : Yahoo uniquement, et une erreur si Yahoo ne répond pas.
-- `mock` : données simulées uniquement, sans réseau.
+- `auto` (default): Yahoo Finance through yfinance; simulated data if Yahoo is unreachable.
+  After 2 failures in a row, the server stays on simulated data for 60 s.
+- `live`: Yahoo only, with an error if Yahoo does not respond.
+- `mock`: simulated data only, no network.
 
-Le badge en haut à droite indique la source : `YAHOO` ou `SIMULÉ`.
+The badge at the top right shows the source: `YAHOO` or `SIMULÉ` (simulated).
 
-La courbe des taux vient directement des sources officielles, gratuites et sans clé :
-le Trésor américain (home.treasury.gov) et la Banque centrale européenne
-(data-api.ecb.europa.eu, courbe des emprunts d'État de la zone euro notés AAA).
+The yield curve comes directly from official sources, free and without a key: the US Treasury
+(home.treasury.gov) and the European Central Bank (data-api.ecb.europa.eu, curve of AAA-rated
+euro area government bonds).
 
-Les indicateurs économiques viennent de FRED (Réserve fédérale de Saint-Louis, séries Eurostat
-comprises) et de la BCE, sans clé. Leur téléchargement prend 10 à 20 s : ils sont gardés dans
-`backend/.cache/` et rafraîchis au plus toutes les 6 heures. Si la source ne répond pas, la
-dernière version téléchargée reste affichée. La liste se règle dans `backend/macro.py`.
+Economic indicators come from FRED (Federal Reserve Bank of St. Louis, including Eurostat series)
+and the ECB, without a key. Downloading them takes 10 to 20 s, so they are kept in
+`backend/.cache/` and refreshed at most every 6 hours. If the source does not respond, the last
+downloaded version stays on screen. The list is configured in `backend/macro.py`.
 
-Les options viennent de Yahoo et ne couvrent que les titres et indices américains (AAPL, SPY,
-QQQ, ^SPX…) : Yahoo ne publie pas d'options sur les actions européennes. La volatilité historique,
-elle, est calculée pour tous les titres.
+Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ, ^SPX…): Yahoo
+does not publish options on European stocks. Historical volatility is calculated for every security.
 
-## Panneaux
+The asset class screens are configured in `backend/screens.py` (the `SCREENS` dictionary): add a
+`("SYMBOL", "Displayed name")` line to a group to show it.
 
-Chaque panneau se déplace par sa barre de titre et se redimensionne par ses bords. Un panneau ne
-peut pas sortir de l'écran : s'il n'y a pas la place, il revient à sa position et un message
-l'indique. Le menu « DISPOSITION » (ou `LYT`) permet de charger un modèle, d'enregistrer ses
-propres dispositions, de masquer des panneaux et de verrouiller l'écran. Tout est conservé dans
-le navigateur.
+yfinance is not an official API: keep it to personal use.
 
-Les écrans par classe d'actifs se règlent dans `backend/screens.py` (dictionnaire `SCREENS`) :
-ajoutez une ligne `("SYMBOLE", "Nom affiché")` dans un groupe pour l'afficher.
-yfinance n'est pas une API officielle : réservez-le à un usage personnel.
+## Panels
 
-## Déployer sur Google Cloud Run
+Drag a panel by its title bar and resize it by its edges. A panel cannot leave the screen: if there
+is not enough room, it returns to its position and a message says so. The "DISPOSITION" (layout)
+menu, or `LYT`, lets you load a template, save your own layouts, hide panels and lock the screen.
+Everything is kept in the browser.
 
-Le `Dockerfile` réunit l'interface et l'API dans un seul conteneur, protégé par un identifiant et
-un mot de passe. L'offre gratuite de Cloud Run suffit en principe pour une personne, mais Google
-demande un compte de facturation : créez une alerte de budget. Réservez l'accès à un usage
-personnel (voir la remarque sur yfinance plus haut).
+## Deploy to Google Cloud Run
 
-Prérequis : un projet Google Cloud avec facturation et la commande `gcloud`, connectée à ce projet
-(`gcloud auth login`, puis `gcloud config set project VOTRE_PROJET`).
+The `Dockerfile` puts the interface and the API in a single container, protected by a username and
+password. Cloud Run's free tier should be enough for one person, but Google requires a billing
+account: create a budget alert. Keep access to personal use (see the note on yfinance above).
 
-1. Activer les services :
+Requirements: a Google Cloud project with billing, and the `gcloud` command connected to it
+(`gcloud auth login`, then `gcloud config set project YOUR_PROJECT`).
+
+1. Enable the services:
 
    ```bash
    gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
    ```
 
-2. Créer un mot de passe aléatoire, gardé dans Secret Manager :
+2. Create a random password, stored in Secret Manager:
 
    ```bash
    openssl rand -hex 24 | tr -d '\n' | gcloud secrets create openterm-password --data-file=-
    ```
 
-3. Créer un compte de service qui n'a accès qu'à ce secret :
+3. Create a service account that can only access this secret:
 
    ```bash
    gcloud iam service-accounts create openterm
@@ -113,64 +112,65 @@ Prérequis : un projet Google Cloud avec facturation et la commande `gcloud`, co
    gcloud secrets add-iam-policy-binding openterm-password --role=roles/secretmanager.secretAccessor --member="serviceAccount:openterm@$(gcloud config get-value project).iam.gserviceaccount.com"
    ```
 
-4. Déployer, depuis le dossier du projet (même commande pour chaque mise à jour) :
+4. Deploy from the project folder (use the same command for every update):
 
    ```bash
    gcloud run deploy openterm --source . --region europe-west1 --allow-unauthenticated --max-instances 1 --memory 1Gi --service-account "openterm@$(gcloud config get-value project).iam.gserviceaccount.com" --set-secrets OPENTERM_PASSWORD=openterm-password:latest
    ```
 
-5. Lire le mot de passe, puis ouvrir l'adresse affichée à l'étape 4 (identifiant : `openterm`) :
+5. Read the password, then open the address shown in step 4 (username: `openterm`):
 
    ```bash
    gcloud secrets versions access latest --secret openterm-password
    ```
 
-`--allow-unauthenticated` désactive seulement la connexion Google : c'est OpenTerm qui demande le
-mot de passe, et il refuse de démarrer sans. `--max-instances 1` limite la dépense et garde un seul
-cache. Chaque déploiement conserve une image dans Artifact Registry : supprimez les anciennes de
-temps en temps, leur stockage est facturé au-delà du quota gratuit.
+`--allow-unauthenticated` only turns off Google sign-in: OpenTerm itself asks for the password, and
+refuses to start without one. `--max-instances 1` limits spending and keeps a single cache. Each
+deployment keeps an image in Artifact Registry: delete old ones from time to time, as storage is
+billed beyond the free quota.
 
-| Variable | Effet |
+| Variable | Effect |
 |---|---|
-| `OPENTERM_PASSWORD` | Mot de passe, obligatoire |
-| `OPENTERM_USER` | Identifiant (`openterm` par défaut) |
-| `TERMINAL_DATA` | `live` par défaut dans le conteneur : une erreur s'affiche plutôt que des prix simulés |
+| `OPENTERM_PASSWORD` | Password, required |
+| `OPENTERM_USER` | Username (`openterm` by default) |
+| `TERMINAL_DATA` | `live` by default in the container: shows an error rather than simulated prices |
 
-**Limites.** Yahoo bloque parfois les adresses des hébergeurs : les panneaux affichent alors
-« source live indisponible ». Le même conteneur fonctionne aussi chez vous :
+**Limitations.** Yahoo sometimes blocks hosting providers' addresses: the panels then show
+"source live indisponible" (live source unavailable). The same container also runs at home, at
+http://localhost:8080:
 
 ```bash
 docker build -t openterm .
 ```
 
 ```bash
-docker run --rm -p 127.0.0.1:8080:8080 -e OPENTERM_PASSWORD=choisissez-en-un openterm
+docker run --rm -p 127.0.0.1:8080:8080 -e OPENTERM_PASSWORD=choose-one openterm
 ```
 
-Après une période sans visite, l'instance s'arrête et perd ses caches : le premier chargement est
-plus lent, surtout pour l'écran économie.
+After a period without visits, the instance stops and loses its caches: the first load is slower,
+especially on the economy screen.
 
-`backend/requirements.lock` fixe les versions installées dans le conteneur. Pour les mettre à jour,
-installez `backend/requirements.txt` dans un environnement Python 3.13 neuf, puis copiez-y le
-résultat de `pip freeze`.
+`backend/requirements.lock` pins the versions installed in the container. To update them, install
+`backend/requirements.txt` in a fresh Python 3.13 environment, then replace the file's contents
+with the output of `pip freeze`.
 
 ## Architecture
 
 ```
-backend/app.py          FastAPI : /api/quotes /api/markets /api/history /api/profile /api/news
+backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/profile /api/news
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
-backend/serve.py        déploiement : mot de passe, API et interface compilée sur un seul port
-backend/screens.py      contenu des écrans, performances, matrice des devises, courbe des taux
-backend/macro.py        indicateurs économiques (FRED, BCE), cache disque
-backend/options.py      chaînes d'options, volatilité historique et implicite, valeurs les plus actives
-frontend/src/App.tsx    mise en page, routage des commandes, touches F1–F5
-frontend/src/commands.ts analyseur de la ligne de commande
-frontend/src/components/ un composant par panneau (Markets, Chart, Watchlist, Description, News)
-frontend/src/components/screens/ écrans : AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
-frontend/src/layout.ts  modèles de disposition, enregistrement ; components/Workspace.tsx, LayoutMenu.tsx
+backend/serve.py        deployment: password, API and built interface on a single port
+backend/screens.py      screen contents, performance, currency matrix, yield curve
+backend/macro.py        economic indicators (FRED, ECB), disk cache
+backend/options.py      option chains, historical and implied volatility, most active stocks
+frontend/src/App.tsx    page layout, command routing, function keys
+frontend/src/commands.ts command line parser
+frontend/src/components/ one component per panel (Markets, Chart, Watchlist, Description, News)
+frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
+frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
 
-Pour ajouter une source (FRED, Finnhub, CoinGecko…), créez un fournisseur avec les mêmes
-méthodes que `LiveProvider` dans `backend/app.py`.
+To add a source (FRED, Finnhub, CoinGecko…), create a provider with the same methods as
+`LiveProvider` in `backend/app.py`.
