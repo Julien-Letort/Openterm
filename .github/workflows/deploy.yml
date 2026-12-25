@@ -6,7 +6,7 @@ name: Deploy
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/determined-ramanujan-kmo97p]  # second branch: test before merging, to remove
+    branches: [main]
     paths: [backend/**, frontend/**, Dockerfile, .dockerignore, .github/workflows/deploy.yml]
 
 permissions:
