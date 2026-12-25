@@ -81,6 +81,79 @@ Les écrans par classe d'actifs se règlent dans `backend/screens.py` (dictionna
 ajoutez une ligne `("SYMBOLE", "Nom affiché")` dans un groupe pour l'afficher.
 yfinance n'est pas une API officielle : réservez-le à un usage personnel.
 
+## Déployer sur Google Cloud Run
+
+Le `Dockerfile` réunit l'interface et l'API dans un seul conteneur, protégé par un identifiant et
+un mot de passe. L'offre gratuite de Cloud Run suffit en principe pour une personne, mais Google
+demande un compte de facturation : créez une alerte de budget. Réservez l'accès à un usage
+personnel (voir la remarque sur yfinance plus haut).
+
+Prérequis : un projet Google Cloud avec facturation et la commande `gcloud`, connectée à ce projet
+(`gcloud auth login`, puis `gcloud config set project VOTRE_PROJET`).
+
+1. Activer les services :
+
+   ```bash
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
+   ```
+
+2. Créer un mot de passe aléatoire, gardé dans Secret Manager :
+
+   ```bash
+   openssl rand -hex 24 | tr -d '\n' | gcloud secrets create openterm-password --data-file=-
+   ```
+
+3. Créer un compte de service qui n'a accès qu'à ce secret :
+
+   ```bash
+   gcloud iam service-accounts create openterm
+   ```
+
+   ```bash
+   gcloud secrets add-iam-policy-binding openterm-password --role=roles/secretmanager.secretAccessor --member="serviceAccount:openterm@$(gcloud config get-value project).iam.gserviceaccount.com"
+   ```
+
+4. Déployer, depuis le dossier du projet (même commande pour chaque mise à jour) :
+
+   ```bash
+   gcloud run deploy openterm --source . --region europe-west1 --allow-unauthenticated --max-instances 1 --memory 1Gi --service-account "openterm@$(gcloud config get-value project).iam.gserviceaccount.com" --set-secrets OPENTERM_PASSWORD=openterm-password:latest
+   ```
+
+5. Lire le mot de passe, puis ouvrir l'adresse affichée à l'étape 4 (identifiant : `openterm`) :
+
+   ```bash
+   gcloud secrets versions access latest --secret openterm-password
+   ```
+
+`--allow-unauthenticated` désactive seulement la connexion Google : c'est OpenTerm qui demande le
+mot de passe, et il refuse de démarrer sans. `--max-instances 1` limite la dépense et garde un seul
+cache. Chaque déploiement conserve une image dans Artifact Registry : supprimez les anciennes de
+temps en temps, leur stockage est facturé au-delà du quota gratuit.
+
+| Variable | Effet |
+|---|---|
+| `OPENTERM_PASSWORD` | Mot de passe, obligatoire |
+| `OPENTERM_USER` | Identifiant (`openterm` par défaut) |
+| `TERMINAL_DATA` | `live` par défaut dans le conteneur : une erreur s'affiche plutôt que des prix simulés |
+
+**Limites.** Yahoo bloque parfois les adresses des hébergeurs : les panneaux affichent alors
+« source live indisponible ». Le même conteneur fonctionne aussi chez vous :
+
+```bash
+docker build -t openterm .
+```
+
+```bash
+docker run --rm -p 127.0.0.1:8080:8080 -e OPENTERM_PASSWORD=choisissez-en-un openterm
+```
+
+Après une période sans visite, l'instance s'arrête et perd ses caches : le premier chargement est
+plus lent, surtout pour l'écran économie.
+
+`backend/requirements.lock` fixe les versions installées dans le conteneur. Pour les mettre à jour,
+installez `backend/requirements.txt` dans un environnement Python 3.13 neuf, puis copiez-y le
+résultat de `pip freeze`.
+
 ## Architecture
 
 ```
@@ -88,6 +161,7 @@ backend/app.py          FastAPI : /api/quotes /api/markets /api/history /api/pro
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
+backend/serve.py        déploiement : mot de passe, API et interface compilée sur un seul port
 backend/screens.py      contenu des écrans, performances, matrice des devises, courbe des taux
 backend/macro.py        indicateurs économiques (FRED, BCE), cache disque
 backend/options.py      chaînes d'options, volatilité historique et implicite, valeurs les plus actives

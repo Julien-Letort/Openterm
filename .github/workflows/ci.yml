@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r backend/requirements-dev.txt
+      - run: python -m pytest backend/tests
+
+  conteneur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t openterm .
+      - name: Démarrer le conteneur et vérifier le mot de passe
+        run: |
+          docker run -d --name openterm -p 8080:8080 -e OPENTERM_PASSWORD=essai -e TERMINAL_DATA=mock openterm
+          curl -s --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8080/ || { docker logs openterm; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 401
+          curl -sf -u openterm:essai http://localhost:8080/ | grep '<title>OpenTerm</title>'
+          curl -sf -u openterm:essai 'http://localhost:8080/api/quotes?symbols=AAPL' | grep AAPL
