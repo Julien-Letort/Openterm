@@ -101,6 +101,9 @@ export function MacroScreen({ region, active, onRegion, onFocus }: Props) {
             ))}
           </div>
         )}
+        {!!data?.missing?.length && (
+          <p className="note">Indisponible pour le moment : {data.missing.map((m) => m.name).join(', ')}.</p>
+        )}
         <p className="dim note">
           Sources : FRED (Réserve fédérale de Saint-Louis, Eurostat) et BCE · mises à jour mensuelles ou trimestrielles,
           rafraîchies toutes les 6 heures.

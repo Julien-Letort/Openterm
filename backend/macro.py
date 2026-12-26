@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import math
 import random
 import time
@@ -25,8 +26,11 @@ from typing import Callable
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={id}&cosd={start}"
 ECB_URL = "https://data-api.ecb.europa.eu/service/data/{key}?startPeriod={start}&format=csvdata"
 YEARS = 10
+log = logging.getLogger(__name__)
+
 CACHE_DIR = Path(__file__).resolve().parent / ".cache"
 FRESH_SECONDS = 6 * 3600
+RETRY_SECONDS = 600  # nouvel essai quand une série manque
 
 
 @dataclass(frozen=True)
@@ -152,20 +156,26 @@ def _monthly_last(pts: Points) -> Points:
 def _transform(ind: Indicator, pts: Points) -> Points:
     if ind.resample == "M":
         pts = _monthly_last(pts)
+    # On compare des mois du calendrier, pas des rangs : il manque parfois un mois dans une série.
+    # Sans point de comparaison, on n'affiche pas de valeur.
+    by_month = {(d.year, d.month): v for d, v in pts}
     if ind.transform == "diff":
-        return [(d, v - pts[i - 1][1]) for i, (d, v) in enumerate(pts) if i > 0]
+        before = [(d, v, by_month.get((d.year, d.month - 1) if d.month > 1 else (d.year - 1, 12))) for d, v in pts]
+        return [(d, v - ref) for d, v, ref in before if ref is not None]
     if ind.transform in ("yoy", "yoy_q"):
-        lag = 12 if ind.transform == "yoy" else 4
-        return [(d, (v / pts[i - lag][1] - 1) * 100) for i, (d, v) in enumerate(pts) if i >= lag]
+        before = [(d, v, by_month.get((d.year - 1, d.month))) for d, v in pts]
+        return [(d, (v / ref - 1) * 100) for d, v, ref in before if ref]
     return pts
 
 
 def _summary(ind: Indicator, pts: Points) -> dict:
     cutoff = date.today() - timedelta(days=365 * YEARS)
     pts = [(d, v) for d, v in pts if d >= cutoff]
+    if not pts:
+        raise RuntimeError(f"aucune donnée récente : {ind.series or ind.id}")
     last_d, last = pts[-1]
     prev = pts[-2] if len(pts) > 1 else None
-    year_ago = next((p for p in reversed(pts) if p[0] <= last_d - timedelta(days=360)), None)
+    year_ago = next((p for p in reversed(pts) if 360 <= (last_d - p[0]).days <= 380), None)
     return {
         "id": ind.id, "name": ind.name, "unit": ind.unit, "note": ind.note, "source": ind.source,
         "series": ind.series,
@@ -180,22 +190,57 @@ def fetch_raw(ind: Indicator) -> Points:
     return fetch_fred(ind.series) if ind.source == "FRED" else fetch_ecb(ind.series)
 
 
+BUND = Indicator("bund", "Bund 10 ans", "FRED", "IRLTLT01DEM156N", "%")
+
+
 def build_region(region: str, fetch=fetch_raw) -> dict:
-    """Télécharge les séries d'une région en parallèle et les met en forme."""
+    """Télécharge les séries d'une région en parallèle et les met en forme.
+
+    Une série en panne n'empêche pas d'afficher les autres : elle est signalée dans « missing ».
+    """
     inds = REGIONS[region]["indicators"]
     real = [i for i in inds if i.source != "CALC"]
+    if len(real) < len(inds):  # l'écart OAT - Bund a aussi besoin du taux allemand
+        real.append(BUND)
+
+    def attempt(ind: Indicator) -> Points | Exception:
+        try:
+            return fetch(ind)
+        except Exception as exc:
+            return exc
+
     with ThreadPoolExecutor(max_workers=6) as pool:
-        raw = dict(zip([i.id for i in real], pool.map(fetch, real)))
-    out = []
+        raw = dict(zip([i.id for i in real], pool.map(attempt, real)))
+
+    def points(key: str) -> Points:
+        if isinstance(raw[key], Exception):
+            raise raw[key]
+        return raw[key]
+
+    out, missing = [], []
     for ind in inds:
-        if ind.id == "spread":  # OAT - Bund, calculé à partir de deux séries
-            bund = dict(_transform(ind, fetch(Indicator("", "", "FRED", "IRLTLT01DEM156N", "%"))))
-            pts = [(d, (v - bund[d]) * 100) for d, v in raw["10y"] if d in bund]
-        else:
-            pts = _transform(ind, raw[ind.id])
-        if pts:
+        try:
+            if ind.id == "spread":  # OAT - Bund, calculé à partir de deux séries
+                bund = dict(points("bund"))
+                pts = [(d, (v - bund[d]) * 100) for d, v in points("10y") if d in bund]
+            else:
+                pts = _transform(ind, points(ind.id))
             out.append(_summary(ind, pts))
-    return {"region": region, "label": REGIONS[region]["label"], "indicators": out}
+        except Exception as exc:
+            log.warning("indicateur indisponible : %s %s (%s)", region, ind.id, exc)
+            missing.append({"id": ind.id, "name": ind.name})
+    if not out:
+        raise RuntimeError(f"aucun indicateur disponible : {region}")
+    return {"region": region, "label": REGIONS[region]["label"], "indicators": out, "missing": missing}
+
+
+def fill_missing(data: dict, previous: dict) -> dict:
+    """Remplace les indicateurs manquants par leur dernière version connue."""
+    found = {i["id"]: i for i in previous.get("indicators", [])}
+    found.update({i["id"]: i for i in data["indicators"]})
+    order = [i.id for i in REGIONS[data["region"]]["indicators"]]
+    return {**data, "indicators": [found[i] for i in order if i in found],
+            "missing": [m for m in data["missing"] if m["id"] not in found]}
 
 
 def build_policy(fetch_series=fetch_fred) -> dict:
@@ -271,6 +316,11 @@ def disk_cached(name: str, build: Callable[[], dict]) -> dict:
         if stale:
             return stale["data"]
         raise
+    saved = time.time()
+    if data.get("missing"):
+        saved -= FRESH_SECONDS - RETRY_SECONDS
+        if stale:
+            data = fill_missing(data, stale["data"])
     CACHE_DIR.mkdir(exist_ok=True)
-    path.write_text(json.dumps({"saved": time.time(), "data": data}), encoding="utf-8")
+    path.write_text(json.dumps({"saved": saved, "data": data}), encoding="utf-8")
     return data

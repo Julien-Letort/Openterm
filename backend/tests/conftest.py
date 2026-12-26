@@ -1,7 +1,10 @@
 import os
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
+
+import pytest
 
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
@@ -13,3 +16,22 @@ dist = Path(tempfile.mkdtemp())
 (dist / "assets" / "index-abc.js").write_text("// js", encoding="utf-8")
 os.environ.update(TERMINAL_DATA="mock", OPENTERM_USER="testeur", OPENTERM_PASSWORD="clé:secrète\n",
                   OPENTERM_DIST=str(dist))
+
+import macro  # noqa: E402  (après le réglage de l'environnement)
+import options  # noqa: E402
+import screens  # noqa: E402
+
+
+@pytest.fixture
+def today(monkeypatch):
+    """Fige « aujourd'hui » : today(2026, 3, 2)."""
+    def freeze(*ymd: int) -> date:
+        class Frozen(date):
+            @classmethod
+            def today(cls):
+                return date(*ymd)
+
+        for module in (macro, options, screens):
+            monkeypatch.setattr(module, "date", Frozen)
+        return date(*ymd)
+    return freeze

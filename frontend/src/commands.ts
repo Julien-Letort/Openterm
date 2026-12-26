@@ -81,6 +81,8 @@ const PANELS: Record<string, Panel> = { GP: 'GP', DES: 'DES', N: 'N', CN: 'N', M
 // Mots tolérés pour garder les habitudes (« AAPL US EQUITY GO ») : ignorés.
 const NOISE = new Set(['GO', 'EQUITY', 'INDEX', 'CURNCY', 'COMDTY', 'US', '<GO>'])
 
+const SYMBOL = /^[\^A-Z0-9.=\-]{1,15}$/
+
 export function parse(input: string): Command {
   const tokens = input.trim().toUpperCase().split(/\s+/).filter(Boolean)
   if (tokens.length === 0) return { kind: 'error', message: '' }
@@ -124,8 +126,11 @@ export function parse(input: string): Command {
     return { kind: 'view', view: { kind: 'screen', name: code } }
   }
   if (head === 'ADD' || head === 'DEL') {
-    if (rest.length === 0) return { kind: 'error', message: `${head} : indiquez au moins un symbole` }
-    return head === 'ADD' ? { kind: 'add', symbols: rest } : { kind: 'del', symbols: rest }
+    const list = [...new Set(rest.flatMap((t) => t.split(',')).filter(Boolean))]
+    if (list.length === 0) return { kind: 'error', message: `${head} : indiquez au moins un symbole` }
+    const bad = list.find((s) => !SYMBOL.test(s))
+    if (bad) return { kind: 'error', message: `Symbole invalide : ${bad}` }
+    return head === 'ADD' ? { kind: 'add', symbols: list } : { kind: 'del', symbols: list }
   }
 
   const cmd: Extract<Command, { kind: 'load' }> = { kind: 'load' }
@@ -136,7 +141,7 @@ export function parse(input: string): Command {
     if (t === 'COMP' || t === 'COMPARE' || t === 'VS') comp = true
     else if (t in PANELS) cmd.panel = PANELS[t]
     else if (t in PERIODS) cmd.period = t as PeriodKey
-    else if (/^[\^A-Z0-9.=\-]{1,15}$/.test(t)) {
+    else if (SYMBOL.test(t)) {
       if (!symbols.includes(t)) symbols.push(t)
     } else return { kind: 'error', message: `Commande inconnue : ${t}` }
   }

@@ -2,8 +2,7 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:  # deploy.yml lance ces vérifications avant de déployer
 
 permissions:
   contents: read
@@ -18,6 +17,20 @@ jobs:
           python-version: "3.13"
       - run: pip install -r backend/requirements-dev.txt
       - run: python -m pytest backend/tests
+
+  interface:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
 
   conteneur:
     runs-on: ubuntu-latest
