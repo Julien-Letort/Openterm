@@ -82,6 +82,7 @@ a:hover {
   font-weight: 800;
   padding: 2px 8px;
   letter-spacing: 1px;
+  white-space: nowrap;
 }
 
 .clocks {
@@ -135,6 +136,14 @@ a:hover {
 }
 
 @media (max-width: 1100px) {
+  .topbar {
+    gap: 8px;
+  }
+  .brand {
+    padding: 2px 4px;
+    font-size: 11px;
+    letter-spacing: 0;
+  }
   .grid {
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 420px 320px 320px;

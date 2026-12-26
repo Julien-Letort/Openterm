@@ -23,8 +23,8 @@ if [ "$code" != 401 ]; then
   exit 1
 fi
 curl -sf --max-time 60 -K "$TMP/curl.conf" -o "$TMP/page" "$url/"
-grep -q '<title>OpenTerm</title>' "$TMP/page"
-echo "OpenTerm is online: $url" | tee -a "$SUMMARY"
+grep -q '<title>tradingdata.fr</title>' "$TMP/page"
+echo "tradingdata.fr is online: $url" | tee -a "$SUMMARY"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "url=$url" >> "$GITHUB_OUTPUT"; fi
 
 # Yahoo sometimes blocks hosting providers. That is worth knowing, but the deployment itself worked.

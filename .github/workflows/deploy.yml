@@ -56,7 +56,7 @@ jobs:
           docker push "$image"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
 
-      # --no-invoker-iam-check turns off Google sign-in for this service: OpenTerm asks for its own password.
+      # --no-invoker-iam-check turns off Google sign-in for this service: tradingdata.fr asks for its own password.
       - name: Deploy
         run: |
           gcloud run deploy openterm --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \

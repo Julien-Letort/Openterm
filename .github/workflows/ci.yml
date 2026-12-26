@@ -42,5 +42,5 @@ jobs:
           docker run -d --name openterm -p 8080:8080 -e OPENTERM_PASSWORD=essai -e TERMINAL_DATA=mock openterm
           curl -s --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8080/ || { docker logs openterm; exit 1; }
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 401
-          curl -sf -u openterm:essai http://localhost:8080/ | grep '<title>OpenTerm</title>'
+          curl -sf -u openterm:essai http://localhost:8080/ | grep '<title>tradingdata.fr</title>'
           curl -sf -u openterm:essai 'http://localhost:8080/api/quotes?symbols=AAPL' | grep AAPL

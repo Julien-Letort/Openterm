@@ -296,7 +296,7 @@ export default function App() {
   return (
     <div className="app">
       <div className="topbar">
-        <span className="brand">OPENTERM</span>
+        <span className="brand">tradingdata.fr</span>
         <CommandBar ref={input} message={message} onSubmit={run} />
         <LayoutMenu
           state={layout}

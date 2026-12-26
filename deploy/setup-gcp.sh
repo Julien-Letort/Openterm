@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time Google Cloud setup, so that GitHub Actions can deploy OpenTerm without a stored key.
+# One-time Google Cloud setup, so that GitHub Actions can deploy tradingdata.fr without a stored key.
 #
 #     bash deploy/setup-gcp.sh PROJECT_ID            production (deploy.yml)
 #     bash deploy/setup-gcp.sh PROJECT_ID preview    pull request previews (preview.yml)
