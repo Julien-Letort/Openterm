@@ -1,88 +1,26 @@
 <!doctype html>
 <!--
-  Page publique, servie sans mot de passe (PUBLIC dans backend/serve.py) : elle doit rester autonome,
-  car les fichiers de assets/ exigent le mot de passe.
+  Page publique, servie sans mot de passe (PUBLIC dans backend/serve.py). Les versions fr, en et es
+  doivent dire la même chose : modifier les trois ensemble.
   Avant publication : compléter les passages <mark>, faire relire le texte par un juriste, fixer la
-  version et la date, puis retirer l'encadré « Projet ».
+  version et la date, puis retirer l'encadré « draft ».
 -->
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Conditions d'utilisation · OpenTerm</title>
-    <style>
-      :root {
-        color-scheme: dark;
-      }
-      body {
-        margin: 0;
-        background: #000;
-        color: #e6e6e6;
-        font: 14px/1.6 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
-      }
-      header {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-        align-items: center;
-        padding: 6px 16px;
-        background: #0b0b0b;
-        border-bottom: 1px solid #2a2a2a;
-      }
-      .brand {
-        background: #ffa028;
-        color: #000;
-        font-weight: 800;
-        padding: 2px 8px;
-        letter-spacing: 1px;
-      }
-      header a {
-        margin-left: auto;
-      }
-      main {
-        max-width: 80ch;
-        margin: 0 auto;
-        padding: 16px 16px 48px;
-        overflow-wrap: break-word;
-      }
-      h1 {
-        font-size: 20px;
-        margin: 8px 0;
-      }
-      h2 {
-        font-size: 15px;
-        color: #ffa028;
-        margin: 28px 0 8px;
-      }
-      p,
-      ul {
-        margin: 8px 0;
-      }
-      ul {
-        padding-left: 20px;
-      }
-      a {
-        color: #4aa8ff;
-      }
-      .dim {
-        color: #8a8a8a;
-      }
-      .draft {
-        border: 1px solid #ffa028;
-        padding: 8px 12px;
-      }
-      mark {
-        background: #ffa028;
-        color: #000;
-        padding: 0 4px;
-      }
-    </style>
+    <title>Conditions d'utilisation · tradingdata.fr</title>
+    <link rel="stylesheet" href="/terms.css" />
   </head>
   <body>
     <header>
-      <span class="brand">OPENTERM</span>
-      <span>CONDITIONS D'UTILISATION</span>
-      <a href="/">Ouvrir OpenTerm</a>
+      <span class="brand">tradingdata.fr</span>
+      <nav>
+        <a href="/terms.fr.html" lang="fr" aria-current="page">FR</a>
+        <a href="/terms.en.html" lang="en">EN</a>
+        <a href="/terms.es.html" lang="es">ES</a>
+        <a href="/">Ouvrir tradingdata.fr</a>
+      </nav>
     </header>
     <main>
       <p class="draft">
@@ -93,20 +31,21 @@
       <h1>Conditions d'utilisation</h1>
       <p class="dim">Version : <mark>à fixer</mark> · En vigueur depuis le : <mark>à fixer</mark></p>
       <p>
-        Ces conditions s'appliquent à l'utilisation d'OpenTerm (le « service »). En utilisant le service, vous les
+        Ces conditions s'appliquent à l'utilisation de tradingdata.fr (le « service »). En utilisant le service, vous les
         acceptez. Si vous ne les acceptez pas, n'utilisez pas le service.
       </p>
 
-      <h2>1. Éditeur et contact</h2>
+      <h2>1. Exploitant et contact</h2>
       <p>
-        Le service est édité par <mark>nom de la personne ou de la société, forme juridique et immatriculation</mark>,
-        <mark>adresse et pays</mark>. Contact : <mark>adresse e-mail</mark>.
+        Le service est développé et exploité par <a href="https://artwaresolutions.org/">Artware Solutions LLC</a>,
+        150 Ludlow Street, 6F, New York, NY 10002, États-Unis. Contact :
+        <a href="mailto:privacy@tradingdata.fr">privacy@tradingdata.fr</a>.
       </p>
       <p>Il est hébergé par Google Cloud (Cloud Run), dans la région europe-west1 (Belgique).</p>
 
       <h2>2. Information uniquement, pas un conseil en investissement</h2>
       <p>
-        OpenTerm affiche des données de marché, des indicateurs économiques et des actualités à titre d'information.
+        tradingdata.fr affiche des données de marché, des indicateurs économiques et des actualités à titre d'information.
         Rien dans le service n'est un conseil en investissement, une recommandation personnalisée, ni une offre ou une
         incitation à acheter ou à vendre un instrument financier. Le service ne tient pas compte de votre situation et
         ne permet pas de passer des ordres.
@@ -122,7 +61,7 @@
       <ul>
         <li>les cours ne sont pas garantis en temps réel ;</li>
         <li>
-          certaines valeurs sont calculées par OpenTerm à partir des données des sources, par exemple les variations, la
+          certaines valeurs sont calculées par tradingdata.fr à partir des données des sources, par exemple les variations, la
           volatilité ou les comparaisons, et peuvent différer de celles publiées ailleurs ;
         </li>
         <li>
@@ -156,7 +95,7 @@
           <a href="https://home.treasury.gov/">home.treasury.gov</a>.
         </li>
       </ul>
-      <p>OpenTerm n'est ni affilié à ces organismes, ni approuvé par eux.</p>
+      <p>tradingdata.fr n'est ni affilié à ces organismes, ni approuvé par eux.</p>
 
       <h2>5. Utilisation acceptable</h2>
       <p>Le service est réservé à un usage personnel et non commercial. Vous vous engagez à ne pas :</p>
@@ -177,7 +116,7 @@
 
       <h2>7. Responsabilité</h2>
       <p>
-        Dans les limites permises par la loi, l'éditeur n'est pas responsable des pertes financières, décisions
+        Dans les limites permises par la loi, l'exploitant n'est pas responsable des pertes financières, décisions
         d'investissement ou dommages indirects résultant de l'utilisation du service, de son indisponibilité ou d'une
         erreur dans les données.
       </p>
@@ -188,7 +127,7 @@
 
       <h2>8. Fin de l'accès</h2>
       <p>
-        Vous pouvez cesser d'utiliser le service à tout moment. L'éditeur peut retirer l'accès en cas de non-respect de
+        Vous pouvez cesser d'utiliser le service à tout moment. L'exploitant peut retirer l'accès en cas de non-respect de
         ces conditions, ou s'il arrête le service. Il n'existe pas de compte individuel aujourd'hui : l'accès se fait
         par un mot de passe partagé.
       </p>
@@ -200,7 +139,7 @@
 
       <h2>10. Droit applicable</h2>
       <p>
-        Ces conditions sont soumises au droit de <mark>pays</mark>. Si vous êtes consommateur, vous gardez la protection
+        Ces conditions sont soumises au droit de <mark>pays ou État</mark>. Si vous êtes consommateur, vous gardez la protection
         des règles impératives de votre pays de résidence et pouvez saisir ses tribunaux.
       </p>
     </main>

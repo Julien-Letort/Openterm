@@ -7,7 +7,7 @@ import pytest
 import macro
 from macro import Indicator
 
-YOY = Indicator("cpi", "Inflation", "FRED", "X", "%", "yoy")
+YOY = Indicator("cpi", "FRED", "X", "%", "yoy")
 
 
 def monthly(start_year: int, values: list[float]) -> list[tuple[date, float]]:
@@ -36,7 +36,7 @@ def test_yoy_with_a_missing_month():
 
 
 def test_quarterly_yoy_with_a_missing_quarter():
-    ind = Indicator("gdp", "PIB", "FRED", "X", "%", "yoy_q")
+    ind = Indicator("gdp", "FRED", "X", "%", "yoy_q")
     points = [(date(2024 + i // 4, 3 * (i % 4) + 1, 1), 100.0 + i) for i in range(12)]
     result = dict(macro._transform(ind, without(points, date(2025, 4, 1))))
     assert result[date(2025, 7, 1)] == pytest.approx((106 / 102 - 1) * 100)
@@ -44,7 +44,7 @@ def test_quarterly_yoy_with_a_missing_quarter():
 
 
 def test_diff_only_uses_consecutive_months():
-    ind = Indicator("nfp", "Emploi", "FRED", "X", "k", "diff")
+    ind = Indicator("nfp", "FRED", "X", "k", "diff")
     points = monthly(2024, [10.0, 12.0, 15.0, 19.0, 24.0])
     assert [v for _, v in macro._transform(ind, points)] == [2, 3, 4, 5]
     gap = dict(macro._transform(ind, without(points, date(2024, 3, 1))))
@@ -52,7 +52,7 @@ def test_diff_only_uses_consecutive_months():
 
 
 def test_daily_series_keep_the_last_value_of_each_month():
-    ind = Indicator("10y", "Taux", "FRED", "X", "%", resample="M")
+    ind = Indicator("10y", "FRED", "X", "%", resample="M")
     points = [(date(2025, 12, 30), 4.0), (date(2025, 12, 31), 4.1), (date(2026, 1, 2), 4.2)]
     assert macro._transform(ind, points) == [(date(2025, 12, 1), 4.1), (date(2026, 1, 1), 4.2)]
 

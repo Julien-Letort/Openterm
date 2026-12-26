@@ -2,7 +2,8 @@
 
 An interface inspired by professional market terminals: dense panels on a black background,
 a command line, candlestick charts, a watchlist, company profiles and news.
-The interface itself is in French.
+The interface is available in French, English and Spanish: choose with `FR` / `EN` / `ES` at the top right. By default it follows
+the browser's language, and English if it is none of these.
 
 ## Run locally
 
@@ -17,7 +18,7 @@ On first launch, the script installs the dependencies (one to two minutes). It t
 data server (http://localhost:8000), checks that it responds, and opens the interface
 (http://localhost:5173). `Ctrl+C` stops everything.
 
-**Do the panels show "serveur de données injoignable" (data server unreachable)?** The Python
+**Do the panels show "data server unreachable" ("serveur de données injoignable")?** The Python
 server is not running. Read the message in the window where you launched `start.py`. You can also
 open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`.
 
@@ -40,11 +41,14 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 | `AAPL OMON` (or `OMON`) | Options: chain by expiry, volume, open interest, implied volatility, put/call ratio, expected move, max pain |
 | `AAPL IVOL` | Volatility: historical (10 days to 1 year), 30-day implied, smile, term structure |
 | `VOL` | Volatility indices: VIX curve, VXN, OVX (oil), GVZ (gold), MOVE (rates), VVIX |
-| `MOST` · `MOST HAUSSES` · `MOST BAISSES` | US stocks: most active, biggest gainers or biggest losers, with relative volume |
-| `LYT` · `LYT name` | Layout menu · load a template (STANDARD, GRAPHIQUE, ÉCRANS, LECTURE) or a saved layout |
+| `MOST` · `MOST GAINERS` · `MOST LOSERS` | US stocks: most active, biggest gainers or biggest losers, with relative volume |
+| `LYT` · `LYT name` | Layout menu · load a template (STANDARD, CHART, SCREENS, READING) or a saved layout |
 | `LYT SAVE name` · `LYT DEL name` | Save · delete the current layout (`LYT RESET` undoes changes, `LYT LOCK` locks it) |
 | `Esc` | Return to the security view |
 | `HELP`, F1–F4 | Help, security, news |
+
+French and Spanish names work too, whatever the language shown: `MOST HAUSSES` or `MOST SUBIDAS`, `DEVISES` or
+`DIVISAS`, `LYT GRAPHIQUE` or `LYT GRÁFICO`, `AIDE` or `AYUDA`…
 
 ## Data
 
@@ -55,7 +59,7 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 - `live`: Yahoo only, with an error if Yahoo does not respond.
 - `mock`: simulated data only, no network.
 
-The badge at the top right shows the source: `YAHOO` or `SIMULÉ` (simulated).
+The badge at the top right shows the source: `YAHOO`, or `SIMULATED` (`SIMULÉ` in French, `SIMULADO` in Spanish).
 
 The yield curve comes directly from official sources, free and without a key: the US Treasury
 (home.treasury.gov) and the European Central Bank (data-api.ecb.europa.eu, curve of AAA-rated
@@ -70,17 +74,19 @@ Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ
 does not publish options on European stocks. Historical volatility is calculated for every security.
 
 The asset class screens are configured in `backend/screens.py` (the `SCREENS` dictionary): add a
-`("SYMBOL", "Displayed name")` line to a group to show it.
+`("SYMBOL", "Displayed name")` line to a group to show it. If the name depends on the language, write `None` instead and
+add `name.SYMBOL` to the language files.
 
 yfinance is not an official API: keep it to personal use.
 
 ## Terms of use
 
-`frontend/public/conditions.html` is the terms page, in French. It is linked from the bottom bar, the
-help page and the page shown when sign-in is cancelled. It is the only page readable without the
-password (`PUBLIC` in `backend/serve.py`), so it must not load any other file. It is a **draft**:
-fill in the highlighted passages (publisher, contact, governing law, version and date) and have a
-lawyer review it before other people use the app.
+`frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
+when sign-in is cancelled. They and `terms.css` are the only files readable without the password (`PUBLIC` in
+`backend/serve.py`), so they must not load anything else. Change the three languages together.
+
+They are a **draft**: fill in the highlighted passages (governing law, version and date) and have a lawyer review the
+text before other people use the app.
 
 ## Panels
 
@@ -187,6 +193,15 @@ especially on the economy screen.
 `backend/requirements.lock` pins the versions installed in the container. To update them, install
 `backend/requirements.txt` in a fresh Python 3.13 environment, then replace the file's contents
 with the output of `pip freeze`.
+
+## Languages
+
+All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
+`no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
+
+To add a language, copy `en.json` and `frontend/public/terms.en.html`, translate them, add the new page to `PUBLIC` and
+to the sign-in page (`backend/serve.py`), and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`)
+and `SUFFIXES` (`frontend/src/format.ts`). The tests fail if a translation is missing.
 
 ## Tests
 

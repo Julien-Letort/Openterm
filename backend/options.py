@@ -215,7 +215,7 @@ def build_vol(symbol: str, dates: list[str], closes: list[float], spot: float | 
 
 # --------------------------------------------------------------------------- valeurs les plus actives
 
-MOVERS = {"ACTIFS": "most_actives", "HAUSSES": "day_gainers", "BAISSES": "day_losers"}
+MOVERS = {"ACTIVE": "most_actives", "GAINERS": "day_gainers", "LOSERS": "day_losers"}
 
 
 def mover_row(q: dict) -> dict:
@@ -294,9 +294,9 @@ def mock_movers(kind: str, price_of: Callable[[str], float]) -> list[dict]:
         chg = rng.uniform(-9, 9)
         rows.append({"symbol": s, "name": s, "price": price_of(s), "changePct": chg, "volume": vol,
                      "avgVolume": avg, "relVolume": vol / avg, "marketCap": rng.uniform(5e9, 3e12)})
-    if kind == "HAUSSES":
+    if kind == "GAINERS":
         rows.sort(key=lambda r: -r["changePct"])
-    elif kind == "BAISSES":
+    elif kind == "LOSERS":
         rows.sort(key=lambda r: r["changePct"])
     else:
         rows.sort(key=lambda r: -r["volume"])

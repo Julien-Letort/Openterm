@@ -23,6 +23,8 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
+from errors import DataError
+
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={id}&cosd={start}"
 ECB_URL = "https://data-api.ecb.europa.eu/service/data/{key}?startPeriod={start}&format=csvdata"
 YEARS = 10
@@ -36,67 +38,47 @@ RETRY_SECONDS = 600  # nouvel essai quand une série manque
 @dataclass(frozen=True)
 class Indicator:
     id: str
-    name: str
-    source: str          # "FRED" ou "BCE"
+    source: str          # "FRED", "ECB" ou "CALC" (calculé ici)
     series: str          # identifiant de la série à la source
     unit: str            # "%" ou "k" (milliers)
     transform: str = ""  # "" brut, "yoy" variation sur 12 mois, "yoy_q" sur 4 trimestres, "diff" variation
     resample: str = ""   # "M" : série quotidienne ramenée au dernier point du mois
-    note: str = ""
     mock: tuple[float, float] = (2.0, 0.5)  # niveau et amplitude pour les données simulées
 
 
+# Noms et notes : clés « macro.RÉGION.id » de frontend/src/locales/.
 REGIONS: dict[str, dict] = {
-    "US": {"label": "États-Unis", "indicators": [
-        Indicator("cpi", "Inflation (IPC)", "FRED", "CPIAUCSL", "%", "yoy",
-                  note="Prix à la consommation, sur 12 mois", mock=(3.0, 1.0)),
-        Indicator("core", "Inflation sous-jacente", "FRED", "CPILFESL", "%", "yoy",
-                  note="Hors alimentation et énergie, sur 12 mois", mock=(3.2, 0.8)),
-        Indicator("pce", "PCE sous-jacent", "FRED", "PCEPILFE", "%", "yoy",
-                  note="Indicateur d'inflation visé par la Fed (cible 2 %)", mock=(2.8, 0.6)),
-        Indicator("unemp", "Chômage", "FRED", "UNRATE", "%",
-                  note="Taux de chômage, données mensuelles", mock=(4.0, 0.4)),
-        Indicator("nfp", "Créations d'emplois", "FRED", "PAYEMS", "k", "diff",
-                  note="Emplois non agricoles, variation mensuelle en milliers", mock=(150, 80)),
-        Indicator("gdp", "Croissance du PIB", "FRED", "A191RL1Q225SBEA", "%",
-                  note="Trimestrielle, en rythme annualisé", mock=(2.2, 1.2)),
-        Indicator("policy", "Taux de la Fed", "FRED", "DFEDTARU", "%", resample="M",
-                  note="Borne haute de l'objectif des Fed funds", mock=(4.25, 0.3)),
-        Indicator("10y", "Taux à 10 ans", "FRED", "DGS10", "%", resample="M",
-                  note="Bons du Trésor à 10 ans, fin de mois", mock=(4.3, 0.3)),
+    "US": {"indicators": [
+        Indicator("cpi", "FRED", "CPIAUCSL", "%", "yoy", mock=(3.0, 1.0)),
+        Indicator("core", "FRED", "CPILFESL", "%", "yoy", mock=(3.2, 0.8)),
+        Indicator("pce", "FRED", "PCEPILFE", "%", "yoy", mock=(2.8, 0.6)),
+        Indicator("unemp", "FRED", "UNRATE", "%", mock=(4.0, 0.4)),
+        Indicator("nfp", "FRED", "PAYEMS", "k", "diff", mock=(150, 80)),
+        Indicator("gdp", "FRED", "A191RL1Q225SBEA", "%", mock=(2.2, 1.2)),
+        Indicator("policy", "FRED", "DFEDTARU", "%", resample="M", mock=(4.25, 0.3)),
+        Indicator("10y", "FRED", "DGS10", "%", resample="M", mock=(4.3, 0.3)),
     ]},
-    "EU": {"label": "Zone euro", "indicators": [
-        Indicator("cpi", "Inflation (IPCH)", "FRED", "CP0000EZ19M086NEST", "%", "yoy",
-                  note="Prix à la consommation harmonisés, sur 12 mois", mock=(2.2, 0.6)),
-        Indicator("core", "Inflation sous-jacente", "FRED", "00XEFDEZ19M086NEST", "%", "yoy",
-                  note="Hors énergie, alimentation, alcool et tabac", mock=(2.5, 0.5)),
-        Indicator("unemp", "Chômage", "BCE", "LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T", "%",
-                  note="Taux de chômage des 15-74 ans, corrigé des variations saisonnières", mock=(6.4, 0.3)),
-        Indicator("gdp", "Croissance du PIB", "FRED", "CLVMEURSCAB1GQEA19", "%", "yoy_q",
-                  note="PIB en volume, sur 4 trimestres", mock=(1.0, 0.6)),
-        Indicator("policy", "Taux de dépôt BCE", "FRED", "ECBDFR", "%", resample="M",
-                  note="Taux de la facilité de dépôt, fin de mois", mock=(2.25, 0.3)),
-        Indicator("10y", "Bund 10 ans", "FRED", "IRLTLT01DEM156N", "%",
-                  note="Rendement de l'emprunt d'État allemand à 10 ans, moyenne mensuelle", mock=(2.6, 0.3)),
+    "EU": {"indicators": [
+        Indicator("cpi", "FRED", "CP0000EZ19M086NEST", "%", "yoy", mock=(2.2, 0.6)),
+        Indicator("core", "FRED", "00XEFDEZ19M086NEST", "%", "yoy", mock=(2.5, 0.5)),
+        Indicator("unemp", "ECB", "LFSI/M.I9.S.UNEHRT.TOTAL0.15_74.T", "%", mock=(6.4, 0.3)),
+        Indicator("gdp", "FRED", "CLVMEURSCAB1GQEA19", "%", "yoy_q", mock=(1.0, 0.6)),
+        Indicator("policy", "FRED", "ECBDFR", "%", resample="M", mock=(2.25, 0.3)),
+        Indicator("10y", "FRED", "IRLTLT01DEM156N", "%", mock=(2.6, 0.3)),
     ]},
-    "FR": {"label": "France", "indicators": [
-        Indicator("cpi", "Inflation (IPCH)", "FRED", "CP0000FRM086NEST", "%", "yoy",
-                  note="Prix à la consommation harmonisés, sur 12 mois", mock=(1.5, 0.6)),
-        Indicator("core", "Inflation sous-jacente", "FRED", "00XEFDFRM086NEST", "%", "yoy",
-                  note="Hors énergie, alimentation, alcool et tabac", mock=(1.8, 0.5)),
-        Indicator("unemp", "Chômage", "BCE", "LFSI/M.FR.S.UNEHRT.TOTAL0.15_74.T", "%",
-                  note="Taux de chômage des 15-74 ans, corrigé des variations saisonnières", mock=(7.6, 0.4)),
-        Indicator("gdp", "Croissance du PIB", "FRED", "CLVMNACSCAB1GQFR", "%", "yoy_q",
-                  note="PIB en volume, sur 4 trimestres", mock=(0.9, 0.5)),
-        Indicator("10y", "OAT 10 ans", "FRED", "IRLTLT01FRM156N", "%",
-                  note="Rendement de l'emprunt d'État français à 10 ans, moyenne mensuelle", mock=(3.3, 0.3)),
-        Indicator("spread", "Écart OAT - Bund", "CALC", "", "pb",
-                  note="Prime de risque de la France face à l'Allemagne, en points de base", mock=(75, 15)),
+    "FR": {"indicators": [
+        Indicator("cpi", "FRED", "CP0000FRM086NEST", "%", "yoy", mock=(1.5, 0.6)),
+        Indicator("core", "FRED", "00XEFDFRM086NEST", "%", "yoy", mock=(1.8, 0.5)),
+        Indicator("unemp", "ECB", "LFSI/M.FR.S.UNEHRT.TOTAL0.15_74.T", "%", mock=(7.6, 0.4)),
+        Indicator("gdp", "FRED", "CLVMNACSCAB1GQFR", "%", "yoy_q", mock=(0.9, 0.5)),
+        Indicator("10y", "FRED", "IRLTLT01FRM156N", "%", mock=(3.3, 0.3)),
+        Indicator("spread", "CALC", "", "pb", mock=(75, 15)),
     ]},
 }
 
 # Graphique comparatif des taux directeurs (même unité : une seule échelle).
-POLICY = [("Fed (borne haute)", "DFEDTARU"), ("BCE (taux de dépôt)", "ECBDFR")]
+# Fed (borne haute) et BCE (taux de dépôt).
+POLICY = ["DFEDTARU", "ECBDFR"]
 
 Points = list[tuple[date, float]]
 
@@ -124,7 +106,7 @@ def fetch_fred(series: str) -> Points:
         if len(row) >= 2 and row[1] not in ("", "."):
             out.append((date.fromisoformat(row[0]), float(row[1])))
     if not out:
-        raise RuntimeError(f"série FRED vide : {series}")
+        raise DataError("empty_series", series=series)
     return out
 
 
@@ -142,7 +124,7 @@ def fetch_ecb(key: str) -> Points:
             d = date.fromisoformat(p + "-01") if len(p) == 7 else date.fromisoformat(p)
         out.append((d, float(row["OBS_VALUE"])))
     if not out:
-        raise RuntimeError(f"série BCE vide : {key}")
+        raise DataError("empty_series", series=key)
     return sorted(out)
 
 
@@ -172,12 +154,12 @@ def _summary(ind: Indicator, pts: Points) -> dict:
     cutoff = date.today() - timedelta(days=365 * YEARS)
     pts = [(d, v) for d, v in pts if d >= cutoff]
     if not pts:
-        raise RuntimeError(f"aucune donnée récente : {ind.series or ind.id}")
+        raise DataError("no_recent_data", series=ind.series or ind.id)
     last_d, last = pts[-1]
     prev = pts[-2] if len(pts) > 1 else None
     year_ago = next((p for p in reversed(pts) if 360 <= (last_d - p[0]).days <= 380), None)
     return {
-        "id": ind.id, "name": ind.name, "unit": ind.unit, "note": ind.note, "source": ind.source,
+        "id": ind.id, "unit": ind.unit, "source": ind.source,
         "series": ind.series,
         "last": {"date": last_d.isoformat(), "value": last},
         "prev": prev and {"date": prev[0].isoformat(), "value": prev[1]},
@@ -190,7 +172,7 @@ def fetch_raw(ind: Indicator) -> Points:
     return fetch_fred(ind.series) if ind.source == "FRED" else fetch_ecb(ind.series)
 
 
-BUND = Indicator("bund", "Bund 10 ans", "FRED", "IRLTLT01DEM156N", "%")
+BUND = Indicator("bund", "FRED", "IRLTLT01DEM156N", "%")
 
 
 def build_region(region: str, fetch=fetch_raw) -> dict:
@@ -228,10 +210,10 @@ def build_region(region: str, fetch=fetch_raw) -> dict:
             out.append(_summary(ind, pts))
         except Exception as exc:
             log.warning("indicateur indisponible : %s %s (%s)", region, ind.id, exc)
-            missing.append({"id": ind.id, "name": ind.name})
+            missing.append({"id": ind.id})
     if not out:
-        raise RuntimeError(f"aucun indicateur disponible : {region}")
-    return {"region": region, "label": REGIONS[region]["label"], "indicators": out, "missing": missing}
+        raise DataError("no_indicators", region=region)
+    return {"region": region, "indicators": out, "missing": missing}
 
 
 def fill_missing(data: dict, previous: dict) -> dict:
@@ -246,13 +228,13 @@ def fill_missing(data: dict, previous: dict) -> dict:
 def build_policy(fetch_series=fetch_fred) -> dict:
     series = []
     cutoff = date.today() - timedelta(days=365 * YEARS)
-    for label, sid in POLICY:
+    for sid in POLICY:
         pts = [(d, v) for d, v in fetch_series(sid) if d >= cutoff]
         # Taux directeurs : on ne garde que les changements (graphique en escalier léger).
         kept = [p for i, p in enumerate(pts) if i == 0 or p[1] != pts[i - 1][1]]
         if pts and kept[-1] != pts[-1]:
             kept.append(pts[-1])
-        series.append({"name": label, "series": sid,
+        series.append({"series": sid,
                        "points": [{"date": d.isoformat(), "value": v} for d, v in kept]})
     return {"series": series}
 
@@ -280,15 +262,15 @@ def mock_points(ind: Indicator) -> Points:
 
 def mock_region(region: str) -> dict:
     inds = REGIONS[region]["indicators"]
-    return {"region": region, "label": REGIONS[region]["label"],
+    return {"region": region,
             "indicators": [_summary(i, mock_points(i)) for i in inds]}
 
 
 def mock_policy() -> dict:
     out = []
-    for (label, sid), (lvl, amp) in zip(POLICY, [(4.25, 1.5), (2.25, 1.5)]):
-        ind = Indicator("policy", label, "FRED", sid, "%", mock=(lvl, amp))
-        out.append({"name": label, "series": sid,
+    for sid, (lvl, amp) in zip(POLICY, [(4.25, 1.5), (2.25, 1.5)]):
+        ind = Indicator("policy", "FRED", sid, "%", mock=(lvl, amp))
+        out.append({"series": sid,
                     "points": [{"date": d.isoformat(), "value": v} for d, v in mock_points(ind)]})
     return {"series": out}
 

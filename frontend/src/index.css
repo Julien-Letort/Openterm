@@ -1140,7 +1140,7 @@ button:disabled {
 }
 .omon-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(188px, 1fr));
   gap: 2px;
   padding: 4px 6px;
   flex: none;
@@ -1165,7 +1165,7 @@ button:disabled {
 }
 .stat-value {
   color: #fff;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
 }

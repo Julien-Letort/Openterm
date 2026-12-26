@@ -26,19 +26,23 @@ USER = os.environ.get("OPENTERM_USER") or "openterm"
 PASSWORD = os.environ.get("OPENTERM_PASSWORD", "").strip("\r\n")
 
 # Seuls chemins lisibles sans mot de passe, comparés exactement : ne jamais y mettre un préfixe.
-PUBLIC = frozenset({"/conditions.html"})
+PUBLIC = frozenset({"/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css"})
 # Affiché par le navigateur quand on annule sa fenêtre de connexion.
 SIGN_IN = """<!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connexion · OpenTerm</title>
+<title>tradingdata.fr</title>
 <style>
 body { background: #000; color: #e6e6e6; font: 14px/1.6 monospace; padding: 24px; color-scheme: dark }
 a { color: #4aa8ff }
 </style>
 <h1>Authentification requise</h1>
-<p><a href="/">Se connecter</a> · <a href="/conditions.html">Conditions d'utilisation</a></p>
+<p><a href="/">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a></p>
+<div lang="en"><h1>Sign-in required</h1>
+<p><a href="/">Sign in</a> · <a href="/terms.en.html">Terms of use</a></p></div>
+<div lang="es"><h1>Autenticación necesaria</h1>
+<p><a href="/">Iniciar sesión</a> · <a href="/terms.es.html">Condiciones de uso</a></p></div>
 </html>
 """
 

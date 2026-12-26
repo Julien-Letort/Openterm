@@ -37,13 +37,13 @@ def test_option_chain_without_a_price_uses_the_quote(monkeypatch):
     assert data["summary"]["atmStrike"] == pytest.approx(200, abs=5)
 
 
-@pytest.mark.parametrize("quote", [{"quote": False}, {"quote_source": "SIMULÉ"}])
+@pytest.mark.parametrize("quote", [{"quote": False}, {"quote_source": "MOCK"}])
 def test_option_chain_never_mixes_in_a_simulated_price(monkeypatch, quote):
     fake_source(monkeypatch, **quote)
     with pytest.raises(HTTPException) as error:
         app.options_chain("AAPL")
     assert error.value.status_code == 502
-    assert "cours" in error.value.detail
+    assert error.value.detail == {"code": "price_unavailable", "params": {"symbol": "AAPL"}}
 
 
 def live_with_options(*expirations):
