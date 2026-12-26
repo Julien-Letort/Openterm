@@ -187,7 +187,7 @@ pip install -r backend/requirements-dev.txt
 ```
 
 ```bash
-python -m pytest backend/tests
+python -m pytest backend/tests coordinator
 ```
 
 ```bash
@@ -195,6 +195,11 @@ cd frontend && npm test
 ```
 
 They run on every pull request, and again before each deployment: a failure stops the deployment.
+
+## Coordinator
+
+A scheduled Claude task can take issues labelled `ready`, have them written and reviewed by separate sessions, and merge
+them. [`coordinator/README.md`](coordinator/README.md) explains how to start, pause and stop it.
 
 ## Architecture
 
@@ -205,6 +210,7 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/prof
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
 deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
 deploy/check.sh         checks after each deployment
+coordinator/            rules and instructions of the Claude coordinator
 backend/serve.py        deployment: password, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache
