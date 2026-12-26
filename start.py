@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lanceur d'OpenTerm, pour Windows, macOS et Linux.
+"""Lanceur de tradingdata.fr, pour Windows, macOS et Linux.
 
     python start.py        (Windows : py start.py)
 
@@ -36,11 +36,11 @@ STATUS_URL = f"http://127.0.0.1:{API_PORT}/api/status"
 
 
 def info(msg: str) -> None:
-    print(f"[openterm] {msg}", flush=True)
+    print(f"[tradingdata.fr] {msg}", flush=True)
 
 
 def fail(msg: str) -> None:
-    print(f"\n[openterm] ERREUR : {msg}\n", file=sys.stderr, flush=True)
+    print(f"\n[tradingdata.fr] ERREUR : {msg}\n", file=sys.stderr, flush=True)
     sys.exit(1)
 
 
@@ -88,11 +88,11 @@ def stop(p: subprocess.Popen) -> None:
         pass
 
 
-def ui_is_openterm() -> bool:
-    """Vrai si le port de l'interface est déjà occupé par une interface OpenTerm."""
+def ui_is_ours() -> bool:
+    """Vrai si le port de l'interface est déjà occupé par une interface de tradingdata.fr."""
     try:
         with urllib.request.urlopen(f"http://localhost:{UI_PORT}/", timeout=2) as r:
-            return b"<title>OpenTerm</title>" in r.read()
+            return b"<title>tradingdata.fr</title>" in r.read()
     except Exception:
         return False
 
@@ -161,7 +161,7 @@ def main() -> None:
     setup_python()
     npm = setup_node()
     # Vérifié avant de démarrer quoi que ce soit, pour ne rien laisser tourner en cas d'échec.
-    reuse_ui = ui_is_openterm()
+    reuse_ui = ui_is_ours()
     if not reuse_ui and port_busy(UI_PORT):
         fail(f"le port {UI_PORT} est occupé par un autre programme. "
              + (f"Trouvez-le avec « netstat -ano | findstr :{UI_PORT} » puis « Stop-Process -Id <PID> »."
@@ -174,7 +174,7 @@ def main() -> None:
         webbrowser.open(f"http://localhost:{UI_PORT}")
     else:
         ui = spawn([npm, "run", "dev", "--", "--port", str(UI_PORT), "--open"], FRONTEND)
-    info(f"OpenTerm : http://localhost:{UI_PORT}  (Ctrl+C pour tout arrêter)")
+    info(f"tradingdata.fr : http://localhost:{UI_PORT}  (Ctrl+C pour tout arrêter)")
     try:
         while True:
             if api and api.poll() is not None:

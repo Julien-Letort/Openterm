@@ -13,7 +13,7 @@ sys.path.insert(0, str(BACKEND))
 # Lu à l'import de serve.py : une interface factice et des données simulées, sans réseau.
 dist = Path(tempfile.mkdtemp())
 (dist / "assets").mkdir()
-(dist / "index.html").write_text("<title>OpenTerm</title>", encoding="utf-8")
+(dist / "index.html").write_text("<title>tradingdata.fr</title>", encoding="utf-8")
 for pattern in ("terms.*", "confidentialite.html", "privacy.html", "privacidad.html", "legal.css"):
     for file in (BACKEND.parent / "frontend" / "public").glob(pattern):
         shutil.copy(file, dist)

@@ -92,7 +92,7 @@ def test_bad_credentials_are_refused(headers):
 
 def test_interface_and_api_with_the_password():
     page = client.get("/", headers=GOOD)
-    assert page.status_code == 200 and "OpenTerm" in page.text
+    assert page.status_code == 200 and "tradingdata.fr" in page.text
     assert page.headers["cache-control"] == "no-cache"
     assert "immutable" in client.get("/assets/index-abc.js", headers=GOOD).headers["cache-control"]
     assert client.get("/api/status", headers=GOOD).json()["mode"] == "mock"
