@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { getLang, t } from '../i18n'
 
 const rows = (): [string, string][] => [
   ['AAPL', t('help.load')],
@@ -42,6 +42,9 @@ export function Help({ onClose }: { onClose: () => void }) {
         </table>
         <p className="dim">
           {t('help.footer')}
+        </p>
+        <p>
+          <a href={`/terms.${getLang()}.html`} target="_blank" rel="noopener">{t('help.terms')}</a>
         </p>
       </div>
     </div>

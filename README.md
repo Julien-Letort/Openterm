@@ -79,6 +79,15 @@ add `name.SYMBOL` to the language files.
 
 yfinance is not an official API: keep it to personal use.
 
+## Terms of use
+
+`frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
+when sign-in is cancelled. They and `terms.css` are the only files readable without the password (`PUBLIC` in
+`backend/serve.py`), so they must not load anything else. Change the three languages together.
+
+They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
+text before other people use the app.
+
 ## Panels
 
 Drag a panel by its title bar and resize it by its edges. A panel cannot leave the screen: if there
@@ -190,7 +199,8 @@ with the output of `pip freeze`.
 All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
 `no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
 
-To add a language, copy `en.json`, translate it, and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`)
+To add a language, copy `en.json` and `frontend/public/terms.en.html`, translate them, add the new page to `PUBLIC` and
+to the sign-in page (`backend/serve.py`), and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`)
 and `SUFFIXES` (`frontend/src/format.ts`). The tests fail if a translation is missing.
 
 ## Tests
