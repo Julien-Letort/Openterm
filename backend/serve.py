@@ -14,7 +14,7 @@ import secrets
 from pathlib import Path
 
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import PlainTextResponse, Response
+from starlette.responses import HTMLResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -25,6 +25,12 @@ USER = os.environ.get("OPENTERM_USER") or "openterm"
 # Un secret créé avec « echo » se termine par un retour à la ligne, impossible à saisir au clavier.
 PASSWORD = os.environ.get("OPENTERM_PASSWORD", "").strip("\r\n")
 
+# Seules pages lisibles sans mot de passe. Comparaison exacte : aucun autre chemin n'est ouvert.
+PUBLIC = frozenset({"/confidentialite.html"})
+# Affiché si l'on annule la saisie du mot de passe.
+DENIED = """<!doctype html><html lang="fr"><meta charset="utf-8"><title>Authentification requise</title>
+<p>Authentification requise</p><p><a href="/confidentialite.html">Politique de confidentialité</a></p></html>"""
+
 if not PASSWORD:
     raise RuntimeError("OPENTERM_PASSWORD est vide : refus de démarrer sans mot de passe.")
 if api.MODE == "live" and api.live is None:
@@ -32,13 +38,15 @@ if api.MODE == "live" and api.live is None:
 
 
 class BasicAuth:
-    """Exige le mot de passe pour toutes les requêtes : interface, API et documentation."""
+    """Exige le mot de passe pour toutes les requêtes (interface, API, documentation), sauf les pages PUBLIC."""
 
     def __init__(self, app: ASGIApp, user: str, password: str) -> None:
         self.app = app
         self.expected = f"{user}:{password}".encode()
 
     def allowed(self, scope: Scope) -> bool:
+        if scope["path"] in PUBLIC and scope["method"] in ("GET", "HEAD"):
+            return True
         header = dict(scope["headers"]).get(b"authorization", b"")
         scheme, _, token = header.partition(b" ")
         if scheme.lower() != b"basic":
@@ -51,7 +59,7 @@ class BasicAuth:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and not self.allowed(scope):
-            denied = PlainTextResponse("Authentification requise", status_code=401, headers={
+            denied = HTMLResponse(DENIED, status_code=401, headers={
                 "WWW-Authenticate": 'Basic realm="OpenTerm", charset="UTF-8"',
                 "Cache-Control": "no-store",
             })

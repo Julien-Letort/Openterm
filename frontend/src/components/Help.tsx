@@ -42,6 +42,9 @@ export function Help({ onClose }: { onClose: () => void }) {
           Tapez n'importe où pour écrire dans la ligne de commande. Entrée pour valider. Déplacez un panneau par sa barre
           de titre, redimensionnez-le par ses bords.
         </p>
+        <p>
+          <a href="/confidentialite.html" target="_blank" rel="noreferrer">Politique de confidentialité</a>
+        </p>
       </div>
     </div>
   )

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Confidentialité · OpenTerm</title>
+    <!-- Page publique : serve.py la sert sans mot de passe. Ne rien charger d'autre (style compris) : tout le reste
+         exige le mot de passe. -->
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0 auto; padding: 24px 16px 48px; max-width: 860px; background: #000; color: #e6e6e6;
+        font: 14px/1.6 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+      }
+      h1, h2 { color: #ffa028; line-height: 1.3; }
+      h1 { font-size: 20px; }
+      h2 { font-size: 15px; margin-top: 32px; }
+      a { color: #4aa8ff; }
+      code { color: #c8a14a; }
+      .dim { color: #8a8a8a; }
+      .todo { background: #ffa028; color: #000; padding: 0 4px; }
+      .scroll { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; min-width: 640px; }
+      th, td { border: 1px solid #2a2a2a; padding: 6px 8px; text-align: left; vertical-align: top; }
+      th { color: #c8a14a; font-weight: 500; }
+    </style>
+  </head>
+  <body>
+    <a href="/">← OpenTerm</a>
+    <h1>Politique de confidentialité</h1>
+    <p class="dim">Dernière mise à jour : 26 décembre 2026</p>
+
+    <p>
+      OpenTerm n'a ni compte utilisateur, ni publicité, ni mesure d'audience, et ne dépose aucun cookie. Il traite
+      seulement les données techniques de connexion décrites ici, et garde vos réglages dans votre navigateur.
+    </p>
+
+    <h2>1. Responsable du traitement</h2>
+    <p>
+      <span class="todo">[À COMPLÉTER : nom de l'éditeur, pays]</span><br />
+      Contact : <span class="todo">[À COMPLÉTER : adresse e-mail]</span>
+    </p>
+
+    <h2>2. Données traitées sur le serveur</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Données</th><th>Pourquoi</th><th>Base légale (RGPD)</th><th>Durée</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              Journaux du serveur : adresse IP, date et heure, adresse demandée (elle contient les symboles consultés, y
+              compris ceux de votre liste de suivi), navigateur utilisé, résultat de la requête
+            </td>
+            <td>Faire fonctionner le service, corriger les pannes, repérer les accès abusifs</td>
+            <td>Intérêt légitime à assurer le fonctionnement et la sécurité du service (art. 6.1.f)</td>
+            <td>30 jours</td>
+          </tr>
+          <tr>
+            <td>Messages que vous envoyez à l'adresse de contact</td>
+            <td>Vous répondre</td>
+            <td>Obligation légale pour l'exercice de vos droits (art. 6.1.c), intérêt légitime sinon (art. 6.1.f)</td>
+            <td>Le temps de traiter la demande</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      L'identifiant et le mot de passe demandés à l'entrée sont communs à tous les utilisateurs : ils ne permettent pas de
+      vous identifier. Les données de connexion sont indispensables pour afficher le service. Aucune décision automatisée
+      ni aucun profilage n'est effectué.
+    </p>
+
+    <h2>3. Données gardées dans votre navigateur</h2>
+    <p>OpenTerm utilise le stockage local (<code>localStorage</code>) de votre navigateur :</p>
+    <ul>
+      <li><code>openterm.watchlist</code> : les symboles de votre liste de suivi ;</li>
+      <li><code>openterm.layout</code> : la disposition des panneaux et celles que vous avez enregistrées.</li>
+    </ul>
+    <p>
+      Ces éléments restent sur votre appareil jusqu'à ce que vous les supprimiez, en effaçant les données de ce site dans
+      les réglages du navigateur. Ils ne sont pas enregistrés sur le serveur, mais les symboles suivis lui sont transmis
+      pour obtenir leurs cours. Ils servent uniquement à fournir les fonctions que vous utilisez : c'est pourquoi aucun
+      bandeau de consentement n'est affiché.
+    </p>
+
+    <h2>4. Destinataires</h2>
+    <ul>
+      <li>L'éditeur d'OpenTerm.</li>
+      <li>Google Cloud, sous-traitant qui héberge le service et ses journaux.</li>
+    </ul>
+    <p>
+      Les cours et indicateurs viennent de Yahoo Finance, de la Réserve fédérale de Saint-Louis (FRED), de la BCE et du
+      Trésor américain. C'est le serveur d'OpenTerm qui les interroge : ils reçoivent les symboles ou les séries demandés,
+      pas votre adresse IP. En revanche, si vous ouvrez un lien externe (article, site d'une société), le site visité
+      applique sa propre politique. Vos données ne sont pas vendues.
+    </p>
+
+    <h2>5. Lieu d'hébergement</h2>
+    <p>
+      L'application fonctionne en Belgique (région <code>europe-west1</code> de Google Cloud). Les journaux sont conservés
+      par Google Cloud sans région fixe : ils peuvent donc être stockés hors de l'Union européenne. Ces transferts sont
+      encadrés par la certification de Google au cadre de protection des données UE–États-Unis et par les
+      <a href="https://cloud.google.com/terms/sccs" rel="noreferrer">clauses contractuelles types</a> de la Commission
+      européenne.
+    </p>
+
+    <h2>6. Vos droits</h2>
+    <p>
+      Vous pouvez demander l'accès à vos données, leur rectification, leur effacement ou la limitation de leur traitement,
+      et en recevoir une copie. Vous pouvez aussi vous opposer, pour des raisons tenant à votre situation, aux traitements
+      fondés sur l'intérêt légitime. Écrivez à l'adresse de contact ci-dessus : une réponse vous sera donnée sous un mois.
+    </p>
+    <p>
+      Sans compte utilisateur, il faudra indiquer l'adresse IP et la période concernées pour retrouver vos données dans les
+      journaux.
+    </p>
+    <p>
+      Vous pouvez également adresser une réclamation à l'autorité de protection des données de votre pays ; en France, la
+      <a href="https://www.cnil.fr/fr/plaintes" rel="noreferrer">CNIL</a>.
+    </p>
+
+    <h2>7. Modifications</h2>
+    <p>Cette page est mise à jour quand les traitements changent. La date figure en haut de la page.</p>
+  </body>
+</html>

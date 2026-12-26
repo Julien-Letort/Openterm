@@ -81,6 +81,16 @@ is not enough room, it returns to its position and a message says so. The "DISPO
 menu, or `LYT`, lets you load a template, save your own layouts, hide panels and lock the screen.
 Everything is kept in the browser.
 
+## Privacy page
+
+`frontend/public/confidentialite.html` is the privacy policy, in French like the interface. It is the only page served
+without the password (`PUBLIC` in `backend/serve.py`), and it is linked from the interface and the help.
+
+- Fill in the publisher and the contact address, highlighted in the page, and have the text reviewed before opening the
+  app to other people.
+- Update the text and its date whenever the app handles personal data differently: accounts, analytics, a new host,
+  browser storage or log retention. If you deploy your own copy, check that it matches your setup.
+
 ## Deploy to Google Cloud Run
 
 The `Dockerfile` puts the interface and the API in a single container, protected by a username and
@@ -211,6 +221,7 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/prof
 deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
 deploy/check.sh         checks after each deployment
 coordinator/            rules and instructions of the Claude coordinator
+frontend/public/confidentialite.html  privacy policy, readable without the password
 backend/serve.py        deployment: password, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache

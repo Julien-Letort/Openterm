@@ -368,6 +368,7 @@ export default function App() {
           </button>
         ))}
         <span className="disclaimer">Données différées · à titre indicatif · pas un conseil en investissement</span>
+        <a href="/confidentialite.html" target="_blank" rel="noreferrer">Confidentialité</a>
       </footer>
 
       {help && <Help onClose={() => setHelp(false)} />}

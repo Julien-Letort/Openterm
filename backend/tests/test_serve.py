@@ -20,11 +20,21 @@ GOOD = basic("testeur:clé:secrète")
 
 
 @pytest.mark.parametrize("path", ["/", "/assets/index-abc.js", "/api/status", "/api/quotes?symbols=AAPL",
-                                  "/docs", "/openapi.json", "/inconnu"])
+                                  "/docs", "/openapi.json", "/inconnu", "/confidentialite.html/",
+                                  "/confidentialite.html/../index.html", "/confidentialite.html%2F..%2Findex.html",
+                                  "//confidentialite.html", "/CONFIDENTIALITE.html"])
 def test_everything_requires_the_password(path):
     response = client.get(path)
     assert response.status_code == 401
     assert response.headers["www-authenticate"].startswith("Basic ")
+
+
+def test_privacy_page_is_public():
+    page = client.get("/confidentialite.html")
+    assert page.status_code == 200 and "Confidentialité" in page.text
+    assert client.head("/confidentialite.html").status_code == 200
+    assert client.post("/confidentialite.html").status_code == 401
+    assert 'href="/confidentialite.html"' in client.get("/").text  # lien si l'on annule la saisie du mot de passe
 
 
 @pytest.mark.parametrize("headers", [
