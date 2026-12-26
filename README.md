@@ -134,6 +134,47 @@ bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
 
 Then set `PROJECT` and `PROJECT_NUMBER` in `.github/workflows/preview.yml`.
 
+### Custom domain
+
+Production answers at `tradingdata.fr`, and pull request N at `prN.dev.tradingdata.fr`, through Cloud Run's
+[domain mappings](https://docs.cloud.google.com/run/docs/mapping-custom-domains). Google still calls them a preview and
+warns about their latency. Until the steps below are done, everything keeps working on the `run.app` addresses. Each
+service turns its `run.app` address off after its own domain has answered over HTTPS.
+
+**Production**, once. In Cloud Shell, with your own Google account:
+
+```bash
+bash deploy/setup-domain.sh YOUR_PROJECT_ID tradingdata.fr
+```
+
+The first time, it opens Search Console: add the TXT record it gives you at the DNS host (OVHcloud: Web Cloud → Domain
+names → DNS zone), then run it again. It prints the DNS records to add. Replace the A, AAAA and CNAME records that
+OVHcloud created for `tradingdata.fr` and `www`, and any TXT record on `www`. **Leave the MX and TXT records of
+`tradingdata.fr`**, which email needs. When https://tradingdata.fr answers, run the "Deploy" workflow again.
+
+**Previews**, once:
+
+1. In [Search Console](https://search.google.com/search-console), add `dev.tradingdata.fr` as a separate "Domain"
+   property, and verify it with a TXT record on `dev`.
+2. In that property only, under Settings → Users and permissions, add
+   `openterm-deploy@YOUR_DEV_PROJECT_ID.iam.gserviceaccount.com` as an owner. **Never add it to `tradingdata.fr`**: code
+   from a pull request could then take over the production address.
+3. At the DNS host, add the record `*.dev` `CNAME` `ghs.googlehosted.com.`
+
+A new preview starts on its `run.app` address, and moves to its own when the certificate is ready: usually within 15
+minutes, sometimes 24 hours. After 40 minutes the workflow stops waiting, and the next push tries again.
+
+**To undo it**, turn the `run.app` address back on, remove the `DOMAIN` line and its uses from the workflow so that the
+next deployment does not turn it off again, then delete the mapping and its DNS records:
+
+```bash
+gcloud run services update openterm --default-url --region europe-west1 --project YOUR_PROJECT_ID
+```
+
+```bash
+gcloud beta run domain-mappings delete --domain tradingdata.fr --region europe-west1 --project YOUR_PROJECT_ID
+```
+
 ### Roll back production
 
 The clean way is to revert the pull request on GitHub: the revert is deployed like any change. To go
@@ -159,6 +200,7 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 |---|---|
 | `OPENTERM_PASSWORD` | Password, required |
 | `OPENTERM_USER` | Username (`openterm` by default) |
+| `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
 | `TERMINAL_DATA` | `live` by default in the container: shows an error rather than simulated prices |
 
 **Limitations.** Yahoo sometimes blocks hosting providers' addresses: the panels then show
@@ -209,7 +251,10 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/prof
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
 deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
+deploy/setup-domain.sh  one-time connection of the production domain
 deploy/check.sh         checks after each deployment
+deploy/domain.sh        custom addresses, used by the workflows
+deploy/preview-link.sh  shows a preview's address on its pull request
 coordinator/            rules and instructions of the Claude coordinator
 backend/serve.py        deployment: password, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve

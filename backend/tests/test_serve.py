@@ -50,6 +50,30 @@ def test_other_sites_are_not_allowed():
     assert "access-control-allow-origin" not in response.headers
 
 
+public = TestClient(serve.PublicAddress(serve.app, "tradingdata.fr"), follow_redirects=False)
+
+
+@pytest.mark.parametrize("url, proto", [
+    ("https://www.tradingdata.fr", "https"), ("http://www.tradingdata.fr", "http"), ("http://tradingdata.fr", "http"),
+])
+def test_other_addresses_lead_to_the_public_one(url, proto):
+    response = public.get(f"{url}/a%20b?symbols=MC.PA,%5EFCHI", headers={"X-Forwarded-Proto": proto})
+    assert response.status_code == 308
+    assert response.headers["location"] == "https://tradingdata.fr/a%20b?symbols=MC.PA,%5EFCHI"
+
+
+@pytest.mark.parametrize("host", ["tradingdata.fr", "openterm-abc.run.app", "www.example.com"])
+def test_the_public_address_still_requires_the_password(host):
+    headers = {"Host": host, "X-Forwarded-Proto": "https"}
+    assert public.get("/api/status", headers=headers).status_code == 401
+    assert public.get("/api/status", headers={**headers, **GOOD}).status_code == 200
+
+
+def test_search_engines_ignore_sites_without_a_public_address():
+    assert client.get("/", headers=GOOD).headers["x-robots-tag"] == "noindex"
+    assert client.get("/").headers["x-robots-tag"] == "noindex"
+
+
 @pytest.mark.parametrize("password", ["", "\n"])
 def test_refuses_to_start_without_password(password):
     result = subprocess.run([sys.executable, "-c", "import serve"], cwd=BACKEND, capture_output=True,
