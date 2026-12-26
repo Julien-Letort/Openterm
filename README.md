@@ -117,8 +117,9 @@ therefore reach the password.
 
 ### Previews
 
-Each pull request gets its own temporary copy of the app (`.github/workflows/preview.yml`). A comment
-on the pull request gives its address. Every push updates it, and closing the pull request removes it.
+Each pull request gets its own temporary copy of the app (`.github/workflows/preview.yml`). Its
+link is at the top of the pull request's description, with details in a comment. Every push updates
+the preview, and closing the pull request removes it.
 
 - Data is simulated. Add the `live-data` label to the pull request to use live data.
 - Pull requests from forks get no preview, so that their code never reaches Google Cloud.

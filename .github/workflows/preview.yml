@@ -101,3 +101,19 @@ jobs:
           gh pr comment "$NUMBER" --edit-last --create-if-none --body "**Preview:** $URL
 
           Commit ${COMMIT:0:7} · data: $data · sign in with the dev password. Removed when this pull request closes."
+
+      # Keeps one line at the top of the description, recognised by its hidden marker. The rest is left as is.
+      - name: Put the link at the top of the description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.number }}
+          STATE: ${{ github.event.pull_request.state }}
+          URL: ${{ steps.check.outputs.url }}
+        run: |
+          marker='<!-- preview -->'
+          gh api "$PULL" --jq '.body // ""' | tr -d '\r' > "$RUNNER_TEMP/old"
+          {
+            if [ "$STATE" = open ]; then printf '**[Open the preview](%s)** %s\n\n' "$URL" "$marker"; fi
+            { grep -vF "$marker" "$RUNNER_TEMP/old" || true; } | sed '/./,$!d'
+          } > "$RUNNER_TEMP/new"
+          gh api -X PATCH "$PULL" -F "body=@$RUNNER_TEMP/new" --silent
