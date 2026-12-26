@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
 # Checks a deployed service: password required, interface served, data available.
 #
-#     deploy/check.sh SERVICE        (needs PROJECT and REGION, run by the deploy workflows)
+#     deploy/check.sh SERVICE [DOMAIN]        (needs PROJECT and REGION, run by the deploy workflows)
 #
+# Checks https://DOMAIN if it answers, else the run.app address. The "custom" output says which.
 # The logs are public: never print the password.
 set -euo pipefail
 
 SERVICE="$1"
+DOMAIN="${2:-}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
-url="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
+# curl also checks the certificate. No answer there is normal until the DNS and the certificate are ready.
+custom=false
+if [ -n "$DOMAIN" ]; then
+  code="$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --max-time 60 "https://$DOMAIN/" || true)"
+  if [ "$code" = 401 ]; then custom=true; else echo "::warning::https://$DOMAIN is not ready (HTTP $code)"; fi
+fi
+if [ "$custom" = true ]; then
+  url="https://$DOMAIN"
+else
+  url="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
+fi
 password="$(gcloud secrets versions access latest --secret openterm-password --project "$PROJECT")"
 echo "::add-mask::$password"
 # The password goes through a file, not the command line.
@@ -25,7 +37,7 @@ fi
 curl -sf --max-time 60 -K "$TMP/curl.conf" -o "$TMP/page" "$url/"
 grep -q '<title>OpenTerm</title>' "$TMP/page"
 echo "OpenTerm is online: $url" | tee -a "$SUMMARY"
-if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "url=$url" >> "$GITHUB_OUTPUT"; fi
+if [ -n "${GITHUB_OUTPUT:-}" ]; then printf 'url=%s\ncustom=%s\n' "$url" "$custom" >> "$GITHUB_OUTPUT"; fi
 
 # Yahoo sometimes blocks hosting providers. That is worth knowing, but the deployment itself worked.
 for path in "quotes?symbols=AAPL,MC.PA" "history?symbol=AAPL&period=1mo&interval=1d" "curve?region=US" \
