@@ -13,10 +13,11 @@ import os
 import secrets
 from pathlib import Path
 
+from starlette.datastructures import MutableHeaders
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import HTMLResponse, Response
+from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.staticfiles import StaticFiles
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import app as api
 
@@ -24,6 +25,8 @@ DIST = Path(os.environ.get("OPENTERM_DIST", Path(__file__).resolve().parent.pare
 USER = os.environ.get("OPENTERM_USER") or "openterm"
 # Un secret créé avec « echo » se termine par un retour à la ligne, impossible à saisir au clavier.
 PASSWORD = os.environ.get("OPENTERM_PASSWORD", "").strip("\r\n")
+# Adresse publique du site, par exemple « tradingdata.fr ». Vide en local et sur les aperçus.
+DOMAIN = os.environ.get("OPENTERM_DOMAIN", "").strip().lower()
 
 # Seuls chemins lisibles sans mot de passe, comparés exactement : ne jamais y mettre un préfixe.
 PUBLIC = frozenset({
@@ -89,6 +92,42 @@ class BasicAuth:
         await self.app(scope, receive, send)
 
 
+class PublicAddress:
+    """Ramène www et http vers https://DOMAIN. Sans domaine, demande aux moteurs de recherche d'ignorer le site."""
+
+    def __init__(self, app: ASGIApp, domain: str) -> None:
+        self.app = app
+        self.domain = domain
+
+    def moved(self, scope: Scope) -> bool:
+        headers = dict(scope["headers"])
+        host = headers.get(b"host", b"").decode("latin-1").lower().partition(":")[0]
+        # Cloud Run reçoit le HTTPS et transmet la requête en HTTP, avec le protocole d'origine dans cet en-tête.
+        insecure = headers.get(b"x-forwarded-proto", b"").lower() == b"http"
+        return host == f"www.{self.domain}" or (host == self.domain and insecure)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        if self.domain:
+            if self.moved(scope):
+                path = scope.get("raw_path", scope["path"].encode()).partition(b"?")[0].decode("latin-1")
+                query = scope["query_string"].decode("latin-1")
+                url = f"https://{self.domain}{path}" + (f"?{query}" if query else "")
+                await RedirectResponse(url, status_code=308)(scope, receive, send)
+                return
+            await self.app(scope, receive, send)
+            return
+
+        async def send_noindex(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["X-Robots-Tag"] = "noindex"
+            await send(message)
+
+        await self.app(scope, receive, send_noindex)
+
+
 class Interface(StaticFiles):
     """Les fichiers de assets/ ont un nom unique par version ; les autres sont toujours revalidés."""
 
@@ -102,4 +141,6 @@ class Interface(StaticFiles):
 app = api.app
 app.mount("/", Interface(directory=DIST, html=True), name="interface")
 app.add_middleware(GZipMiddleware, minimum_size=1000)
-app.add_middleware(BasicAuth, user=USER, password=PASSWORD)  # ajouté en dernier : exécuté en premier
+app.add_middleware(BasicAuth, user=USER, password=PASSWORD)
+# Ajouté en dernier, donc exécuté en premier : on change d'adresse avant de demander le mot de passe.
+app.add_middleware(PublicAddress, domain=DOMAIN)

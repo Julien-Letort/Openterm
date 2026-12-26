@@ -19,6 +19,7 @@ env:
   PROJECT: openterm-518821
   PROJECT_NUMBER: "491150737884"  # printed by deploy/setup-gcp.sh
   REGION: europe-west1
+  DOMAIN: tradingdata.fr  # connected once by deploy/setup-domain.sh
 
 jobs:
   checks:
@@ -62,7 +63,13 @@ jobs:
           gcloud run deploy openterm --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
             --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
             --set-secrets OPENTERM_PASSWORD=openterm-password:latest \
+            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN" \
             --no-invoker-iam-check --max-instances 1 --memory 1Gi
 
       - name: Check the password and the live data
-        run: deploy/check.sh openterm
+        id: check
+        run: deploy/check.sh openterm "$DOMAIN"
+
+      - name: Turn off the run.app address, now that the domain works
+        if: steps.check.outputs.custom == 'true'
+        run: deploy/domain.sh only-custom openterm
