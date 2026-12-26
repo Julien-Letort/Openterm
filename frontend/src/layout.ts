@@ -9,13 +9,7 @@ export const ROWS = 24
 
 export type PanelId = 'MKT' | 'MAIN' | 'DES' | 'W' | 'N'
 
-export const PANELS: { id: PanelId; label: string }[] = [
-  { id: 'MAIN', label: 'Graphique / écrans' },
-  { id: 'MKT', label: 'Marchés mondiaux' },
-  { id: 'W', label: 'Liste de suivi' },
-  { id: 'DES', label: 'Description' },
-  { id: 'N', label: 'Actualités' },
-]
+export const PANELS: PanelId[] = ['MAIN', 'MKT', 'W', 'DES', 'N']
 
 export interface Item {
   i: PanelId
@@ -33,7 +27,9 @@ const MIN: Record<PanelId, { minW: number; minH: number }> = {
   N: { minW: 4, minH: 4 },
 }
 
-export const PRESETS: Record<string, Item[]> = {
+// Les noms servent d'identifiants dans les dispositions enregistrées : ne pas les changer.
+// L'interface affiche leur traduction (« preset.NOM »).
+export const PRESETS = {
   STANDARD: [
     { i: 'MKT', x: 0, y: 0, w: 6, h: 24 },
     { i: 'MAIN', x: 6, y: 0, w: 12, h: 15 },
@@ -59,7 +55,15 @@ export const PRESETS: Record<string, Item[]> = {
     { i: 'DES', x: 6, y: 12, w: 10, h: 12 },
     { i: 'N', x: 16, y: 0, w: 8, h: 24 },
   ],
+} satisfies Record<string, Item[]>
+export type PresetName = keyof typeof PRESETS
+
+// Autres noms acceptés par la commande LYT.
+const PRESET_ALIASES: Record<string, PresetName> = {
+  CHART: 'GRAPHIQUE', SCREENS: 'ÉCRANS', ECRANS: 'ÉCRANS', READING: 'LECTURE',
 }
+
+export const isPreset = (name: string): name is PresetName => Object.hasOwn(PRESETS, name)
 
 export interface LayoutState {
   name: string // disposition chargée en dernier
@@ -78,7 +82,7 @@ function valid(items: unknown): items is Item[] {
   return (
     Array.isArray(items) &&
     items.length > 0 &&
-    items.every((it) => it && PANELS.some((p) => p.id === it.i) && [it.x, it.y, it.w, it.h].every(Number.isFinite))
+    items.every((it) => it && PANELS.includes(it.i) && [it.x, it.y, it.w, it.h].every(Number.isFinite))
   )
 }
 
@@ -104,9 +108,15 @@ export function saveLayout(state: LayoutState) {
   }
 }
 
+/** Nom interne d'une disposition : LYT CHART et LYT GRAPHIQUE désignent le même modèle. */
+export function resolveName(state: LayoutState, name: string): string {
+  if (Object.hasOwn(state.saved, name)) return name
+  return Object.hasOwn(PRESET_ALIASES, name) ? PRESET_ALIASES[name] : name
+}
+
 /** Disposition de référence d'un nom : enregistrée par l'utilisateur, sinon modèle prédéfini. */
 export function findLayout(state: LayoutState, name: string): Item[] | undefined {
-  return state.saved[name] ?? PRESETS[name]
+  return state.saved[name] ?? (isPreset(name) ? PRESETS[name] : undefined)
 }
 
 const strip = (items: Item[]) =>

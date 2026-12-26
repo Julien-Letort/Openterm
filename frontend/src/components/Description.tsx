@@ -1,6 +1,7 @@
-import { api } from '../api'
-import { compact, num, price } from '../format'
+import { api, MOCK } from '../api'
+import { compact, num, percent, price } from '../format'
 import { usePolling } from '../hooks'
+import { securityName, t } from '../i18n'
 import { MockTag, Panel, Status } from './Panel'
 
 interface Props {
@@ -14,25 +15,25 @@ export function Description({ symbol, active, onFocus }: Props) {
   const p = data?.data
   const fields: [string, string][] = p
     ? [
-        ['Secteur', p.sector],
-        ['Industrie', p.industry],
-        ['Pays', p.country],
-        ['Place', p.exchange],
-        ['Devise', p.currency],
-        ['Capitalisation', compact(p.marketCap)],
-        ['PER', num(p.pe)],
-        ['PER prévisionnel', num(p.forwardPe)],
-        ['Rendement div.', p.dividendYield == null ? '—' : num(p.dividendYield) + '%'],
-        ['Bêta', num(p.beta)],
-        ['Plus haut 52 sem.', price(p.high52)],
-        ['Plus bas 52 sem.', price(p.low52)],
-        ['Effectifs', p.employees == null ? '—' : p.employees.toLocaleString('fr-FR')],
+        [t('des.sector'), p.sector],
+        [t('des.industry'), p.industry],
+        [t('des.country'), p.country],
+        [t('des.exchange'), p.exchange],
+        [t('des.currency'), p.currency],
+        [t('des.market_cap'), compact(p.marketCap)],
+        [t('des.pe'), num(p.pe)],
+        [t('des.forward_pe'), num(p.forwardPe)],
+        [t('des.dividend_yield'), percent(p.dividendYield)],
+        [t('des.beta'), num(p.beta)],
+        [t('des.high52'), price(p.high52)],
+        [t('des.low52'), price(p.low52)],
+        [t('des.employees'), num(p.employees, 0)],
       ]
     : []
   return (
     <Panel
       code="DES"
-      title={<>DESCRIPTION · <span className="ticker">{p?.name ?? symbol}</span></>}
+      title={<>{t('des.title')} · <span className="ticker">{securityName(symbol, p?.name)}</span></>}
       right={
         <>
           <MockTag source={data?.source} />{' '}
@@ -54,7 +55,7 @@ export function Description({ symbol, active, onFocus }: Props) {
               </div>
             ))}
           </dl>
-          <p className="summary">{p.description || 'Pas de description disponible.'}</p>
+          <p className="summary">{p.description || t(data?.source === MOCK ? 'des.mock' : 'des.none')}</p>
         </div>
       )}
     </Panel>

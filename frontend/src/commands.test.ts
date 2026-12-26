@@ -10,7 +10,7 @@ describe('ADD et DEL', () => {
     expect(parse('ADD NVDA NVDA')).toEqual({ kind: 'add', symbols: ['NVDA'] })
   })
   it('refuse un symbole invalide', () => {
-    expect(parse('ADD AAPL <B>')).toEqual({ kind: 'error', message: 'Symbole invalide : <B>' })
+    expect(parse('ADD AAPL <B>')).toEqual({ kind: 'error', message: { key: 'command.invalid_symbol', params: { symbol: '<B>' } } })
   })
   it('demande au moins un symbole', () => {
     expect(parse('ADD').kind).toBe('error')
@@ -31,12 +31,25 @@ describe('autres commandes', () => {
     ['AAPL MSFT COMP 5Y', { kind: 'compare', symbols: ['AAPL', 'MSFT'], period: '5Y' }],
     ['YCRV EU', { kind: 'view', view: { kind: 'curve', region: 'EU' } }],
     ['ECO FR', { kind: 'view', view: { kind: 'macro', region: 'FR' } }],
-    ['MOST BAISSES', { kind: 'view', view: { kind: 'movers', mover: 'BAISSES' } }],
+    ['MOST BAISSES', { kind: 'view', view: { kind: 'movers', mover: 'LOSERS' } }],
     ['AAPL OMON', { kind: 'symbolView', view: 'options', symbol: 'AAPL' }],
     ['IVOL', { kind: 'symbolView', view: 'ivol', symbol: undefined }],
     ['LYT SAVE MA VUE', { kind: 'layout', action: 'save', name: 'MA VUE' }],
   ])('%s', (input, expected) => {
     expect(parse(input)).toEqual(expected)
+  })
+  it.each([
+    ['AIDE', 'HELP'],
+    ['MOST HAUSSES', 'MOST GAINERS'],
+    ['MOST BAISSES', 'MOST LOSERS'],
+    ['ACTIONS', 'EQUITIES'],
+    ['DEVISES', 'CURRENCIES'],
+    ['MATIÈRES', 'COMMODITIES'],
+    ['TAUX EU', 'RATES EU'],
+    ['VOLATILITÉ', 'VOLATILITY'],
+  ])('« %s » et « %s » font la même chose', (french, english) => {
+    expect(parse(english)).toEqual(parse(french))
+    expect(['help', 'view']).toContain(parse(french).kind)
   })
   it.each(['AAPL COMP', 'A B C D E F G', 'AAPL MSFT OMON', 'LYT SAVE'])('refuse « %s »', (input) => {
     expect(parse(input).kind).toBe('error')

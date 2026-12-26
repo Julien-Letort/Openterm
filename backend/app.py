@@ -24,23 +24,24 @@ from fastapi import FastAPI, HTTPException, Query
 import macro
 import options as opt
 import screens
+from errors import DataError, http_error, live_error
 
 MODE = os.environ.get("TERMINAL_DATA", "auto").lower()
 
+# Les textes affichés sont dans frontend/src/locales/ : le serveur ne renvoie que des codes.
 MARKET_GROUPS: dict[str, list[str]] = {
-    "INDICES": ["^GSPC", "^IXIC", "^DJI", "^STOXX50E", "^FCHI", "^GDAXI", "^FTSE", "^N225"],
-    "DEVISES": ["EURUSD=X", "GBPUSD=X", "USDJPY=X", "USDCHF=X"],
-    "MATIÈRES": ["GC=F", "CL=F", "BZ=F", "HG=F"],
-    "TAUX": ["^TNX", "^FVX", "^TYX"],
-    "CRYPTO": ["BTC-USD", "ETH-USD"],
+    "indices": ["^GSPC", "^IXIC", "^DJI", "^STOXX50E", "^FCHI", "^GDAXI", "^FTSE", "^N225"],
+    "currencies": ["EURUSD=X", "GBPUSD=X", "USDJPY=X", "USDCHF=X"],
+    "commodities": ["GC=F", "CL=F", "BZ=F", "HG=F"],
+    "rates": ["^TNX", "^FVX", "^TYX"],
+    "crypto": ["BTC-USD", "ETH-USD"],
 }
 
+# Noms identiques dans toutes les langues. Les autres (or, cuivre…) sont traduits par l'interface.
 NAMES: dict[str, str] = {
     "^GSPC": "S&P 500", "^IXIC": "Nasdaq Comp", "^DJI": "Dow Jones", "^STOXX50E": "Euro Stoxx 50",
     "^FCHI": "CAC 40", "^GDAXI": "DAX", "^FTSE": "FTSE 100", "^N225": "Nikkei 225",
     "EURUSD=X": "EUR/USD", "GBPUSD=X": "GBP/USD", "USDJPY=X": "USD/JPY", "USDCHF=X": "USD/CHF",
-    "GC=F": "Or", "CL=F": "WTI", "BZ=F": "Brent", "HG=F": "Cuivre",
-    "^TNX": "US 10A", "^FVX": "US 5A", "^TYX": "US 30A",
     "BTC-USD": "Bitcoin", "ETH-USD": "Ethereum",
     "AAPL": "Apple Inc", "MSFT": "Microsoft Corp", "NVDA": "NVIDIA Corp", "AMZN": "Amazon.com",
     "GOOGL": "Alphabet Inc", "META": "Meta Platforms", "TSLA": "Tesla Inc", "JPM": "JPMorgan Chase",
@@ -61,9 +62,12 @@ BASE_PRICES: dict[str, float] = {
 for _spec in screens.SCREENS.values():
     for _items in [items for _, items in _spec["groups"]] + ([_spec["heatmap"][1]] if "heatmap" in _spec else []):
         for _sym, _label in _items:
-            NAMES.setdefault(_sym, _label)
+            if _label:
+                NAMES.setdefault(_sym, _label)
 BASE_PRICES.update({k: v for k, v in screens.MOCK_BASES.items() if k not in BASE_PRICES})
 
+MOCK = "MOCK"  # code de source des données simulées
+MOCK_NEWS = 8  # nombre de titres d'actualité simulés
 PERIOD_DAYS = {"1d": 1, "5d": 5, "1mo": 31, "3mo": 92, "6mo": 183, "ytd": 0, "1y": 365, "2y": 730, "5y": 1826, "max": 3650}
 INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"}  # ceux de Yahoo
 # Indices américains dont Yahoo publie les options.
@@ -83,7 +87,7 @@ def cached(key: str, ttl: float, fn: Callable[[], Any]) -> Any:
     value = fn()
     stamp = now
     # Repli simulé : on ne le garde que 15 s, pour revenir vite aux vraies données.
-    if isinstance(value, tuple) and len(value) == 2 and value[1] == "SIMULÉ" and MODE != "mock":
+    if isinstance(value, tuple) and len(value) == 2 and value[1] == MOCK and MODE != "mock":
         stamp = now - ttl + 15
     _cache[key] = (stamp, value)
     return value
@@ -112,7 +116,7 @@ def _vol(symbol: str) -> float:
 
 
 class MockProvider:
-    source = "SIMULÉ"
+    source = MOCK
 
     def history(self, symbol: str, period: str, interval: str) -> list[dict]:
         intraday = interval.endswith("m") or interval.endswith("h")
@@ -171,9 +175,9 @@ class MockProvider:
         return {
             "symbol": symbol,
             "name": NAMES.get(symbol, symbol),
-            "sector": rng.choice(["Technologie", "Santé", "Finance", "Énergie", "Consommation", "Industrie"]),
+            "sector": rng.choice(["Technology", "Healthcare", "Financial Services", "Energy", "Consumer Cyclical", "Industrials"]),
             "industry": "—",
-            "country": "France" if symbol.endswith(".PA") else "États-Unis",
+            "country": "France" if symbol.endswith(".PA") else "United States",
             "currency": "EUR" if symbol.endswith((".PA", ".AS", ".DE")) else "USD",
             "exchange": "—",
             "marketCap": rng.uniform(2e10, 3e12),
@@ -185,9 +189,7 @@ class MockProvider:
             "low52": round(price * rng.uniform(0.6, 0.95), 2),
             "employees": rng.randint(2_000, 300_000),
             "website": "",
-            "description": "Données simulées : le serveur n'a pas pu joindre la source de données réelle. "
-                           "Lancez le serveur avec un accès à Internet (ou TERMINAL_DATA=live) pour obtenir "
-                           "la fiche réelle de la société.",
+            "description": "",  # l'interface explique que les données sont simulées
         }
 
     def closes(self, symbols: list[str]) -> dict[str, screens.Series]:
@@ -235,26 +237,19 @@ class MockProvider:
         return macro.mock_policy()
 
     def news(self, symbol: str | None) -> list[dict]:
-        topic = NAMES.get(symbol or "", symbol or "Marchés")
-        rng = random.Random(_seed(topic, str(int(time.time() // 600))))
-        templates = [
-            "{t} : les investisseurs attendent les prochains résultats trimestriels",
-            "{t} recule après des commentaires prudents sur les perspectives",
-            "Les analystes relèvent leur objectif de cours sur {t}",
-            "{t} : volumes en hausse dans un marché attentiste avant la Fed",
-            "BCE : la décision de taux pèse sur les valeurs européennes",
-            "{t} annonce un programme de rachat d'actions",
-            "Pétrole : l'OPEP+ maintient sa production, le Brent stable",
-            "{t} : nouvelle note d'un courtier, recommandation « neutre »",
-        ]
+        # L'interface compose les titres : « news.mock.N » dans frontend/src/locales/.
+        rng = random.Random(_seed(symbol or "", str(int(time.time() // 600))))
+        templates = list(range(1, MOCK_NEWS + 1))
         rng.shuffle(templates)
         now = datetime.now(timezone.utc)
         return [{
-            "title": tpl.format(t=topic),
-            "publisher": rng.choice(["Fil simulé", "Démo", "Agence fictive"]),
+            "title": "",
+            "mock": template,
+            "topic": NAMES.get(symbol or "", symbol),
+            "publisher": "",
             "link": "",
             "time": int((now - timedelta(minutes=17 * i + rng.randint(0, 15))).timestamp()),
-        } for i, tpl in enumerate(templates)]
+        } for i, template in enumerate(templates)]
 
 
 # --------------------------------------------------------------------------- live
@@ -269,7 +264,7 @@ class LiveProvider:
     def history(self, symbol: str, period: str, interval: str) -> list[dict]:
         df = self.yf.Ticker(symbol).history(period=period, interval=interval, auto_adjust=False)
         if df.empty:
-            raise RuntimeError(f"aucune donnée pour {symbol}")
+            raise DataError("no_data", symbol=symbol)
         intraday = interval.endswith("m") or interval.endswith("h")
         out = []
         for ts, row in df.iterrows():
@@ -287,7 +282,7 @@ class LiveProvider:
         df = self.yf.download(symbols, period="5d", interval="1d", group_by="ticker",
                               progress=False, auto_adjust=False, threads=True)
         if df.empty:
-            raise RuntimeError("aucune cotation")
+            raise DataError("no_quotes")
         out = []
         for s in symbols:
             try:
@@ -305,13 +300,13 @@ class LiveProvider:
             except Exception:
                 continue
         if not out:
-            raise RuntimeError("aucune cotation exploitable")
+            raise DataError("no_quotes")
         return out
 
     def profile(self, symbol: str) -> dict:
         info = self.yf.Ticker(symbol).info or {}
         if not info or (not info.get("longName") and not info.get("shortName")):
-            raise RuntimeError(f"profil introuvable pour {symbol}")
+            raise DataError("profile_not_found", symbol=symbol)
         # Rendement en % : dividende annuel / cours. L'unité du champ « dividendYield »
         # de Yahoo a changé selon les versions (0.004 ou 0.4), on ne s'y fie qu'en dernier recours.
         rate = info.get("dividendRate")
@@ -342,7 +337,7 @@ class LiveProvider:
         df = self.yf.download(symbols, start=start, interval="1d", group_by="ticker",
                               progress=False, auto_adjust=False, threads=True)
         if df.empty:
-            raise RuntimeError("aucune donnée")
+            raise DataError("no_closes")
         multi = getattr(df.columns, "nlevels", 1) > 1
         out: dict[str, screens.Series] = {}
         for s in symbols:
@@ -351,7 +346,7 @@ class LiveProvider:
             col = (df[s] if multi else df)["Close"].dropna()
             out[s] = [(ts.date(), float(v)) for ts, v in col.items()]
         if not any(out.values()):
-            raise RuntimeError("aucune clôture exploitable")
+            raise DataError("no_closes")
         return out
 
     def curve(self, region: str) -> dict:
@@ -364,7 +359,7 @@ class LiveProvider:
         # Quand Yahoo limite les requêtes, il renvoie une liste vide au lieu d'une erreur :
         # pour un titre américain, on traite ce vide comme une panne (pas de mise en cache).
         if not exps and MockProvider._has_options(symbol):
-            raise RuntimeError(f"Yahoo n'a renvoyé aucune échéance pour {symbol}")
+            raise DataError("no_expirations", symbol=symbol)
         spot, name = None, symbol
         if exps:
             u = t.option_chain(exps[0]).underlying or {}
@@ -397,7 +392,7 @@ class LiveProvider:
     def movers(self, kind: str) -> list[dict]:
         quotes = self.yf.screen(opt.MOVERS[kind], count=25).get("quotes") or []
         if not quotes:
-            raise RuntimeError("écran Yahoo vide")
+            raise DataError("empty_screen")
         return [opt.mover_row(q) for q in quotes]
 
     def macro(self, region: str) -> dict:
@@ -421,7 +416,7 @@ class LiveProvider:
                 ts = int(datetime.fromisoformat(c["pubDate"].replace("Z", "+00:00")).timestamp())
             out.append({"title": title, "publisher": publisher, "link": link, "time": ts or 0})
         if not out:
-            raise RuntimeError("aucune actualité")
+            raise DataError("no_news")
         return out
 
 
@@ -481,7 +476,7 @@ def fetch(method: str, *args: Any) -> tuple[Any, str]:
             return result, live.source
         except Exception as exc:  # réseau coupé, symbole inconnu, quota…
             if MODE == "live":
-                raise HTTPException(502, f"source live indisponible : {exc}") from exc
+                raise live_error(exc) from exc
             _failures[method] = _failures.get(method, 0) + 1
             if _failures[method] >= BREAKER_FAILURES:
                 _open_until[method] = time.time() + BREAKER_SECONDS
@@ -497,15 +492,15 @@ app = FastAPI(title="Terminal API")
 def _symbols(raw: str) -> list[str]:
     syms = [s.strip().upper() for s in raw.split(",") if s.strip()]
     if not syms:
-        raise HTTPException(400, "aucun symbole")
+        raise http_error(400, "no_symbol")
     return syms[:50]
 
 
 def _check_range(period: str, interval: str) -> None:
     if period not in PERIOD_DAYS:
-        raise HTTPException(400, f"période inconnue : {period}")
+        raise http_error(400, "unknown_period", value=period)
     if interval not in INTERVALS:
-        raise HTTPException(400, f"intervalle inconnu : {interval}")
+        raise http_error(400, "unknown_interval", value=interval)
 
 
 @app.get("/api/status")
@@ -556,7 +551,7 @@ def news(symbol: str | None = None) -> dict:
 def screen(name: str) -> dict:
     name = name.upper()
     if name not in screens.SCREENS:
-        raise HTTPException(404, f"écran inconnu : {name} (écrans : {', '.join(screens.SCREENS)})")
+        raise http_error(404, "unknown_screen", value=name, options=", ".join(screens.SCREENS))
     data, src = cached(f"s:{name}", 300, lambda: fetch("closes", screens.screen_symbols(name)))
     return {"source": src, **screens.build_screen(name, data)}
 
@@ -565,7 +560,7 @@ def screen(name: str) -> dict:
 def curve(region: str = "US") -> dict:
     region = region.upper()
     if region not in screens.REGIONS:
-        raise HTTPException(400, f"région inconnue : {region} (US ou EU)")
+        raise http_error(400, "unknown_region", value=region, options=", ".join(screens.REGIONS))
     data, src = cached(f"c:{region}", 1800, lambda: fetch("curve", region))
     return data
 
@@ -579,7 +574,7 @@ def compare(symbols: str = Query(...), period: str = "1y", interval: str = "1d")
         data, src = cached(f"h:{sym}:{period}:{interval}", 60, lambda s=sym: fetch("history", s, period, interval))
         histories[sym] = data
         sources.add(src)
-    source = sources.pop() if len(sources) == 1 else "MIXTE"
+    source = sources.pop() if len(sources) == 1 else "MIXED"
     return {"source": source, "series": screens.compare(histories, NAMES)}
 
 
@@ -587,17 +582,17 @@ def compare(symbols: str = Query(...), period: str = "1y", interval: str = "1d")
 def macro_region(region: str = "US") -> dict:
     region = region.upper()
     if region not in macro.REGIONS:
-        raise HTTPException(400, f"région inconnue : {region} (US, EU ou FR)")
+        raise http_error(400, "unknown_region", value=region, options=", ".join(macro.REGIONS))
     # macro.disk_cached limite les téléchargements à un toutes les 6 heures ; ce cache plus court
     # permet de réessayer vite quand une série manque.
     data, src = cached(f"m:{region}", macro.RETRY_SECONDS, lambda: fetch("macro", region))
-    return {"source": "SIMULÉ" if src == "SIMULÉ" else "FRED · BCE", **data}
+    return {"source": MOCK if src == MOCK else "FRED_ECB", **data}
 
 
 @app.get("/api/policy")
 def policy_rates() -> dict:
     data, src = cached("policy", 6 * 3600, lambda: fetch("policy"))
-    return {"source": "SIMULÉ" if src == "SIMULÉ" else "FRED", **data}
+    return {"source": MOCK if src == MOCK else "FRED", **data}
 
 
 def _last_price(symbol: str, source: str) -> float:
@@ -607,7 +602,7 @@ def _last_price(symbol: str, source: str) -> float:
     except HTTPException:
         data, src = [], source
     if src != source or not data or not data[0]["price"]:
-        raise HTTPException(502, f"cours indisponible pour {symbol}")
+        raise http_error(502, "price_unavailable", symbol=symbol)
     return data[0]["price"]
 
 
@@ -635,9 +630,9 @@ def implied_vol(symbol: str) -> dict:
 
 
 @app.get("/api/movers")
-def movers(kind: str = "ACTIFS") -> dict:
+def movers(kind: str = "ACTIVE") -> dict:
     kind = kind.upper()
     if kind not in opt.MOVERS:
-        raise HTTPException(400, f"liste inconnue : {kind} ({', '.join(opt.MOVERS)})")
+        raise http_error(400, "unknown_list", value=kind, options=", ".join(opt.MOVERS))
     data, src = cached(f"mv:{kind}", 120, lambda: fetch("movers", kind))
     return {"source": src, "kind": kind, "rows": data}

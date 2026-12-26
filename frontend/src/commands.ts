@@ -16,15 +16,18 @@
  *   AAPL OMON       → chaîne d'options (titres américains)
  *   AAPL IVOL       → volatilité historique et implicite du titre
  *   VOL             → indices de volatilité (VIX…)
- *   MOST [HAUSSES|BAISSES] → valeurs les plus échangées, plus fortes hausses ou baisses (US)
+ *   MOST [GAINERS|LOSERS] → valeurs les plus échangées, plus fortes hausses ou baisses (US)
  *   LYT [nom]       → dispositions des panneaux (LYT SAVE nom · LYT DEL nom · LYT RESET)
  *   HELP            → aide
+ *
+ * Les alias français et anglais marchent toujours, quelle que soit la langue affichée.
  */
+import type { Message } from './i18n'
 
 export type Panel = 'GP' | 'DES' | 'N' | 'MKT' | 'W' | 'V'
 
 export type ScreenName = 'EQ' | 'FX' | 'CMDTY' | 'CRYPTO' | 'VOL'
-export type MoverKind = 'ACTIFS' | 'HAUSSES' | 'BAISSES'
+export type MoverKind = 'ACTIVE' | 'GAINERS' | 'LOSERS'
 export type Region = 'US' | 'EU'
 export type MacroRegion = 'US' | 'EU' | 'FR'
 
@@ -41,14 +44,19 @@ export type View =
 
 export const MAX_COMPARE = 6
 
-// Codes d'écran et leurs alias en français.
+// Codes d'écran et leurs alias en français et en anglais.
 const SCREENS: Record<string, ScreenName | 'YCRV'> = {
-  EQ: 'EQ', ACTIONS: 'EQ', WEI: 'EQ',
-  FX: 'FX', FXC: 'FX', DEVISES: 'FX',
-  CMDTY: 'CMDTY', MATIERES: 'CMDTY', 'MATIÈRES': 'CMDTY',
+  EQ: 'EQ', ACTIONS: 'EQ', EQUITIES: 'EQ', STOCKS: 'EQ', WEI: 'EQ',
+  FX: 'FX', FXC: 'FX', DEVISES: 'FX', CURRENCIES: 'FX',
+  CMDTY: 'CMDTY', MATIERES: 'CMDTY', 'MATIÈRES': 'CMDTY', COMMODITIES: 'CMDTY',
   CRYPTO: 'CRYPTO',
-  VOL: 'VOL', VOLATILITE: 'VOL', 'VOLATILITÉ': 'VOL',
-  YCRV: 'YCRV', TAUX: 'YCRV', GC: 'YCRV',
+  VOL: 'VOL', VOLATILITE: 'VOL', 'VOLATILITÉ': 'VOL', VOLATILITY: 'VOL',
+  YCRV: 'YCRV', TAUX: 'YCRV', RATES: 'YCRV', YIELDS: 'YCRV', GC: 'YCRV',
+}
+
+const MOVERS: Record<string, MoverKind> = {
+  HAUSSES: 'GAINERS', UP: 'GAINERS', GAINERS: 'GAINERS',
+  BAISSES: 'LOSERS', DOWN: 'LOSERS', LOSERS: 'LOSERS',
 }
 
 export const PERIODS = {
@@ -75,44 +83,43 @@ export type Command =
   | { kind: 'del'; symbols: string[] }
   | { kind: 'top' }
   | { kind: 'help' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: Message | null }
 
 const PANELS: Record<string, Panel> = { GP: 'GP', DES: 'DES', N: 'N', CN: 'N', MKT: 'MKT', W: 'W', WL: 'W' }
 // Mots tolérés pour garder les habitudes (« AAPL US EQUITY GO ») : ignorés.
 const NOISE = new Set(['GO', 'EQUITY', 'INDEX', 'CURNCY', 'COMDTY', 'US', '<GO>'])
 
+const error = (key: Message['key'], params?: Message['params']): Command => ({ kind: 'error', message: { key, params } })
+
 const SYMBOL = /^[\^A-Z0-9.=\-]{1,15}$/
 
 export function parse(input: string): Command {
   const tokens = input.trim().toUpperCase().split(/\s+/).filter(Boolean)
-  if (tokens.length === 0) return { kind: 'error', message: '' }
+  if (tokens.length === 0) return { kind: 'error', message: null }
 
   const [head, ...rest] = tokens
-  if (head === 'HELP' || head === '?') return { kind: 'help' }
+  if (head === 'HELP' || head === 'AIDE' || head === '?') return { kind: 'help' }
   if (head === 'TOP') return { kind: 'top' }
   if (head === 'ECO' || head === 'ECON' || head === 'MACRO') {
     const r = rest[0] === 'EU' || rest[0] === 'EUR' || rest[0] === 'EZ' ? 'EU' : rest[0] === 'FR' ? 'FR' : 'US'
     return { kind: 'view', view: { kind: 'macro', region: r } }
   }
   if (head === 'MOST' || head === 'MOV' || head === 'MOVERS') {
-    const k = rest[0]
-    const mover: MoverKind = k === 'HAUSSES' || k === 'UP' || k === 'GAINERS' ? 'HAUSSES'
-      : k === 'BAISSES' || k === 'DOWN' || k === 'LOSERS' ? 'BAISSES' : 'ACTIFS'
-    return { kind: 'view', view: { kind: 'movers', mover } }
+    return { kind: 'view', view: { kind: 'movers', mover: MOVERS[rest[0]] ?? 'ACTIVE' } }
   }
   // Fonctions d'un titre : « AAPL OMON », ou « OMON » seul pour le titre affiché.
   const fn = tokens.find((t) => t === 'OMON' || t === 'OPT' || t === 'IVOL' || t === 'HVOL')
   if (fn) {
     const others = tokens.filter((t) => t !== fn && !NOISE.has(t))
-    if (others.length > 1) return { kind: 'error', message: `${fn} : un seul symbole, ex. AAPL ${fn}` }
+    if (others.length > 1) return error('command.one_symbol', { fn })
     return { kind: 'symbolView', view: fn === 'OMON' || fn === 'OPT' ? 'options' : 'ivol', symbol: others[0] }
   }
   if (head === 'LYT' || head === 'LAYOUT' || head === 'DISPO') {
     const [sub, ...name] = rest
     const n = name.join(' ')
     if (!sub) return { kind: 'layout', action: 'menu' }
-    if (sub === 'SAVE') return n ? { kind: 'layout', action: 'save', name: n } : { kind: 'error', message: 'LYT SAVE : indiquez un nom, ex. LYT SAVE EUROPE' }
-    if (sub === 'DEL') return n ? { kind: 'layout', action: 'del', name: n } : { kind: 'error', message: 'LYT DEL : indiquez un nom' }
+    if (sub === 'SAVE') return n ? { kind: 'layout', action: 'save', name: n } : error('command.save_name')
+    if (sub === 'DEL') return n ? { kind: 'layout', action: 'del', name: n } : error('command.delete_name')
     if (sub === 'RESET') return { kind: 'layout', action: 'reset' }
     if (sub === 'LOCK') return { kind: 'layout', action: 'lock' }
     return { kind: 'layout', action: 'load', name: rest.join(' ') }
@@ -127,9 +134,9 @@ export function parse(input: string): Command {
   }
   if (head === 'ADD' || head === 'DEL') {
     const list = [...new Set(rest.flatMap((t) => t.split(',')).filter(Boolean))]
-    if (list.length === 0) return { kind: 'error', message: `${head} : indiquez au moins un symbole` }
+    if (list.length === 0) return error('command.symbol_needed', { command: head })
     const bad = list.find((s) => !SYMBOL.test(s))
-    if (bad) return { kind: 'error', message: `Symbole invalide : ${bad}` }
+    if (bad) return error('command.invalid_symbol', { symbol: bad })
     return head === 'ADD' ? { kind: 'add', symbols: list } : { kind: 'del', symbols: list }
   }
 
@@ -143,12 +150,12 @@ export function parse(input: string): Command {
     else if (t in PERIODS) cmd.period = t as PeriodKey
     else if (SYMBOL.test(t)) {
       if (!symbols.includes(t)) symbols.push(t)
-    } else return { kind: 'error', message: `Commande inconnue : ${t}` }
+    } else return error('command.unknown', { command: t })
   }
   // Plusieurs symboles (ou COMP) : comparaison.
   if (comp || symbols.length > 1) {
-    if (symbols.length < 2) return { kind: 'error', message: 'COMP : indiquez au moins deux symboles, ex. AAPL MSFT COMP' }
-    if (symbols.length > MAX_COMPARE) return { kind: 'error', message: `COMP : ${MAX_COMPARE} titres au maximum` }
+    if (symbols.length < 2) return error('command.compare_min')
+    if (symbols.length > MAX_COMPARE) return error('command.compare_max', { max: MAX_COMPARE })
     return { kind: 'compare', symbols, period: cmd.period }
   }
   cmd.symbol = symbols[0]

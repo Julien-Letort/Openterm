@@ -1,12 +1,13 @@
 import { api } from '../api'
 import { usePolling } from '../hooks'
+import { label, t } from '../i18n'
 import { Panel, Status } from './Panel'
 import { QuoteRow } from './QuoteRow'
 import type { ScreenName } from '../commands'
 
 // Chaque groupe du panneau ouvre l'écran détaillé de sa classe d'actifs.
 const GROUP_SCREEN: Record<string, ScreenName | 'YCRV'> = {
-  INDICES: 'EQ', DEVISES: 'FX', 'MATIÈRES': 'CMDTY', TAUX: 'YCRV', CRYPTO: 'CRYPTO',
+  indices: 'EQ', currencies: 'FX', commodities: 'CMDTY', rates: 'YCRV', crypto: 'CRYPTO',
 }
 
 interface Props {
@@ -25,7 +26,7 @@ export function Markets({ active, selected, onSelect, onScreen, onFocus, onSourc
     [],
   )
   return (
-    <Panel code="MKT" title="MARCHÉS MONDIAUX" active={active} onFocus={onFocus} className="area-mkt">
+    <Panel code="MKT" title={t('market.title')} active={active} onFocus={onFocus} className="area-mkt">
       <Status error={error} loading={loading && !data} />
       {data?.groups.map((g) => (
         <table key={g.name} className="qtable">
@@ -33,16 +34,16 @@ export function Markets({ active, selected, onSelect, onScreen, onFocus, onSourc
             <tr>
               <th>
                 {GROUP_SCREEN[g.name] ? (
-                  <button className="group-link" onClick={() => onScreen(GROUP_SCREEN[g.name])} title="Ouvrir l'écran détaillé">
-                    {g.name} ›
+                  <button className="group-link" onClick={() => onScreen(GROUP_SCREEN[g.name])} title={t('market.open_screen')}>
+                    {label(`market.${g.name}`, g.name)} ›
                   </button>
                 ) : (
-                  g.name
+                  label(`market.${g.name}`, g.name)
                 )}
               </th>
-              <th>DERNIER</th>
-              <th>VAR</th>
-              <th>VAR %</th>
+              <th>{t('common.last')}</th>
+              <th>{t('common.change')}</th>
+              <th>{t('common.change_pct')}</th>
             </tr>
           </thead>
           <tbody>

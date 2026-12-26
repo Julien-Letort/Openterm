@@ -1,7 +1,8 @@
 import { optionsApi } from '../../api'
 import type { MoverKind } from '../../commands'
-import { compact, pct, price, tone } from '../../format'
+import { compact, num, pct, price, tone } from '../../format'
 import { usePolling } from '../../hooks'
+import { t } from '../../i18n'
 import { MockTag, Panel, Status } from '../Panel'
 
 interface Props {
@@ -12,11 +13,7 @@ interface Props {
   onFocus: () => void
 }
 
-const KINDS: { key: MoverKind; label: string }[] = [
-  { key: 'ACTIFS', label: 'PLUS ACTIVES' },
-  { key: 'HAUSSES', label: 'PLUS FORTES HAUSSES' },
-  { key: 'BAISSES', label: 'PLUS FORTES BAISSES' },
-]
+const KINDS: MoverKind[] = ['ACTIVE', 'GAINERS', 'LOSERS']
 
 export function Movers({ kind, active, onKind, onSelect, onFocus }: Props) {
   const { data, error, loading } = usePolling(() => optionsApi.movers(kind), 120_000, [kind])
@@ -24,14 +21,14 @@ export function Movers({ kind, active, onKind, onSelect, onFocus }: Props) {
   return (
     <Panel
       code="MOST"
-      title={<>VALEURS AMÉRICAINES · <span className="ticker">{KINDS.find((k) => k.key === kind)?.label}</span></>}
+      title={<>{t('movers.title')} · <span className="ticker">{t(`movers.${kind}`)}</span></>}
       right={
         <>
           <MockTag source={data?.source} />
           <span className="periods">
             {KINDS.map((k) => (
-              <button key={k.key} className={k.key === kind ? 'on' : ''} onClick={() => onKind(k.key)}>
-                {k.label}
+              <button key={k} className={k === kind ? 'on' : ''} onClick={() => onKind(k)}>
+                {t(`movers.${k}`)}
               </button>
             ))}
           </span>
@@ -47,14 +44,14 @@ export function Movers({ kind, active, onKind, onSelect, onFocus }: Props) {
           <table className="qtable movers">
             <thead>
               <tr>
-                <th>TICKER</th>
-                <th className="left">NOM</th>
-                <th>DERNIER</th>
-                <th>VAR %</th>
-                <th>VOLUME</th>
-                <th>MOY. 3 MOIS</th>
-                <th title="Volume du jour divisé par le volume moyen sur 3 mois">VOL. RELATIF</th>
-                <th>CAPITALISATION</th>
+                <th>{t('common.ticker')}</th>
+                <th className="left">{t('common.name')}</th>
+                <th>{t('common.last')}</th>
+                <th>{t('common.change_pct')}</th>
+                <th>{t('common.volume')}</th>
+                <th>{t('movers.average')}</th>
+                <th title={t('movers.relative_title')}>{t('movers.relative')}</th>
+                <th>{t('movers.market_cap')}</th>
               </tr>
             </thead>
             <tbody>
@@ -69,7 +66,7 @@ export function Movers({ kind, active, onKind, onSelect, onFocus }: Props) {
                   <td className="num relvol">
                     <span className="bar" style={{ width: `${Math.min((r.relVolume ?? 0) / maxRel, 1) * 100}%` }} />
                     <span className={(r.relVolume ?? 0) >= 2 ? 'strong' : ''}>
-                      {r.relVolume == null ? '—' : `${r.relVolume.toFixed(2)} ×`}
+                      {r.relVolume == null ? '—' : `${num(r.relVolume)} ×`}
                     </span>
                   </td>
                   <td className="num dim">{compact(r.marketCap)}</td>
@@ -78,8 +75,7 @@ export function Movers({ kind, active, onKind, onSelect, onFocus }: Props) {
             </tbody>
           </table>
           <p className="dim note">
-            Marché américain, d'après les écrans de Yahoo · volume relatif ≥ 2 × en gras · cliquez sur une ligne pour ouvrir
-            le titre, puis tapez OMON pour ses options.
+            {t('movers.note')}
           </p>
         </>
       )}
