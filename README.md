@@ -198,8 +198,8 @@ They run on every pull request, and again before each deployment: a failure stop
 
 ## Coordinator
 
-A scheduled Claude task can take issues labelled `ready`, have them written and reviewed by separate sessions, and merge
-them. [`coordinator/README.md`](coordinator/README.md) explains how to start, pause and stop it.
+A scheduled Claude task can take issues labelled `ready`, write the change, review it in a separate session, and merge
+it. [`coordinator/README.md`](coordinator/README.md) explains how to start, pause and stop it.
 
 ## Architecture
 
