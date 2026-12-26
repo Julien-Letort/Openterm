@@ -1,0 +1,17 @@
+/* Pages publiques (confidentialité). Servi sans mot de passe : voir PUBLIC dans backend/serve.py. */
+:root { color-scheme: dark; }
+body {
+  margin: 0 auto; padding: 24px 16px 48px; max-width: 860px; background: #000; color: #e6e6e6;
+  font: 14px/1.6 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+h1, h2 { color: #ffa028; line-height: 1.3; }
+h1 { font-size: 20px; }
+h2 { font-size: 15px; margin-top: 32px; }
+a { color: #4aa8ff; }
+code { color: #c8a14a; }
+nav a { margin-right: 12px; }
+.dim { color: #8a8a8a; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; }
+th, td { border: 1px solid #2a2a2a; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: #c8a14a; font-weight: 500; }

@@ -82,8 +82,8 @@ yfinance is not an official API: keep it to personal use.
 ## Terms of use
 
 `frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
-when sign-in is cancelled. They and `terms.css` are the only files readable without the password (`PUBLIC` in
-`backend/serve.py`), so they must not load anything else. Change the three languages together.
+when sign-in is cancelled. They, `terms.css` and the privacy policy are the only files readable without the
+password (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
 They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
 text before other people use the app.
@@ -94,6 +94,17 @@ Drag a panel by its title bar and resize it by its edges. A panel cannot leave t
 is not enough room, it returns to its position and a message says so. The "DISPOSITION" (layout)
 menu, or `LYT`, lets you load a template, save your own layouts, hide panels and lock the screen.
 Everything is kept in the browser.
+
+## Privacy page
+
+The privacy policy is in `frontend/public/`, one file per language: `confidentialite.html`, `privacy.html` and
+`privacidad.html`. These files and `legal.css` are served without the password, like the terms, and linked from the same
+places.
+
+- Have the text reviewed by a lawyer or privacy specialist before opening the app to other people.
+- Update the three files and their date whenever the app handles personal data differently: accounts, analytics, a new
+  host, browser storage or log retention.
+- If you deploy your own copy, replace the publisher and the contact address, and check that the text matches your setup.
 
 ## Deploy to Google Cloud Run
 
@@ -199,9 +210,10 @@ with the output of `pip freeze`.
 All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
 `no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
 
-To add a language, copy `en.json` and `frontend/public/terms.en.html`, translate them, add the new page to `PUBLIC` and
-to the sign-in page (`backend/serve.py`), and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`)
-and `SUFFIXES` (`frontend/src/format.ts`). The tests fail if a translation is missing.
+To add a language, copy `en.json`, `frontend/public/terms.en.html` and `frontend/public/privacy.html`, translate them, add
+the new pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new privacy page from the other versions,
+and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
+tests fail if a translation is missing.
 
 ## Tests
 
@@ -234,6 +246,7 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/prof
 deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
 deploy/check.sh         checks after each deployment
 coordinator/            rules and instructions of the Claude coordinator
+frontend/public/         terms and privacy policy in each language, readable without the password
 backend/serve.py        deployment: password, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache

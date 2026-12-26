@@ -378,7 +378,10 @@ export default function App() {
           </button>
         ))}
         <span className="disclaimer">{t('app.disclaimer')}</span>
-        <a className="terms" href={`/terms.${lang}.html`} target="_blank" rel="noopener">{t('app.terms')}</a>
+        <span className="legal">
+          <a href={`/terms.${lang}.html`} target="_blank" rel="noopener">{t('app.terms')}</a>
+          <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.link')}</a>
+        </span>
       </footer>
 
       {help && <Help onClose={() => setHelp(false)} />}

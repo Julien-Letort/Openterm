@@ -1309,7 +1309,9 @@ button:disabled {
 }
 
 /* Reste visible quand la barre déborde, contrairement à l'avertissement qui se tronque. */
-.fkeys .terms {
+.fkeys .legal {
+  display: flex;
+  gap: 8px;
   position: sticky;
   right: 0;
   flex: none;
