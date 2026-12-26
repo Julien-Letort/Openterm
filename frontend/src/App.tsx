@@ -56,7 +56,7 @@ function loadWatchlist(): string[] {
 }
 
 export default function App() {
-  useLang() // toute l'interface est redessinée quand la langue change
+  const lang = useLang() // toute l'interface est redessinée quand la langue change
   const [symbol, setSymbol] = useState('AAPL')
   const [newsSymbol, setNewsSymbol] = useState<string | null>('AAPL')
   const [period, setPeriod] = useState<PeriodKey>('1Y')
@@ -378,7 +378,10 @@ export default function App() {
           </button>
         ))}
         <span className="disclaimer">{t('app.disclaimer')}</span>
-        <a href={t('privacy.page')} target="_blank" rel="noreferrer">{t('privacy.link')}</a>
+        <span className="legal">
+          <a href={`/terms.${lang}.html`} target="_blank" rel="noopener">{t('app.terms')}</a>
+          <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.link')}</a>
+        </span>
       </footer>
 
       {help && <Help onClose={() => setHelp(false)} />}

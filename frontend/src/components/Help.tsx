@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { getLang, t } from '../i18n'
 
 const rows = (): [string, string][] => [
   ['AAPL', t('help.load')],
@@ -44,7 +44,8 @@ export function Help({ onClose }: { onClose: () => void }) {
           {t('help.footer')}
         </p>
         <p>
-          <a href={t('privacy.page')} target="_blank" rel="noreferrer">{t('privacy.title')}</a>
+          <a href={`/terms.${getLang()}.html`} target="_blank" rel="noopener">{t('help.terms')}</a> ·{' '}
+          <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.title')}</a>
         </p>
       </div>
     </div>

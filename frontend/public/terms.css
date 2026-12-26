@@ -1,0 +1,69 @@
+/* Pages publiques terms.*.html, lisibles sans mot de passe : aucun autre fichier ne doit être chargé. */
+:root {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: #000;
+  color: #e6e6e6;
+  font: 14px/1.6 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 6px 16px;
+  background: #0b0b0b;
+  border-bottom: 1px solid #2a2a2a;
+}
+.brand {
+  background: #ffa028;
+  color: #000;
+  font-weight: 800;
+  padding: 2px 8px;
+  letter-spacing: 1px;
+}
+header nav {
+  margin-left: auto;
+}
+header nav a {
+  margin-left: 12px;
+}
+main {
+  max-width: 80ch;
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+  overflow-wrap: break-word;
+}
+h1 {
+  font-size: 20px;
+  margin: 8px 0;
+}
+h2 {
+  font-size: 15px;
+  color: #ffa028;
+  margin: 28px 0 8px;
+}
+p,
+ul {
+  margin: 8px 0;
+}
+ul {
+  padding-left: 20px;
+}
+a {
+  color: #4aa8ff;
+}
+.dim {
+  color: #8a8a8a;
+}
+.draft {
+  border: 1px solid #ffa028;
+  padding: 8px 12px;
+}
+mark {
+  background: #ffa028;
+  color: #000;
+  padding: 0 4px;
+}

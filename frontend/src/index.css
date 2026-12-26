@@ -1299,12 +1299,6 @@ button:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Les boutons remplissent déjà la barre : sans retour à la ligne, le lien « Confidentialité » sortirait de l'écran. */
-@media (max-width: 1360px) {
-  .fkeys {
-    flex-wrap: wrap;
-  }
-}
 
 .qtable th.left {
   text-align: left;
@@ -1312,4 +1306,15 @@ button:disabled {
 .fkeys button {
   white-space: nowrap;
   flex: none;
+}
+
+/* Reste visible quand la barre déborde, contrairement à l'avertissement qui se tronque. */
+.fkeys .legal {
+  display: flex;
+  gap: 8px;
+  position: sticky;
+  right: 0;
+  flex: none;
+  padding: 0 4px;
+  background: #0b0b0b;
 }

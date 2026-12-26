@@ -25,14 +25,32 @@ USER = os.environ.get("OPENTERM_USER") or "openterm"
 # Un secret créé avec « echo » se termine par un retour à la ligne, impossible à saisir au clavier.
 PASSWORD = os.environ.get("OPENTERM_PASSWORD", "").strip("\r\n")
 
-# Seuls fichiers lisibles sans mot de passe. Comparaison exacte : aucun autre chemin n'est ouvert.
-PUBLIC = frozenset({"/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css"})
-# Affiché si l'on annule la saisie du mot de passe.
-DENIED = """<!doctype html><html lang="fr"><meta charset="utf-8"><title>Authentification requise</title>
-<p>Authentification requise · Sign-in required · Autenticación obligatoria</p>
-<p><a href="/confidentialite.html">Politique de confidentialité</a> ·
-<a href="/privacy.html" lang="en">Privacy policy</a> ·
-<a href="/privacidad.html" lang="es">Política de privacidad</a></p></html>"""
+# Seuls chemins lisibles sans mot de passe, comparés exactement : ne jamais y mettre un préfixe.
+PUBLIC = frozenset({
+    "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
+    "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
+})
+# Affiché par le navigateur quand on annule sa fenêtre de connexion.
+SIGN_IN = """<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tradingdata.fr</title>
+<style>
+body { background: #000; color: #e6e6e6; font: 14px/1.6 monospace; padding: 24px; color-scheme: dark }
+a { color: #4aa8ff }
+</style>
+<h1>Authentification requise</h1>
+<p><a href="/">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a> ·
+<a href="/confidentialite.html">Politique de confidentialité</a></p>
+<div lang="en"><h1>Sign-in required</h1>
+<p><a href="/">Sign in</a> · <a href="/terms.en.html">Terms of use</a> ·
+<a href="/privacy.html">Privacy policy</a></p></div>
+<div lang="es"><h1>Autenticación necesaria</h1>
+<p><a href="/">Iniciar sesión</a> · <a href="/terms.es.html">Condiciones de uso</a> ·
+<a href="/privacidad.html">Política de privacidad</a></p></div>
+</html>
+"""
 
 if not PASSWORD:
     raise RuntimeError("OPENTERM_PASSWORD est vide : refus de démarrer sans mot de passe.")
@@ -62,7 +80,7 @@ class BasicAuth:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and not self.allowed(scope):
-            denied = HTMLResponse(DENIED, status_code=401, headers={
+            denied = HTMLResponse(SIGN_IN, status_code=401, headers={
                 "WWW-Authenticate": 'Basic realm="OpenTerm", charset="UTF-8"',
                 "Cache-Control": "no-store",
             })
