@@ -51,7 +51,7 @@ GitHub cannot tell them apart, so it is their instructions that keep the reviewe
 2. Try the roll back described in the main README once.
 3. Create the labels `ready`, `in-progress`, `hold` and `coordinator`.
 4. **One** maintainer creates a scheduled task in Claude Code, on this repository. Each run is a new session, a few
-   times a day, **without connectors**: the coordinator reads public text and must not reach mail or bank accounts.
+   times a day, **without connectors**: the coordinator reads public text and must not reach personal accounts.
    Turn off paid extra usage in the Claude account's settings. Prompt:
 
    > Read coordinator/RUN.md on the main branch and follow it.
