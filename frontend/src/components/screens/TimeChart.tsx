@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { num, percent, signed } from '../../format'
+import { locale, t } from '../../i18n'
 
 export interface TimeSeries {
   name: string
@@ -13,27 +15,27 @@ interface Props {
   step?: boolean
   /** Version réduite pour les cartes : peu de graduations, pas d'étiquettes en bout de courbe. */
   compact?: boolean
-  /** Pour les données trimestrielles, la date s'affiche « T3 2026 ». */
+  /** Pour les données trimestrielles, la date s'affiche « T3 2026 » (« Q3 2026 » en anglais). */
   quarterly?: boolean
 }
 
 export function formatValue(v: number | null | undefined, unit: string): string {
   if (v == null || Number.isNaN(v)) return '—'
-  if (unit === 'k') return `${v > 0 ? '+' : ''}${Math.round(v)} k`
-  if (unit === 'pb') return `${Math.round(v)} pb`
-  return `${v.toFixed(2)} %`
+  if (unit === 'k') return `${signed(v, 0)} k`
+  if (unit === 'pb') return t('common.bp', { n: num(v, 0) })
+  return percent(v)
 }
 
 export function formatDate(iso: string, quarterly = false): string {
   const d = new Date(iso + 'T00:00:00')
-  if (quarterly) return `T${Math.floor(d.getMonth() / 3) + 1} ${d.getFullYear()}`
-  return d.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })
+  if (quarterly) return t('common.quarter', { q: Math.floor(d.getMonth() / 3) + 1, year: d.getFullYear() })
+  return d.toLocaleDateString(locale(), { month: 'short', year: 'numeric' })
 }
 
 const ts = (iso: string) => new Date(iso + 'T00:00:00').getTime()
 /** Date locale AAAA-MM-JJ (toISOString passerait en UTC et pourrait reculer d'un jour). */
-const isoLocal = (t: number) => {
-  const d = new Date(t)
+const isoLocal = (at: number) => {
+  const d = new Date(at)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
@@ -45,10 +47,10 @@ function niceStep(span: number, target: number): number {
 }
 
 /** Valeur de la série à une date : dernier point publié à cette date ou avant. */
-function valueAt(points: TimeSeries['points'], t: number): { date: string; value: number } | null {
+function valueAt(points: TimeSeries['points'], at: number): { date: string; value: number } | null {
   let best = null
   for (const p of points) {
-    if (ts(p.date) <= t) best = p
+    if (ts(p.date) <= at) best = p
     else break
   }
   return best
@@ -94,9 +96,9 @@ export function TimeChart({ series, unit, step, compact, quarterly }: Props) {
   const ih = H - m.t - m.b
 
   if (!geo) return <div ref={box} className="tchart" />
-  const x = (t: number) => m.l + ((t - geo.t0) / (geo.t1 - geo.t0 || 1)) * iw
+  const x = (at: number) => m.l + ((at - geo.t0) / (geo.t1 - geo.t0 || 1)) * iw
   const y = (v: number) => m.t + ((geo.hi - v) / (geo.hi - geo.lo)) * ih
-  const fmtTick = (v: number) => (unit === 'k' || unit === 'pb' ? `${Math.round(v)}` : v.toFixed(Math.abs(geo.hi - geo.lo) < 2 ? 2 : 1))
+  const fmtTick = (v: number) => num(v, unit === 'k' || unit === 'pb' ? 0 : Math.abs(geo.hi - geo.lo) < 2 ? 2 : 1)
 
   const path = (s: TimeSeries) => {
     let d = ''
@@ -122,11 +124,11 @@ export function TimeChart({ series, unit, step, compact, quarterly }: Props) {
     const px = ((e.clientX - r.left) / r.width) * W
     if (px < m.l || px > m.l + iw) return setHoverT(null)
     // On s'aimante sur le point publié le plus proche de la première série.
-    const t = geo.t0 + ((px - m.l) / iw) * (geo.t1 - geo.t0)
+    const at = geo.t0 + ((px - m.l) / iw) * (geo.t1 - geo.t0)
     const pts = series[0].points
     let best = ts(pts[0].date)
-    for (const p of pts) if (Math.abs(ts(p.date) - t) < Math.abs(best - t)) best = ts(p.date)
-    setHoverT(step ? t : best)
+    for (const p of pts) if (Math.abs(ts(p.date) - at) < Math.abs(best - at)) best = ts(p.date)
+    setHoverT(step ? at : best)
   }
 
   const ends = compact

@@ -1,4 +1,5 @@
 import { forwardRef, useState } from 'react'
+import { t } from '../i18n'
 
 interface Props {
   message: { text: string; error?: boolean } | null
@@ -19,7 +20,7 @@ export const CommandBar = forwardRef<HTMLInputElement, Props>(function CommandBa
         value={value}
         spellCheck={false}
         autoComplete="off"
-        placeholder="Tapez un symbole puis une fonction, ex. AAPL GP 6M · MC.PA DES · ADD NVDA · HELP"
+        placeholder={t('command.placeholder')}
         onChange={(e) => setValue(e.target.value.toUpperCase())}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && value.trim()) {

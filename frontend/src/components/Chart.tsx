@@ -12,8 +12,9 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { api, type Candle, type Quote } from '../api'
 import { PERIODS, type PeriodKey } from '../commands'
-import { compact, pct, price, signed, tone } from '../format'
+import { compact, num, pct, price, signed, tone } from '../format'
 import { usePolling } from '../hooks'
+import { locale, subtitle, t, useLang } from '../i18n'
 import { Panel, Status } from './Panel'
 
 interface Props {
@@ -40,6 +41,7 @@ function sma(candles: Candle[], n: number) {
 }
 
 export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Props) {
+  const lang = useLang()
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
   const series = useRef<{
@@ -104,6 +106,13 @@ export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Prop
     }
   }, [])
 
+  // Nombres et dates des axes dans la langue affichée.
+  useEffect(() => {
+    chart.current?.applyOptions({ localization: { locale: locale() } })
+    series.current?.candles.applyOptions({ priceFormat: { type: 'custom', minMove: 0.01, formatter: (v: number) => num(v) } })
+    series.current?.volume.applyOptions({ priceFormat: { type: 'custom', minMove: 1, formatter: compact } })
+  }, [lang])
+
   // Données.
   const candles = data?.candles
   useEffect(() => {
@@ -128,15 +137,15 @@ export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Prop
     if (!c || !candles) return
     const byTime = new Map(candles.map((k) => [String(k.time), k]))
     const handler = (param: { time?: Time }) => {
-      const t = param.time
-      const k = t == null ? undefined : byTime.get(typeof t === 'object' ? `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}` : String(t))
+      const at = param.time
+      const k = at == null ? undefined : byTime.get(typeof at === 'object' ? `${at.year}-${String(at.month).padStart(2, '0')}-${String(at.day).padStart(2, '0')}` : String(at))
       setLegend(k ?? candles.at(-1) ?? null)
     }
     c.subscribeCrosshairMove(handler)
     return () => c.unsubscribeCrosshairMove(handler)
   }, [candles])
 
-  const t = quote ? tone(quote.change) : 'flat'
+  const dir = quote ? tone(quote.change) : 'flat'
 
   // Volume relatif : volume de la dernière séance / moyenne des 20 précédentes (données quotidiennes).
   let relVol: { last: number; avg: number } | null = null
@@ -150,7 +159,7 @@ export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Prop
       code="GP"
       title={
         <>
-          <span className="ticker">{symbol}</span> <span className="dim">{quote?.name !== symbol ? quote?.name : ''}</span>
+          <span className="ticker">{symbol}</span> <span className="dim">{subtitle(symbol, quote?.name)}</span>
         </>
       }
       right={
@@ -170,22 +179,23 @@ export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Prop
         {quote && (
           <>
             <span className="big">{price(quote.price)}</span>
-            <span className={`big ${t}`}>{signed(quote.change, Math.abs(quote.price) < 10 ? 4 : 2)}</span>
-            <span className={`big ${t}`}>{pct(quote.changePct)}</span>
+            <span className={`big ${dir}`}>{signed(quote.change, Math.abs(quote.price) < 10 ? 4 : 2)}</span>
+            <span className={`big ${dir}`}>{pct(quote.changePct)}</span>
           </>
         )}
         {relVol && (
-          <span className="relvol-head" title="Volume de la dernière séance comparé à la moyenne des 20 séances précédentes">
-            VOL <b>{compact(relVol.last)}</b>{' '}
+          <span className="relvol-head" title={t('chart.relative_volume')}>
+            {t('chart.volume')} <b>{compact(relVol.last)}</b>{' '}
             <span className={relVol.last / relVol.avg >= 1.5 ? 'strong' : 'dim'}>
-              {(relVol.last / relVol.avg).toFixed(2)} × moy. 20 j
+              {t('chart.average_20', { ratio: num(relVol.last / relVol.avg) })}
             </span>
           </span>
         )}
         {legend && (
           <span className="ohlc">
-            O <b>{price(legend.open)}</b> H <b>{price(legend.high)}</b> L <b>{price(legend.low)}</b> C{' '}
-            <b>{price(legend.close)}</b> <span className="ma">— MM20</span>
+            {t('chart.open')} <b>{price(legend.open)}</b> {t('chart.high')} <b>{price(legend.high)}</b>{' '}
+            {t('chart.low')} <b>{price(legend.low)}</b> {t('chart.close')}{' '}
+            <b>{price(legend.close)}</b> <span className="ma">— {t('chart.ma20')}</span>
           </span>
         )}
       </div>

@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react'
+import { MOCK } from '../api'
+import { errorText } from '../errors'
+import { sourceName, t } from '../i18n'
 
 interface Props {
   code: string
@@ -23,14 +26,19 @@ export function Panel({ code, title, active, right, className = '', children, on
   )
 }
 
-export function Status({ error, loading, empty }: { error?: string | null; loading?: boolean; empty?: boolean }) {
-  if (error) return <div className="status err">ERREUR : {error}</div>
-  if (loading) return <div className="status">CHARGEMENT…</div>
-  if (empty) return <div className="status">AUCUNE DONNÉE</div>
+export function Status({ error, loading, empty }: { error?: Error | null; loading?: boolean; empty?: boolean }) {
+  if (error) return <div className="status err">{t('status.error', { message: errorText(error) })}</div>
+  if (loading) return <div className="status">{t('status.loading')}</div>
+  if (empty) return <div className="status">{t('status.empty')}</div>
   return null
 }
 
 /** Étiquette affichée quand un panneau montre des données simulées. */
 export function MockTag({ source }: { source?: string }) {
-  return source === 'SIMULÉ' ? <span className="mock-tag">SIMULÉ</span> : null
+  return source === MOCK ? <span className="mock-tag">{sourceName(source)}</span> : null
+}
+
+/** Source des données, mise en évidence quand elles sont simulées. */
+export function SourceTag({ source }: { source?: string }) {
+  return source ? <span className={source === MOCK ? 'mock-tag' : 'dim'}>{sourceName(source)}</span> : null
 }

@@ -1,0 +1,41 @@
+"""Erreurs destinées à l'interface : un code et ses paramètres, jamais une phrase.
+
+L'interface les traduit avec les clés « error.CODE » de frontend/src/locales/.
+"""
+
+from __future__ import annotations
+
+from fastapi import HTTPException
+
+# Tous les codes possibles : un test vérifie que chacun est traduit.
+CODES = {
+    "empty_curve", "empty_screen", "empty_series", "live_unavailable", "no_closes", "no_data", "no_expirations",
+    "no_indicators", "no_news", "no_quotes", "no_recent_data", "no_symbol", "price_unavailable", "profile_not_found",
+    "timeout", "unknown_interval", "unknown_list", "unknown_period", "unknown_region", "unknown_screen",
+}
+
+
+def detail(code: str, **params: str) -> dict:
+    if code not in CODES:
+        raise ValueError(f"code d'erreur non déclaré : {code}")
+    return {"code": code, "params": params}
+
+
+class DataError(RuntimeError):
+    """La source a répondu, mais sans données utilisables."""
+
+    def __init__(self, code: str, **params: str) -> None:
+        self.detail = detail(code, **params)
+        super().__init__(" ".join([code, *params.values()]))
+
+
+def http_error(status: int, code: str, **params: str) -> HTTPException:
+    return HTTPException(status, detail(code, **params))
+
+
+def live_error(exc: Exception) -> HTTPException:
+    """Panne de la source : la cause est une erreur connue, ou le message brut d'une bibliothèque."""
+    if isinstance(exc, TimeoutError):
+        exc = DataError("timeout")
+    reason = exc.detail if isinstance(exc, DataError) else str(exc) or type(exc).__name__
+    return HTTPException(502, {**detail("live_unavailable"), "reason": reason})
