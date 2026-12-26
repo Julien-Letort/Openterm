@@ -11,6 +11,8 @@ set -euo pipefail
 export PROJECT="${1:?Usage: bash deploy/setup-domain.sh PROJECT_ID DOMAIN}"
 DOMAIN="${2:?Usage: bash deploy/setup-domain.sh PROJECT_ID DOMAIN}"
 export REGION="europe-west1"
+# "gcloud domains" has no use for a project, but refuses to run without one.
+export CLOUDSDK_CORE_PROJECT="$PROJECT"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 verified="$(gcloud domains list-user-verified --format='value(id)')"
