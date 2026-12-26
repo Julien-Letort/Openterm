@@ -28,10 +28,13 @@ echo "OpenTerm is online: $url" | tee -a "$SUMMARY"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "url=$url" >> "$GITHUB_OUTPUT"; fi
 
 # Yahoo sometimes blocks hosting providers. That is worth knowing, but the deployment itself worked.
-for path in "quotes?symbols=AAPL,MC.PA" "history?symbol=AAPL&period=1mo&interval=1d" "curve?region=US"; do
+for path in "quotes?symbols=AAPL,MC.PA" "history?symbol=AAPL&period=1mo&interval=1d" "curve?region=US" \
+  "options?symbol=AAPL" "options?symbol=%5EFCHI" "macro?region=US" "macro?region=EU" "macro?region=FR"; do
   code="$(curl -s -o "$TMP/body" -w '%{http_code}' --max-time 90 -K "$TMP/curl.conf" "$url/api/$path" || true)"
   if [ "$code" = 200 ]; then
     echo "OK $path (source: $(jq -r .source "$TMP/body"))" | tee -a "$SUMMARY"
+    missing="$(jq -r '[.missing[]?.name] | join(", ")' "$TMP/body")"
+    if [ -n "$missing" ]; then echo "::warning::Missing in $path: $missing"; fi
   else
     echo "::warning::Data failed for $path: HTTP $code $(head -c 300 "$TMP/body" 2>/dev/null | tr -d '\r\n')"
   fi
