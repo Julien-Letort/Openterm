@@ -1,4 +1,5 @@
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,7 @@ def check(name, conclusion="success", number=1, status="completed"):
 
 
 def verdict(value="pass", commit=SHA, who="COLLABORATOR"):
-    return {"author_association": who, "body": f"Review\n<!-- coordinator-review commit={commit} verdict={value} -->"}
+    return {"author_association": who, "created_at": "2026-01-01T00:00:00Z", "body": f"Review\n<!-- coordinator-review commit={commit} verdict={value} -->"}
 
 
 def deploy(conclusion="success", sha=SHA, status="completed"):
@@ -144,13 +145,14 @@ def test_refuses_without_a_clean_review_of_the_latest_commit(github, comments, r
 
 
 def test_reads_comments_beyond_the_first_page(github):
-    chatter = {"author_association": "NONE", "body": "+1"}
+    chatter = {"author_association": "NONE", "body": "+1", "created_at": "2026-01-01T00:00:00Z"}
     github.answers["issues/42/comments"] = [verdict()] + [chatter] * 150 + [verdict("changes")]
     refused(github, "open findings")
 
 
 def test_a_maintainer_can_request_changes_and_later_approve(github):
-    review = {"author_association": "OWNER", "user": {"login": "owner"}, "state": "CHANGES_REQUESTED"}
+    review = {"author_association": "OWNER", "user": {"login": "owner"}, "state": "CHANGES_REQUESTED",
+              "commit_id": SHA}
     github.answers["pulls/42/reviews"] = [review]
     refused(github, "owner requested changes")
     github.answers["pulls/42/reviews"].append({**review, "state": "APPROVED"})
@@ -252,3 +254,244 @@ def test_an_api_error_stops_everything(monkeypatch):
     monkeypatch.setattr(coordinator.subprocess, "run", lambda *a, **k: failed)
     with pytest.raises(SystemExit, match="HTTP 502"):
         coordinator.merge(42)
+
+
+# --- The next step ---
+
+class LiveGitHub(GitHub):
+    """Also remembers what is written, with a clock, to follow an issue from approval to production."""
+
+    def __init__(self):
+        super().__init__()
+        self.time = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        self.issue, self.status, self.pulls = issue(20), None, []
+        self.said = {20: [], 42: []}
+        self.production = deploy()
+
+    def now(self):
+        return self.time
+
+    def later(self, **duration):
+        self.time += timedelta(**duration)
+
+    def say(self, number, body, who="COLLABORATOR"):
+        self.later(seconds=1)
+        self.said[number].append({"author_association": who, "body": body,
+                                  "created_at": self.time.strftime("%Y-%m-%dT%H:%M:%SZ")})
+
+    def open_pull(self):
+        self.pulls = [{**self.pull, "merged_at": None, "closed_at": None}]
+
+    def close_pull(self, merged):
+        self.later(seconds=1)
+        date = self.time.strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.pulls[0].update(state="closed", closed_at=date, merged_at=date if merged else None)
+
+    def __call__(self, path, method="GET", **fields):
+        names = coordinator.labels(self.issue)
+        if method == "POST" and path.endswith("/comments"):
+            self.say(int(path.split("/")[1]), fields["body"])
+        elif method == "POST" and path == "issues/20/labels":
+            self.issue["labels"] += [{"name": n} for n in fields["labels"]]
+        elif method == "DELETE" and path == "issues/20/labels/in-progress":
+            self.issue["labels"] = [{"name": n} for n in names - {"in-progress"}]
+        elif method == "PATCH" and path == "issues/20":
+            self.issue.update(fields)
+        elif path == "issues" or (method == "PATCH" and path == "issues/30"):
+            self.status = {**issue(30, ["coordinator"]), "body": fields["body"]}
+        elif method == "PUT":
+            self.close_pull(merged=True)
+            self.issue["state"] = "closed"  # "Closes #20" in the description
+            self.production = deploy(None, status="in_progress")
+        elif method != "GET":
+            raise AssertionError((method, path))
+        else:
+            self.answers.update({
+                "issues/20": self.issue,
+                "issues/20/comments": self.said[20],
+                "issues/42/comments": self.said[42],
+                "issues?state=open&labels=coordinator": [self.status] if self.status else [],
+                "issues?state=open&labels=ready": [self.issue] if self.issue["state"] == "open" and "ready" in names else [],
+                "issues?state=all&labels=in-progress": [self.issue] if "in-progress" in names else [],
+                "pulls?state=all&head=Julien-Letort:claude/issue-20&sort=created&direction=desc": self.pulls,
+                "pulls?state=closed&base=main&sort=updated&direction=desc":
+                    [p for p in self.pulls if p["state"] == "closed"],
+                "actions/workflows/deploy.yml/runs?branch=main": {"workflow_runs": [self.production]},
+            })
+            if self.pulls:
+                self.answers["pulls/42"] = self.pulls[0]
+            return super().__call__(path)
+        return None
+
+
+@pytest.fixture
+def live(monkeypatch):
+    fake = LiveGitHub()
+    monkeypatch.setattr(coordinator, "api", fake)
+    monkeypatch.setattr(coordinator, "now", fake.now)
+    return fake
+
+
+def run(may_work=True):
+    return coordinator.run(may_work)
+
+
+def give_verdict(live, value, commit=SHA):
+    live.say(42, f"Review\n<!-- coordinator-review commit={commit} verdict={value} -->")
+
+
+def push(live, sha):
+    live.pulls[0]["head"] = {**live.pulls[0]["head"], "sha": sha}
+    live.answers[f"commits/{sha}/check-runs"] = live.answers[f"commits/{SHA}/check-runs"]
+    live.answers[f"compare/main...{sha}"] = {"behind_by": 0}
+
+
+def test_from_approval_to_production(live):
+    assert run().kind == "write"
+    assert "in-progress" in coordinator.labels(live.issue)
+    assert run().kind == "wait"  # another run is writing
+
+    live.open_pull()
+    assert run().kind == "review"
+    assert run().kind == "wait"  # another run is reviewing
+
+    give_verdict(live, "changes")
+    assert run().kind == "fix"
+    push(live, OLD)
+    assert run().kind == "review"
+    give_verdict(live, "pass", OLD)
+    assert "merged" in run(may_work=False).text
+    assert live.pulls[0]["merged_at"]
+
+    assert "still running" in run().text
+    assert "in-progress" in coordinator.labels(live.issue)
+    live.production = deploy()
+    assert "no approved issue" in run().text
+    assert "in-progress" not in coordinator.labels(live.issue)
+    assert "- #42 on 2026-01-01" in live.status["body"]
+
+
+def test_wrap_up_never_claims_work(live):
+    assert run(may_work=False).kind == "write"
+    assert live.said[20] == [] and "in-progress" not in coordinator.labels(live.issue)
+
+
+def test_a_dead_run_is_retried_once_then_a_maintainer_is_asked(live):
+    run()
+    live.later(hours=4)
+    assert run().kind == "write"
+    live.later(hours=4)
+    assert run().kind == "ask"
+    assert run().kind == "wait"  # asked only once
+    live.say(20, "Use the other API", who="NONE")
+    assert run().kind == "wait"
+    live.say(20, "Use the other API")
+    assert run().kind == "write"
+
+
+def test_a_question_from_the_author_waits_for_an_answer(live):
+    run()
+    coordinator.comment(20, "Which one?", coordinator.QUESTION)
+    live.later(hours=9)
+    assert "must answer" in run().text
+    live.say(20, "The first one")
+    assert run().kind == "write"
+
+
+def test_asks_after_too_many_reviews_with_findings(live):
+    run()
+    live.open_pull()
+    for sha in (SHA, OLD, "c" * 40):
+        push(live, sha)
+        give_verdict(live, "changes", sha)
+    assert run().kind == "ask"
+    live.say(20, "Try again")
+    assert run().kind == "fix"
+
+
+def test_a_failed_deployment_blocks_everything_and_asks(live):
+    run()
+    live.open_pull()
+    give_verdict(live, "pass")
+    run()
+    live.production = deploy("failure")
+    step = run()
+    assert step.kind == "ask" and "reverted" in step.text
+    assert "did not succeed" in live.status["body"]
+    live.issue = issue(20)
+    assert run().kind == "wait"
+
+
+def test_sensitive_changes_are_handed_to_a_person_once(live):
+    run()
+    live.open_pull()
+    live.answers["pulls/42/files"] = [{"filename": "deploy/check.sh"}]
+    give_verdict(live, "person")
+    assert run().kind == "ask"
+    assert run().kind == "wait"
+    assert live.pulls[0]["merged_at"] is None
+
+
+@pytest.mark.parametrize("prepare, reason", [
+    (lambda g: g.issue["labels"].append({"name": "hold"}), "on hold"),
+    (lambda g: g.pulls[0]["labels"].append({"name": "hold"}), "on hold"),
+    (lambda g: g.issue.update(labels=[{"name": "in-progress"}]), "label was removed"),
+    (lambda g: g.answers.update({"branches/main": {"protection": {}}}), "not protected"),
+    (lambda g: g.answers[f"commits/{SHA}/check-runs"]["check_runs"].pop(), "has not run"),
+    (lambda g: g.status["labels"].append({"name": "hold"}), "paused"),
+])
+def test_waits_without_merging(live, prepare, reason):
+    run()
+    live.open_pull()
+    live.pulls[0]["labels"] = []
+    give_verdict(live, "pass")
+    prepare(live)
+    step = run()
+    assert step.kind == "wait" and reason in step.text
+    assert live.pulls[0]["merged_at"] is None
+
+
+def test_a_branch_behind_main_or_a_failed_check_is_fixed(live):
+    run()
+    live.open_pull()
+    live.answers[f"compare/main...{SHA}"] = {"behind_by": 1}
+    assert run().kind == "fix"
+
+
+def test_an_issue_closed_by_a_maintainer_is_abandoned(live):
+    run()
+    live.issue["state"] = "closed"
+    assert run().kind == "wait"
+    assert "in-progress" not in coordinator.labels(live.issue)
+
+
+def test_a_rejected_pull_request_needs_an_answer_before_starting_over(live):
+    run()
+    live.open_pull()
+    live.close_pull(merged=False)
+    assert run().kind == "ask"
+    live.say(20, "Do it in the backend")
+    assert run().kind == "write"
+    assert run().kind == "wait"
+
+
+def test_an_unchanged_status_issue_is_not_rewritten(live, monkeypatch):
+    live.issue = issue(20, names=[])
+    run()
+    live.status["body"] = live.status["body"].replace("\n", "\r\n")
+    monkeypatch.setattr(coordinator, "api", lambda p, m="GET", **f: live(p) if m == "GET" else pytest.fail(p))
+    run()
+
+
+def test_one_verdict_per_review(live, monkeypatch, capsys):
+    def verdict_with(text, *arguments):
+        monkeypatch.setattr(coordinator.sys, "stdin", type("In", (), {"read": lambda self: text})())
+        coordinator.main(["verdict", "42", *arguments])
+
+    verdict_with("Checked everything", SHA, "pass")
+    assert coordinator.verdict_on(42, SHA) == "pass"
+    for text, *arguments in [("", SHA, "pass"), ("ok", "abc", "pass"), ("ok", SHA, "great"),
+                             ("<!-- coordinator-review x -->", SHA, "pass")]:
+        with pytest.raises(SystemExit):
+            verdict_with(text, *arguments)
+    assert len(live.said[42]) == 1

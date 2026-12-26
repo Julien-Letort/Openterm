@@ -1,13 +1,14 @@
 # Coordinator
 
-A scheduled Claude Code task that takes approved issues one at a time, has one session write the change and another
-review it, then merges it. Merging to `main` deploys to production.
+A scheduled Claude Code task that takes approved issues one at a time, from the change to its review, merge and
+deployment. Each run is a new session that does **one step**: write, fix or review. So the run that reviews a change is
+never the one that wrote it. Merging to `main` deploys to production.
 
 | File | Role |
 |---|---|
-| `coordinator.py` | The rules: which issue is next, what may be merged. Tested in CI |
-| `RUN.md` | What the coordinator does at each run |
-| `AUTHOR.md`, `REVIEWER.md` | Instructions for the sessions it starts |
+| `coordinator.py` | The rules: what the next step is, what may be merged. It also merges, labels and reports. Tested in CI |
+| `RUN.md` | What each run does |
+| `AUTHOR.md`, `REVIEWER.md` | How to write or fix a change, and how to review it |
 
 Changes to this folder are always merged by a person. They apply from the next run.
 
@@ -17,8 +18,9 @@ Changes to this folder are always merged by a person. They apply from the next r
 |---|---|
 | Approve an issue | Add `ready`. Bugs go first, then the oldest |
 | Stop one issue or pull request | Add `hold` to it, and remove it to continue |
-| **Pause everything** | Add `hold` to the "Coordinator status" issue. No merge happens and nothing starts. Sessions already running finish their work |
-| Answer a question | Reply on GitHub, on the issue concerned |
+| **Pause everything** | Add `hold` to the "Coordinator status" issue. No merge happens and nothing starts. A run already under way finishes its step |
+| Answer a question | Comment on the issue concerned, not on the pull request. Any comment from a maintainer there counts as the answer |
+| Give up on an issue | Close it, and its pull request |
 | See where things are | Read the "Coordinator status" issue, or run `python3 coordinator/coordinator.py status` |
 
 An issue with a "To decide" section waits: answer it, and rename the section "Decisions". An issue that says
@@ -31,16 +33,17 @@ Only its own pull requests (branch `claude/issue-N`, never a fork), and only whe
 
 - the issue is open, `ready`, and nothing is on `hold`
 - `tests`, `interface` and `conteneur` pass, and no other check failed
-- a separate session reviewed the latest commit and has no open findings, and no maintainer requested changes
+- a separate run reviewed the latest commit and has no open findings, and no maintainer requested changes
 - the branch is up to date with `main`, and `main` is protected
 - the previous deployment succeeded
 
 A person merges anything that touches workflows, `deploy/`, `coordinator/`, the `Dockerfile`, Claude settings, secrets,
 sign-in or legal text.
 
-If a deployment fails, it stops and asks. It never rolls back by itself: see "Roll back production" in the main README.
+A run that dies is retried once after 3 hours. After that, or after 3 reviews with findings, it asks on the issue. If
+a deployment fails, it stops and asks. It never rolls back by itself: see "Roll back production" in the main README.
 
-**Limit.** The author, the reviewer and the coordinator all act under the GitHub name of the person who runs them.
+**Limit.** The runs that write, review and merge all act under the GitHub name of the person who runs them.
 GitHub cannot tell them apart, so it is their instructions that keep the reviewer independent.
 
 ## Start
@@ -50,8 +53,8 @@ GitHub cannot tell them apart, so it is their instructions that keep the reviewe
    coordinator refuses to merge.
 2. Try the roll back described in the main README once.
 3. Create the labels `ready`, `in-progress`, `hold` and `coordinator`.
-4. **One** maintainer creates a scheduled task in Claude Code, on this repository. Each run is a new session, a few
-   times a day, **without connectors**: the coordinator reads public text and must not reach personal accounts.
+4. **One** maintainer creates a scheduled task in Claude Code, and adds this repository to it on the task's page. Each
+   run is a new session. An issue takes at least three runs, so the schedule sets the pace. Create it **without connectors**: the coordinator reads public text and must not reach personal accounts.
    Turn off paid extra usage in the Claude account's settings. Prompt:
 
    > Read coordinator/RUN.md on the main branch and follow it.
