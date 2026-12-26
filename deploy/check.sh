@@ -45,7 +45,7 @@ for path in "quotes?symbols=AAPL,MC.PA" "history?symbol=AAPL&period=1mo&interval
   code="$(curl -s -o "$TMP/body" -w '%{http_code}' --max-time 90 -K "$TMP/curl.conf" "$url/api/$path" || true)"
   if [ "$code" = 200 ]; then
     echo "OK $path (source: $(jq -r .source "$TMP/body"))" | tee -a "$SUMMARY"
-    missing="$(jq -r '[.missing[]?.name] | join(", ")' "$TMP/body")"
+    missing="$(jq -r '[.missing[]?.id] | join(", ")' "$TMP/body")"
     if [ -n "$missing" ]; then echo "::warning::Missing in $path: $missing"; fi
   else
     echo "::warning::Data failed for $path: HTTP $code $(head -c 300 "$TMP/body" 2>/dev/null | tr -d '\r\n')"

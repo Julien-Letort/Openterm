@@ -15,7 +15,7 @@ from pathlib import Path
 
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import PlainTextResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -28,6 +28,33 @@ PASSWORD = os.environ.get("OPENTERM_PASSWORD", "").strip("\r\n")
 # Adresse publique du site, par exemple « tradingdata.fr ». Vide en local et sur les aperçus.
 DOMAIN = os.environ.get("OPENTERM_DOMAIN", "").strip().lower()
 
+# Seuls chemins lisibles sans mot de passe, comparés exactement : ne jamais y mettre un préfixe.
+PUBLIC = frozenset({
+    "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
+    "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
+})
+# Affiché par le navigateur quand on annule sa fenêtre de connexion.
+SIGN_IN = """<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tradingdata.fr</title>
+<style>
+body { background: #000; color: #e6e6e6; font: 14px/1.6 monospace; padding: 24px; color-scheme: dark }
+a { color: #4aa8ff }
+</style>
+<h1>Authentification requise</h1>
+<p><a href="/">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a> ·
+<a href="/confidentialite.html">Politique de confidentialité</a></p>
+<div lang="en"><h1>Sign-in required</h1>
+<p><a href="/">Sign in</a> · <a href="/terms.en.html">Terms of use</a> ·
+<a href="/privacy.html">Privacy policy</a></p></div>
+<div lang="es"><h1>Autenticación necesaria</h1>
+<p><a href="/">Iniciar sesión</a> · <a href="/terms.es.html">Condiciones de uso</a> ·
+<a href="/privacidad.html">Política de privacidad</a></p></div>
+</html>
+"""
+
 if not PASSWORD:
     raise RuntimeError("OPENTERM_PASSWORD est vide : refus de démarrer sans mot de passe.")
 if api.MODE == "live" and api.live is None:
@@ -35,13 +62,15 @@ if api.MODE == "live" and api.live is None:
 
 
 class BasicAuth:
-    """Exige le mot de passe pour toutes les requêtes : interface, API et documentation."""
+    """Exige le mot de passe pour toutes les requêtes (interface, API, documentation), sauf les fichiers PUBLIC."""
 
     def __init__(self, app: ASGIApp, user: str, password: str) -> None:
         self.app = app
         self.expected = f"{user}:{password}".encode()
 
     def allowed(self, scope: Scope) -> bool:
+        if scope["path"] in PUBLIC and scope["method"] in ("GET", "HEAD"):
+            return True
         header = dict(scope["headers"]).get(b"authorization", b"")
         scheme, _, token = header.partition(b" ")
         if scheme.lower() != b"basic":
@@ -54,7 +83,7 @@ class BasicAuth:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and not self.allowed(scope):
-            denied = PlainTextResponse("Authentification requise", status_code=401, headers={
+            denied = HTMLResponse(SIGN_IN, status_code=401, headers={
                 "WWW-Authenticate": 'Basic realm="OpenTerm", charset="UTF-8"',
                 "Cache-Control": "no-store",
             })

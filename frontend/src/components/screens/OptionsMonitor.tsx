@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { optionsApi, type OptionChain, type OptionSide } from '../../api'
-import { compact, price } from '../../format'
+import { compact, day, num, percent, price } from '../../format'
 import { usePolling } from '../../hooks'
+import { subtitle, t } from '../../i18n'
 import { SERIES } from '../../palette'
 import { MockTag, Panel, Status } from '../Panel'
 
@@ -12,18 +13,13 @@ interface Props {
   onIVol: () => void
 }
 
-const WINDOWS = [
-  { key: 8, label: '±8' },
-  { key: 15, label: '±15' },
-  { key: 0, label: 'TOUT' },
-]
+// Prix d'exercice affichés de part et d'autre du cours (0 : tous).
+const WINDOWS = [8, 15, 0]
 
-const fmtDate = (iso: string) =>
-  new Date(iso + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' })
-const pctIV = (v: number | null | undefined) => (v == null ? '—' : `${(v * 100).toFixed(1)}`)
+const pctIV = (v: number | null | undefined) => num(v == null ? v : v * 100, 1)
 // Prix d'options : toujours 2 décimales (le format général en met 4 sous 10).
-const p2 = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(2))
-const n0 = (v: number | null | undefined) => (v == null ? '—' : Math.round(v).toLocaleString('fr-FR'))
+const p2 = (v: number | null | undefined) => num(v)
+const n0 = (v: number | null | undefined) => num(v, 0)
 
 /** Volume supérieur à l'intérêt ouvert : positions vraisemblablement ouvertes aujourd'hui. */
 const unusual = (s: OptionSide | null) => !!s && s.volume >= 100 && s.volume > s.oi
@@ -48,20 +44,20 @@ export function OptionsMonitor({ symbol, active, onFocus, onIVol }: Props) {
       code="OMON"
       title={
         <>
-          OPTIONS · <span className="ticker">{symbol}</span> <span className="dim">{data?.name !== symbol ? data?.name : ''}</span>
+          {t('options.title')} · <span className="ticker">{symbol}</span> <span className="dim">{subtitle(symbol, data?.name)}</span>
         </>
       }
       right={
         <>
           <MockTag source={data?.source} />
-          <button className="link-btn" onClick={onIVol} title="Volatilité du titre (IVOL)">
-            VOLATILITÉ ›
+          <button className="link-btn" onClick={onIVol} title={t('options.to_vol_title')}>
+            {t('options.to_vol')}
           </button>
           <span className="periods">
             {WINDOWS.map((w) => (
-              <button key={w.key} className={w.key === win ? 'on' : ''} onClick={() => setWin(w.key)}
-                title={w.key ? `${w.key} prix d'exercice de part et d'autre du cours` : 'Tous les prix d’exercice'}>
-                {w.label}
+              <button key={w} className={w === win ? 'on' : ''} onClick={() => setWin(w)}
+                title={w ? t('options.window_title', { n: w }) : t('options.all_title')}>
+                {w ? `±${w}` : t('options.all')}
               </button>
             ))}
           </span>
@@ -74,8 +70,7 @@ export function OptionsMonitor({ symbol, active, onFocus, onIVol }: Props) {
       <Status error={error} loading={loading && !data} />
       {data?.noOptions && (
         <div className="status">
-          Pas d'options cotées sur Yahoo pour {symbol}. Les chaînes d'options ne sont disponibles que pour les titres et
-          indices américains, par exemple AAPL, SPY, QQQ ou ^SPX.
+          {t('options.none', { symbol })}
         </div>
       )}
       {data && !data.noOptions && <Chain data={data} win={win} expiry={expiry} onExpiry={setExpiry} atmRef={atmRef} />}
@@ -101,13 +96,14 @@ function Chain({
   const rows = win ? data.rows.slice(Math.max(0, atmIdx - win), atmIdx + win + 1) : data.rows
   const maxOI = Math.max(1, ...rows.flatMap((r) => [r.call?.oi ?? 0, r.put?.oi ?? 0]))
 
+  const columns = ['common.volume', 'options.oi', 'options.iv', 'options.bid', 'options.ask', 'common.last'] as const
   const side = (o: OptionSide | null, kind: 'call' | 'put') => {
     const color = kind === 'call' ? SERIES[0] : SERIES[1]
     const itm = o?.itm ? 'itm' : ''
     const oiBar = o ? `linear-gradient(to ${kind === 'call' ? 'left' : 'right'}, ${color}55 ${(o.oi / maxOI) * 100}%, transparent 0)` : undefined
     const cells = [
       <td key="vol" className={`num ${itm} ${unusual(o) ? 'unusual' : ''}`}
-        title={unusual(o) ? 'Volume supérieur à l’intérêt ouvert : positions probablement ouvertes aujourd’hui' : undefined}>
+        title={unusual(o) ? t('options.unusual') : undefined}>
         {o ? n0(o.volume) : ''}
         {unusual(o) ? ' ●' : ''}
       </td>,
@@ -125,42 +121,42 @@ function Chain({
       <div className="exp-bar">
         {data.expirations.map((e) => (
           <button key={e.date} className={e.date === data.expiry ? 'on' : ''} onClick={() => onExpiry(e.date)}>
-            {fmtDate(e.date)} <span className="dim">{e.days} j</span>
+            {day(e.date, '2-digit')} <span className="dim">{t('common.days', { n: e.days })}</span>
           </button>
         ))}
       </div>
       <div className="omon-stats">
-        <Stat label="Cours" value={price(spot)} />
-        <Stat label="VI à la monnaie" value={s.atmIV == null ? '—' : `${(s.atmIV * 100).toFixed(1)} %`} />
+        <Stat label={t('options.price')} value={price(spot)} />
+        <Stat label={t('options.atm_iv')} value={percent(s.atmIV == null ? null : s.atmIV * 100, 1)} />
         <Stat
-          label={`Mouvement attendu (${s.days} j)`}
+          label={t('options.expected_move', { n: s.days })}
           value={s.expectedMove == null ? '—' : `± ${price(s.expectedMove)}`}
-          sub={s.expectedMovePct == null ? '' : `± ${s.expectedMovePct.toFixed(1)} % · prix du straddle`}
+          sub={s.expectedMovePct == null ? '' : t('options.straddle', { value: `± ${percent(s.expectedMovePct, 1)}` })}
         />
         <Stat
-          label="Volume calls / puts"
+          label={t('options.volume_cp')}
           value={`${compact(s.callVolume)} / ${compact(s.putVolume)}`}
-          sub={s.pcVolume == null ? '' : `ratio put/call ${s.pcVolume.toFixed(2)}`}
+          sub={s.pcVolume == null ? '' : t('options.ratio', { value: num(s.pcVolume) })}
         />
         <Stat
-          label="Intérêt ouvert calls / puts"
+          label={t('options.oi_cp')}
           value={`${compact(s.callOI)} / ${compact(s.putOI)}`}
-          sub={s.pcOI == null ? '' : `ratio put/call ${s.pcOI.toFixed(2)}`}
+          sub={s.pcOI == null ? '' : t('options.ratio', { value: num(s.pcOI) })}
         />
-        <Stat label="Max pain" value={price(s.maxPain)} sub="prix où les acheteurs d'options perdent le plus" />
+        <Stat label={t('options.max_pain')} value={price(s.maxPain)} sub={t('options.max_pain_help')} />
       </div>
       <div className="omon-table">
         <table className="qtable chain">
           <thead>
             <tr className="chain-sides">
-              <th colSpan={6} className="calls-h">CALLS · droit d'acheter</th>
+              <th colSpan={6} className="calls-h">{t('options.calls')}</th>
               <th />
-              <th colSpan={6} className="puts-h">PUTS · droit de vendre</th>
+              <th colSpan={6} className="puts-h">{t('options.puts')}</th>
             </tr>
             <tr>
-              <th>VOLUME</th><th>INT. OUVERT</th><th>VI %</th><th>ACHAT</th><th>VENTE</th><th>DERNIER</th>
-              <th className="strike">PRIX D'EXERCICE</th>
-              <th>DERNIER</th><th>VENTE</th><th>ACHAT</th><th>VI %</th><th>INT. OUVERT</th><th>VOLUME</th>
+              {columns.map((c) => <th key={c}>{t(c)}</th>)}
+              <th className="strike">{t('options.strike')}</th>
+              {[...columns].reverse().map((c) => <th key={c}>{t(c)}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -181,8 +177,7 @@ function Chain({
         </table>
       </div>
       <p className="dim note">
-        Fond bleuté : option dans la monnaie · ● volume supérieur à l'intérêt ouvert · barres : intérêt ouvert relatif ·
-        VI : volatilité implicite · données Yahoo différées.
+        {t('options.note')}
       </p>
     </div>
   )

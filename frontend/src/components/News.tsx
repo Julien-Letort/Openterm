@@ -1,6 +1,7 @@
-import { api } from '../api'
+import { api, type NewsItem } from '../api'
 import { timeAgo } from '../format'
 import { usePolling } from '../hooks'
+import { label, securityName, t } from '../i18n'
 import { MockTag, Panel, Status } from './Panel'
 
 interface Props {
@@ -9,12 +10,19 @@ interface Props {
   onFocus: () => void
 }
 
+/** Titre d'une actualité ; les titres simulés sont composés dans la langue affichée. */
+function headline(n: NewsItem, symbol: string | null): string {
+  if (!n.mock) return n.title
+  const topic = symbol ? securityName(symbol, n.topic) : t('news.markets')
+  return label(`news.mock.${n.mock}`, '').replace('{topic}', topic)
+}
+
 export function News({ symbol, active, onFocus }: Props) {
   const { data, error, loading } = usePolling(() => api.news(symbol ?? undefined), 120_000, [symbol])
   return (
     <Panel
       code="N"
-      title={<>ACTUALITÉS · <span className="ticker">{symbol ?? 'TOP'}</span></>}
+      title={<>{t('news.title')} · <span className="ticker">{symbol ?? 'TOP'}</span></>}
       right={<MockTag source={data?.source} />}
       active={active}
       onFocus={onFocus}
@@ -27,13 +35,13 @@ export function News({ symbol, active, onFocus }: Props) {
             <span className="idx">{String(i + 1).padStart(2, '0')})</span>
             {n.link ? (
               <a href={n.link} target="_blank" rel="noreferrer">
-                {n.title}
+                {headline(n, symbol)}
               </a>
             ) : (
-              <span>{n.title}</span>
+              <span>{headline(n, symbol)}</span>
             )}
             <span className="meta">
-              {n.publisher} {timeAgo(n.time)}
+              {n.mock ? t('news.mock.publisher') : n.publisher} {timeAgo(n.time)}
             </span>
           </li>
         ))}

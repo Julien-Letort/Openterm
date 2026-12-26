@@ -1,11 +1,14 @@
 import base64
+import json
 import os
+import re
 import subprocess
 import sys
 
 import pytest
 from conftest import BACKEND
 from starlette.testclient import TestClient
+from test_locales import LOCALES
 
 import serve
 
@@ -20,11 +23,63 @@ GOOD = basic("testeur:clé:secrète")
 
 
 @pytest.mark.parametrize("path", ["/", "/assets/index-abc.js", "/api/status", "/api/quotes?symbols=AAPL",
-                                  "/docs", "/openapi.json", "/inconnu"])
+                                  "/docs", "/openapi.json", "/inconnu", "/terms.fr.html/",
+                                  "/terms.fr.html/../index.html", "/terms.fr.html%2f..%2findex.html",
+                                  "/x?/terms.fr.html", "/confidentialite.html/",
+                                  "/confidentialite.html/../index.html", "/confidentialite.html%2F..%2Findex.html",
+                                  "//confidentialite.html", "/CONFIDENTIALITE.html"])
 def test_everything_requires_the_password(path):
     response = client.get(path)
     assert response.status_code == 401
     assert response.headers["www-authenticate"].startswith("Basic ")
+
+
+@pytest.mark.parametrize("path", sorted(serve.PUBLIC))
+def test_public_files_need_no_password(path):
+    assert client.get(path).status_code == 200
+    assert client.head(path).status_code == 200
+    assert client.post(path).status_code == 401
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "es"])
+def test_privacy_policy_in_each_language(lang):
+    source = BACKEND.parent / "frontend" / "src"
+    path = json.loads((source / "locales" / f"{lang}.json").read_text(encoding="utf-8"))["privacy.page"]
+    page = client.get(path).text
+    assert f'<html lang="{lang}">' in page
+    assert f'href="{path}"' in client.get("/").text  # lien si l'on annule la saisie du mot de passe
+    # Rien d'autre à charger : le reste exige le mot de passe.
+    assert re.findall(r'<(?:link|script|img)[^>]+(?:href|src)="([^"]+)"', page) == ["/legal.css"]
+    # Tout ce que l'interface garde dans le navigateur doit être décrit.
+    code = "".join(f.read_text(encoding="utf-8") for f in source.rglob("*.ts*"))
+    assert set(re.findall(r"'(openterm\.\w+)'", code)) == set(re.findall(r"<code>(openterm\.\w+)</code>", page))
+
+
+TERMS = [f"/terms.{lang}.html" for lang in sorted(LOCALES)]
+
+
+@pytest.mark.parametrize("path", TERMS)
+def test_terms_are_public_in_every_language(path):
+    page = client.get(path)
+    assert page.status_code == 200 and "Artware Solutions LLC" in page.text
+    # Le reste de l'interface exige le mot de passe : la page ne charge que des fichiers publics.
+    assert not re.search(r"<(script|img|style)", page.text)
+    assert re.findall(r'<link [^>]*href="([^"]+)"', page.text) == ["/terms.css"]
+    css = client.get("/terms.css")
+    assert css.status_code == 200 and not re.search(r"@import|url\(", css.text)
+
+
+def test_terms_have_the_same_structure_in_every_language():
+    def structure(path):
+        return re.findall(r"<(h1|h2|p|ul|li|mark|strong)\b", client.get(path).text)
+    assert all(structure(path) == structure(TERMS[0]) for path in TERMS)
+
+
+def test_sign_in_page_links_to_the_terms():
+    response = client.get("/")
+    assert response.status_code == 401
+    assert response.headers["content-type"].startswith("text/html")
+    assert all(f'href="{path}"' in response.text for path in TERMS)
 
 
 @pytest.mark.parametrize("headers", [
