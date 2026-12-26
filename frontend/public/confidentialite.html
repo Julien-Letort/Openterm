@@ -3,45 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Confidentialité · OpenTerm</title>
-    <!-- Page publique : serve.py la sert sans mot de passe. Ne rien charger d'autre (style compris) : tout le reste
-         exige le mot de passe. -->
-    <style>
-      :root { color-scheme: dark; }
-      body {
-        margin: 0 auto; padding: 24px 16px 48px; max-width: 860px; background: #000; color: #e6e6e6;
-        font: 14px/1.6 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
-      }
-      h1, h2 { color: #ffa028; line-height: 1.3; }
-      h1 { font-size: 20px; }
-      h2 { font-size: 15px; margin-top: 32px; }
-      a { color: #4aa8ff; }
-      code { color: #c8a14a; }
-      .dim { color: #8a8a8a; }
-      .todo { background: #ffa028; color: #000; padding: 0 4px; }
-      .scroll { overflow-x: auto; }
-      table { border-collapse: collapse; width: 100%; min-width: 640px; }
-      th, td { border: 1px solid #2a2a2a; padding: 6px 8px; text-align: left; vertical-align: top; }
-      th { color: #c8a14a; font-weight: 500; }
-    </style>
+    <title>Politique de confidentialité · tradingdata.fr</title>
+    <!-- Page publique, en trois langues à garder identiques : confidentialite.html, privacy.html, privacidad.html. -->
+    <link rel="stylesheet" href="/legal.css" />
   </head>
   <body>
-    <a href="/">← OpenTerm</a>
+    <nav><a href="/">← tradingdata.fr</a> <a href="/privacy.html" hreflang="en" lang="en">English</a> <a href="/privacidad.html" hreflang="es" lang="es">Español</a></nav>
     <h1>Politique de confidentialité</h1>
     <p class="dim">Dernière mise à jour : 26 décembre 2026</p>
 
     <p>
-      OpenTerm n'a ni compte utilisateur, ni publicité, ni mesure d'audience, et ne dépose aucun cookie. Il traite
-      seulement les données techniques de connexion décrites ici, et garde vos réglages dans votre navigateur.
+      tradingdata.fr (anciennement OpenTerm) n'a ni compte utilisateur, ni publicité, ni mesure d'audience, et
+      ne dépose aucun cookie. Il traite seulement les données techniques de connexion et les messages décrits
+      ici, et garde vos réglages dans votre navigateur.
     </p>
 
     <h2>1. Responsable du traitement</h2>
+    <p>tradingdata.fr est exploité par :</p>
     <p>
-      <span class="todo">[À COMPLÉTER : nom de l'éditeur, pays]</span><br />
-      Contact : <span class="todo">[À COMPLÉTER : adresse e-mail]</span>
+      Artware Solutions LLC<br />
+      150 Ludlow Street, 6F, New York, NY 10002, États-Unis<br />
+      <a href="https://artwaresolutions.org/" rel="noreferrer">artwaresolutions.org</a><br />
+      Contact : <a href="mailto:privacy@tradingdata.fr">privacy@tradingdata.fr</a>
     </p>
 
-    <h2>2. Données traitées sur le serveur</h2>
+    <h2>2. Données traitées sur le serveur et par e-mail</h2>
     <div class="scroll">
       <table>
         <thead>
@@ -50,8 +36,9 @@
         <tbody>
           <tr>
             <td>
-              Journaux du serveur : adresse IP, date et heure, adresse demandée (elle contient les symboles consultés, y
-              compris ceux de votre liste de suivi), navigateur utilisé, résultat de la requête
+              Journaux du serveur : adresse IP, date et heure, adresse demandée (elle contient les
+              symboles consultés, y compris ceux de votre liste de suivi), navigateur utilisé, résultat
+              de la requête
             </td>
             <td>Faire fonctionner le service, corriger les pannes, repérer les accès abusifs</td>
             <td>Intérêt légitime à assurer le fonctionnement et la sécurité du service (art. 6.1.f)</td>
@@ -67,58 +54,63 @@
       </table>
     </div>
     <p>
-      L'identifiant et le mot de passe demandés à l'entrée sont communs à tous les utilisateurs : ils ne permettent pas de
-      vous identifier. Les données de connexion sont indispensables pour afficher le service. Aucune décision automatisée
-      ni aucun profilage n'est effectué.
+      L'identifiant et le mot de passe demandés à l'entrée sont communs à tous les utilisateurs : ils ne
+      permettent pas de vous identifier. Les données de connexion sont indispensables pour afficher le service.
+      Aucune décision automatisée ni aucun profilage n'est effectué.
     </p>
 
     <h2>3. Données gardées dans votre navigateur</h2>
-    <p>OpenTerm utilise le stockage local (<code>localStorage</code>) de votre navigateur :</p>
+    <p>Le site utilise le stockage local (<code>localStorage</code>) de votre navigateur :</p>
     <ul>
       <li><code>openterm.watchlist</code> : les symboles de votre liste de suivi ;</li>
-      <li><code>openterm.layout</code> : la disposition des panneaux et celles que vous avez enregistrées.</li>
+      <li><code>openterm.layout</code> : la disposition des panneaux et celles que vous avez enregistrées ;</li>
+      <li><code>openterm.lang</code> : la langue que vous avez choisie.</li>
     </ul>
     <p>
-      Ces éléments restent sur votre appareil jusqu'à ce que vous les supprimiez, en effaçant les données de ce site dans
-      les réglages du navigateur. Ils ne sont pas enregistrés sur le serveur, mais les symboles suivis lui sont transmis
-      pour obtenir leurs cours. Ils servent uniquement à fournir les fonctions que vous utilisez : c'est pourquoi aucun
-      bandeau de consentement n'est affiché.
+      Ces éléments restent sur votre appareil jusqu'à ce que vous les supprimiez, en effaçant les données de ce
+      site dans les réglages du navigateur. Ils ne sont pas enregistrés sur le serveur, mais les symboles suivis
+      lui sont transmis pour obtenir leurs cours. Ils servent uniquement à fournir les fonctions que vous
+      utilisez : c'est pourquoi aucun bandeau de consentement n'est affiché.
     </p>
 
     <h2>4. Destinataires</h2>
     <ul>
-      <li>L'éditeur d'OpenTerm.</li>
+      <li>Artware Solutions LLC, qui exploite le site.</li>
       <li>Google Cloud, sous-traitant qui héberge le service et ses journaux.</li>
+      <li>Notre prestataire de messagerie, pour les messages que vous nous envoyez.</li>
     </ul>
     <p>
-      Les cours et indicateurs viennent de Yahoo Finance, de la Réserve fédérale de Saint-Louis (FRED), de la BCE et du
-      Trésor américain. C'est le serveur d'OpenTerm qui les interroge : ils reçoivent les symboles ou les séries demandés,
-      pas votre adresse IP. En revanche, si vous ouvrez un lien externe (article, site d'une société), le site visité
-      applique sa propre politique. Vos données ne sont pas vendues.
+      Les cours et indicateurs viennent de Yahoo Finance, de la Réserve fédérale de Saint-Louis (FRED), de la
+      BCE et du Trésor américain. C'est notre serveur qui les interroge : ils reçoivent les symboles ou les
+      séries demandés, pas votre adresse IP. En revanche, si vous ouvrez un lien externe (article, site d'une
+      société), le site visité applique sa propre politique. Vos données ne sont pas vendues.
     </p>
 
-    <h2>5. Lieu d'hébergement</h2>
+    <h2>5. Hébergement et accès hors de l'Union européenne</h2>
     <p>
-      L'application fonctionne en Belgique (région <code>europe-west1</code> de Google Cloud). Les journaux sont conservés
-      par Google Cloud sans région fixe : ils peuvent donc être stockés hors de l'Union européenne. Ces transferts sont
-      encadrés par la certification de Google au cadre de protection des données UE–États-Unis et par les
-      <a href="https://cloud.google.com/terms/sccs" rel="noreferrer">clauses contractuelles types</a> de la Commission
-      européenne.
+      L'application fonctionne en Belgique (région <code>europe-west1</code> de Google Cloud). Les journaux sont
+      conservés par Google Cloud sans région fixe : ils peuvent donc être stockés hors de l'Union européenne.
+      Google encadre ces transferts par sa certification au cadre de protection des données UE–États-Unis et par
+      les <a href="https://cloud.google.com/terms/sccs" rel="noreferrer">clauses contractuelles types</a> de la
+      Commission européenne.
     </p>
+    <p>Artware Solutions LLC est établie aux États-Unis et peut consulter les données décrites ici depuis ce pays.</p>
 
     <h2>6. Vos droits</h2>
     <p>
-      Vous pouvez demander l'accès à vos données, leur rectification, leur effacement ou la limitation de leur traitement,
-      et en recevoir une copie. Vous pouvez aussi vous opposer, pour des raisons tenant à votre situation, aux traitements
-      fondés sur l'intérêt légitime. Écrivez à l'adresse de contact ci-dessus : une réponse vous sera donnée sous un mois.
+      Vous pouvez demander l'accès à vos données, leur rectification, leur effacement ou la limitation de leur
+      traitement, et en recevoir une copie. Vous pouvez aussi vous opposer, pour des raisons tenant à votre
+      situation, aux traitements fondés sur l'intérêt légitime. Écrivez à <a
+      href="mailto:privacy@tradingdata.fr">privacy@tradingdata.fr</a> : une réponse vous sera donnée sous un
+      mois.
     </p>
     <p>
-      Sans compte utilisateur, il faudra indiquer l'adresse IP et la période concernées pour retrouver vos données dans les
-      journaux.
+      Sans compte utilisateur, il faudra indiquer l'adresse IP et la période concernées pour retrouver vos
+      données dans les journaux.
     </p>
     <p>
-      Vous pouvez également adresser une réclamation à l'autorité de protection des données de votre pays ; en France, la
-      <a href="https://www.cnil.fr/fr/plaintes" rel="noreferrer">CNIL</a>.
+      Vous pouvez également adresser une réclamation à l'autorité de protection des données de votre pays ; en
+      France, la <a href="https://www.cnil.fr/fr/plaintes" rel="noreferrer">CNIL</a>.
     </p>
 
     <h2>7. Modifications</h2>

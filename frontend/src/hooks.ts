@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 /** Charge une ressource, la recharge toutes les `everyMs` ms (0 = jamais) et quand `deps` change. */
 export function usePolling<T>(load: () => Promise<T>, everyMs: number, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Error | null>(null)
   const [loading, setLoading] = useState(true)
   const loadRef = useRef(load)
   loadRef.current = load
@@ -17,7 +17,7 @@ export function usePolling<T>(load: () => Promise<T>, everyMs: number, deps: unk
           setData(d)
           setError(null)
         })
-        .catch((e: Error) => alive && setError(e.message))
+        .catch((e: Error) => alive && setError(e))
         .finally(() => alive && setLoading(false))
     setLoading(true)
     setData(null) // nouvelles dépendances (autre symbole…) : on n'affiche plus les anciennes données

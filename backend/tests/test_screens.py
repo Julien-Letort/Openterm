@@ -41,8 +41,8 @@ def test_currency_cross_rates():
 
 
 def test_yield_curve_spreads_in_basis_points():
-    hist = {date(2025, 3, 3): {"2A": 4.0, "10A": 3.5}, date(2026, 1, 30): {"2A": 4.0, "10A": 4.25},
-            date(2026, 3, 3): {"2A": 3.5, "10A": 4.0, "30A": 4.6}}
+    hist = {date(2025, 3, 3): {"2Y": 4.0, "10Y": 3.5}, date(2026, 1, 30): {"2Y": 4.0, "10Y": 4.25},
+            date(2026, 3, 3): {"2Y": 3.5, "10Y": 4.0, "30Y": 4.6}}
     data = screens.build_curve("US", hist, "TEST")
     two_ten, three_month, ten_thirty = data["spreads"]
     assert [two_ten[k] for k in ("now", "m1", "y1")] == pytest.approx([50, 25, -50])

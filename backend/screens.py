@@ -15,73 +15,71 @@ import random
 from datetime import date, datetime, timedelta
 from typing import Iterable
 
+from errors import DataError
+
 # --------------------------------------------------------------------------- écrans
 
-# Chaque écran : liste de groupes (titre, [(symbole, nom affiché)]).
+# Chaque écran : liste de groupes (code, [(symbole, nom affiché)]). Un nom à None est traduit par l'interface :
+# clé « name.SYMBOLE » de frontend/src/locales/. Titres : « screen.ÉCRAN » et « group.CODE ».
 SCREENS: dict[str, dict] = {
     "EQ": {
-        "title": "ACTIONS · INDICES ET SECTEURS",
         "groups": [
-            ("AMÉRIQUES", [("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq Comp"), ("^DJI", "Dow Jones"),
+            ("americas", [("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq Comp"), ("^DJI", "Dow Jones"),
                            ("^RUT", "Russell 2000"), ("^GSPTSE", "S&P/TSX"), ("^BVSP", "Bovespa")]),
-            ("EUROPE", [("^STOXX50E", "Euro Stoxx 50"), ("^FCHI", "CAC 40"), ("^GDAXI", "DAX"),
+            ("europe", [("^STOXX50E", "Euro Stoxx 50"), ("^FCHI", "CAC 40"), ("^GDAXI", "DAX"),
                         ("^FTSE", "FTSE 100"), ("FTSEMIB.MI", "FTSE MIB"), ("^IBEX", "IBEX 35"),
                         ("^SSMI", "SMI"), ("^AEX", "AEX")]),
-            ("ASIE", [("^N225", "Nikkei 225"), ("^HSI", "Hang Seng"), ("000001.SS", "Shanghai Comp"),
+            ("asia", [("^N225", "Nikkei 225"), ("^HSI", "Hang Seng"), ("000001.SS", "Shanghai Comp"),
                       ("^KS11", "KOSPI"), ("^BSESN", "Sensex"), ("^AXJO", "ASX 200")]),
         ],
         # Carte de chaleur : secteurs du S&P 500 (fonds indiciels sectoriels SPDR).
-        "heatmap": ("SECTEURS S&P 500", [
-            ("XLK", "Technologie"), ("XLF", "Finance"), ("XLV", "Santé"), ("XLY", "Conso. cyclique"),
-            ("XLC", "Télécoms & médias"), ("XLI", "Industrie"), ("XLP", "Conso. de base"), ("XLE", "Énergie"),
-            ("XLU", "Serv. publics"), ("XLRE", "Immobilier"), ("XLB", "Matériaux"),
+        "heatmap": ("sp500_sectors", [
+            ("XLK", None), ("XLF", None), ("XLV", None), ("XLY", None),
+            ("XLC", None), ("XLI", None), ("XLP", None), ("XLE", None),
+            ("XLU", None), ("XLRE", None), ("XLB", None),
         ]),
     },
     "FX": {
-        "title": "DEVISES",
         "groups": [
-            ("PRINCIPALES", [("EURUSD=X", "EUR/USD"), ("GBPUSD=X", "GBP/USD"), ("USDJPY=X", "USD/JPY"),
+            ("majors", [("EURUSD=X", "EUR/USD"), ("GBPUSD=X", "GBP/USD"), ("USDJPY=X", "USD/JPY"),
                              ("USDCHF=X", "USD/CHF"), ("AUDUSD=X", "AUD/USD"), ("USDCAD=X", "USD/CAD"),
                              ("NZDUSD=X", "NZD/USD"), ("USDCNY=X", "USD/CNY")]),
-            ("CROISÉES EUR", [("EURGBP=X", "EUR/GBP"), ("EURJPY=X", "EUR/JPY"), ("EURCHF=X", "EUR/CHF"),
+            ("eur_crosses", [("EURGBP=X", "EUR/GBP"), ("EURJPY=X", "EUR/JPY"), ("EURCHF=X", "EUR/CHF"),
                               ("EURCAD=X", "EUR/CAD")]),
-            ("INDICE DOLLAR", [("DX-Y.NYB", "Dollar Index")]),
+            ("dollar_index", [("DX-Y.NYB", "Dollar Index")]),
         ],
     },
     "CMDTY": {
-        "title": "MATIÈRES PREMIÈRES",
         "groups": [
-            ("ÉNERGIE", [("CL=F", "Pétrole WTI"), ("BZ=F", "Pétrole Brent"), ("NG=F", "Gaz naturel US"),
-                         ("RB=F", "Essence RBOB"), ("HO=F", "Fioul")]),
-            ("MÉTAUX PRÉCIEUX", [("GC=F", "Or"), ("SI=F", "Argent"), ("PL=F", "Platine"), ("PA=F", "Palladium")]),
-            ("MÉTAUX INDUSTRIELS", [("HG=F", "Cuivre"), ("ALI=F", "Aluminium")]),
-            ("AGRICOLES", [("ZW=F", "Blé"), ("ZC=F", "Maïs"), ("ZS=F", "Soja"), ("KC=F", "Café"),
-                           ("SB=F", "Sucre"), ("CC=F", "Cacao"), ("CT=F", "Coton")]),
+            ("energy", [("CL=F", None), ("BZ=F", None), ("NG=F", None),
+                         ("RB=F", None), ("HO=F", None)]),
+            ("precious_metals", [("GC=F", None), ("SI=F", None), ("PL=F", None), ("PA=F", "Palladium")]),
+            ("industrial_metals", [("HG=F", None), ("ALI=F", None)]),
+            ("agriculture", [("ZW=F", None), ("ZC=F", None), ("ZS=F", None), ("KC=F", None),
+                           ("SB=F", None), ("CC=F", None), ("CT=F", None)]),
         ],
     },
     "CRYPTO": {
-        "title": "CRYPTO-ACTIFS",
         "groups": [
-            ("PRINCIPAUX", [("BTC-USD", "Bitcoin"), ("ETH-USD", "Ethereum"), ("SOL-USD", "Solana"),
+            ("main", [("BTC-USD", "Bitcoin"), ("ETH-USD", "Ethereum"), ("SOL-USD", "Solana"),
                             ("XRP-USD", "XRP"), ("BNB-USD", "BNB"), ("ADA-USD", "Cardano"),
                             ("DOGE-USD", "Dogecoin"), ("AVAX-USD", "Avalanche"), ("LINK-USD", "Chainlink"),
                             ("DOT-USD", "Polkadot")]),
         ],
     },
     "VOL": {
-        "title": "VOLATILITÉ · INDICES",
         "groups": [
-            ("ACTIONS US (S&P 500)", [("^VIX9D", "VIX 9 jours"), ("^VIX", "VIX 1 mois"), ("^VIX3M", "VIX 3 mois"),
-                                     ("^VIX6M", "VIX 6 mois")]),
-            ("AUTRES MARCHÉS", [("^VXN", "Nasdaq 100 (VXN)"), ("^VXEEM", "Émergents (VXEEM)"),
-                                ("^OVX", "Pétrole (OVX)"), ("^GVZ", "Or (GVZ)"), ("^MOVE", "Taux US (MOVE)")]),
-            ("VOLATILITÉ DE LA VOLATILITÉ", [("^VVIX", "VVIX")]),
+            ("us_equities", [("^VIX9D", None), ("^VIX", None), ("^VIX3M", None),
+                                     ("^VIX6M", None)]),
+            ("other_markets", [("^VXN", "Nasdaq 100 (VXN)"), ("^VXEEM", None),
+                                ("^OVX", None), ("^GVZ", None), ("^MOVE", None)]),
+            ("vol_of_vol", [("^VVIX", "VVIX")]),
         ],
     },
 }
 
 # Courbe du VIX : volatilité implicite du S&P 500 attendue à différents horizons.
-VIX_TERM = [("9 j", 9, "^VIX9D"), ("1 mois", 30, "^VIX"), ("3 mois", 91, "^VIX3M"), ("6 mois", 182, "^VIX6M")]
+VIX_TERM = [(9, "^VIX9D"), (30, "^VIX"), (91, "^VIX3M"), (182, "^VIX6M")]
 
 # Devises de la matrice : valeur d'une unité en USD = cotation (ou son inverse).
 FX_MATRIX = [("USD", None, False), ("EUR", "EURUSD=X", False), ("GBP", "GBPUSD=X", False),
@@ -153,14 +151,14 @@ def metrics(series: Series) -> dict | None:
 def build_screen(name: str, closes: dict[str, Series]) -> dict:
     spec = SCREENS[name]
 
-    def rows(items: Iterable[tuple[str, str]]) -> list[dict]:
+    def rows(items: Iterable[tuple[str, str | None]]) -> list[dict]:
         out = []
         for sym, label in items:
             m = metrics(closes.get(sym, []))
-            out.append({"symbol": sym, "name": label, **(m or {"price": None})})
+            out.append({"symbol": sym, "name": label or sym, **(m or {"price": None})})
         return out
 
-    result: dict = {"name": name, "title": spec["title"],
+    result: dict = {"name": name,
                     "groups": [{"name": g, "rows": rows(items)} for g, items in spec["groups"]]}
     if "heatmap" in spec:
         title, items = spec["heatmap"]
@@ -176,12 +174,12 @@ def vix_term(closes: dict[str, Series]) -> list[dict]:
     """Courbe du VIX aujourd'hui et il y a un mois. Croissante (contango) = marché calme ;
     décroissante (backwardation) = tension à court terme."""
     out = []
-    for label, days, sym in VIX_TERM:
+    for days, sym in VIX_TERM:
         s = closes.get(sym, [])
         if not s:
             continue
         last_d, last = s[-1]
-        out.append({"label": label, "days": days, "symbol": sym, "now": last,
+        out.append({"days": days, "symbol": sym, "now": last,
                     "m1": _close_at(s, last_d - timedelta(days=30))})
     return out
 
@@ -239,15 +237,15 @@ def compare(histories: dict[str, list[dict]], names: dict[str, str]) -> list[dic
 # --------------------------------------------------------------------------- courbe des taux
 
 US_TENORS = [("1M", "1 Mo", 1 / 12), ("2M", "2 Mo", 2 / 12), ("3M", "3 Mo", 0.25), ("4M", "4 Mo", 4 / 12),
-             ("6M", "6 Mo", 0.5), ("1A", "1 Yr", 1), ("2A", "2 Yr", 2), ("3A", "3 Yr", 3), ("5A", "5 Yr", 5),
-             ("7A", "7 Yr", 7), ("10A", "10 Yr", 10), ("20A", "20 Yr", 20), ("30A", "30 Yr", 30)]
-EU_TENORS = [("3M", "SR_3M", 0.25), ("6M", "SR_6M", 0.5), ("1A", "SR_1Y", 1), ("2A", "SR_2Y", 2),
-             ("3A", "SR_3Y", 3), ("5A", "SR_5Y", 5), ("7A", "SR_7Y", 7), ("10A", "SR_10Y", 10),
-             ("15A", "SR_15Y", 15), ("20A", "SR_20Y", 20), ("30A", "SR_30Y", 30)]
+             ("6M", "6 Mo", 0.5), ("1Y", "1 Yr", 1), ("2Y", "2 Yr", 2), ("3Y", "3 Yr", 3), ("5Y", "5 Yr", 5),
+             ("7Y", "7 Yr", 7), ("10Y", "10 Yr", 10), ("20Y", "20 Yr", 20), ("30Y", "30 Yr", 30)]
+EU_TENORS = [("3M", "SR_3M", 0.25), ("6M", "SR_6M", 0.5), ("1Y", "SR_1Y", 1), ("2Y", "SR_2Y", 2),
+             ("3Y", "SR_3Y", 3), ("5Y", "SR_5Y", 5), ("7Y", "SR_7Y", 7), ("10Y", "SR_10Y", 10),
+             ("15Y", "SR_15Y", 15), ("20Y", "SR_20Y", 20), ("30Y", "SR_30Y", 30)]
 
 REGIONS = {
-    "US": {"label": "Bons du Trésor américain", "source": "TRÉSOR US", "tenors": US_TENORS},
-    "EU": {"label": "Zone euro · emprunts d'État notés AAA", "source": "BCE", "tenors": EU_TENORS},
+    "US": {"source": "US_TREASURY", "tenors": US_TENORS},
+    "EU": {"source": "ECB", "tenors": EU_TENORS},
 }
 
 TREASURY_URL = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
@@ -276,7 +274,7 @@ def fetch_us_history(today: date | None = None) -> History:
             d = datetime.strptime(row["Date"], "%m/%d/%Y").date()
             hist[d] = {t: float(row[col]) for t, col, _ in US_TENORS if row.get(col)}
     if not hist:
-        raise RuntimeError("courbe US vide")
+        raise DataError("empty_curve", region="US")
     return hist
 
 
@@ -292,7 +290,7 @@ def fetch_eu_history(today: date | None = None) -> History:
             d = date.fromisoformat(row["TIME_PERIOD"])
             hist.setdefault(d, {})[t] = float(row["OBS_VALUE"])
     if not hist:
-        raise RuntimeError("courbe zone euro vide")
+        raise DataError("empty_curve", region="EU")
     return hist
 
 
@@ -325,14 +323,14 @@ def build_curve(region: str, hist: History, source: str) -> dict:
         cands = [d for d in dates if d <= target]
         return cands[-1] if cands else None
 
-    snaps = [("Dernier", last), ("Il y a 1 mois", on_or_before(last - timedelta(days=30))),
-             ("Il y a 1 an", on_or_before(last - timedelta(days=365)))]
+    snaps = [("now", last), ("m1", on_or_before(last - timedelta(days=30))),
+             ("y1", on_or_before(last - timedelta(days=365)))]
     tenors = REGIONS[region]["tenors"]
     curves = []
-    for label, d in snaps:
+    for snap, d in snaps:
         if d is None:
             continue
-        curves.append({"label": label, "date": d.isoformat(),
+        curves.append({"id": snap, "date": d.isoformat(),
                        "points": [{"tenor": t, "years": y, "value": hist[d].get(t)} for t, _, y in tenors]})
 
     now = hist[last]
@@ -344,12 +342,12 @@ def build_curve(region: str, hist: History, source: str) -> dict:
 
     short = "3M"
     spreads = [
-        {"name": "2A - 10A", "now": spread("2A", "10A"), "m1": spread("2A", "10A", snaps[1][1]),
-         "y1": spread("2A", "10A", snaps[2][1])},
-        {"name": f"{short} - 10A", "now": spread(short, "10A"), "m1": spread(short, "10A", snaps[1][1]),
-         "y1": spread(short, "10A", snaps[2][1])},
-        {"name": "10A - 30A", "now": spread("10A", "30A"), "m1": spread("10A", "30A", snaps[1][1]),
-         "y1": spread("10A", "30A", snaps[2][1])},
+        {"name": "2Y - 10Y", "now": spread("2Y", "10Y"), "m1": spread("2Y", "10Y", snaps[1][1]),
+         "y1": spread("2Y", "10Y", snaps[2][1])},
+        {"name": f"{short} - 10Y", "now": spread(short, "10Y"), "m1": spread(short, "10Y", snaps[1][1]),
+         "y1": spread(short, "10Y", snaps[2][1])},
+        {"name": "10Y - 30Y", "now": spread("10Y", "30Y"), "m1": spread("10Y", "30Y", snaps[1][1]),
+         "y1": spread("10Y", "30Y", snaps[2][1])},
     ]
-    return {"region": region, "label": REGIONS[region]["label"], "source": source,
+    return {"region": region, "source": source,
             "curves": curves, "spreads": spreads, "latest": {k: v for k, v in now.items()}}

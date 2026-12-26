@@ -25,11 +25,14 @@ USER = os.environ.get("OPENTERM_USER") or "openterm"
 # Un secret créé avec « echo » se termine par un retour à la ligne, impossible à saisir au clavier.
 PASSWORD = os.environ.get("OPENTERM_PASSWORD", "").strip("\r\n")
 
-# Seules pages lisibles sans mot de passe. Comparaison exacte : aucun autre chemin n'est ouvert.
-PUBLIC = frozenset({"/confidentialite.html"})
+# Seuls fichiers lisibles sans mot de passe. Comparaison exacte : aucun autre chemin n'est ouvert.
+PUBLIC = frozenset({"/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css"})
 # Affiché si l'on annule la saisie du mot de passe.
 DENIED = """<!doctype html><html lang="fr"><meta charset="utf-8"><title>Authentification requise</title>
-<p>Authentification requise</p><p><a href="/confidentialite.html">Politique de confidentialité</a></p></html>"""
+<p>Authentification requise · Sign-in required · Autenticación obligatoria</p>
+<p><a href="/confidentialite.html">Politique de confidentialité</a> ·
+<a href="/privacy.html" lang="en">Privacy policy</a> ·
+<a href="/privacidad.html" lang="es">Política de privacidad</a></p></html>"""
 
 if not PASSWORD:
     raise RuntimeError("OPENTERM_PASSWORD est vide : refus de démarrer sans mot de passe.")
@@ -38,7 +41,7 @@ if api.MODE == "live" and api.live is None:
 
 
 class BasicAuth:
-    """Exige le mot de passe pour toutes les requêtes (interface, API, documentation), sauf les pages PUBLIC."""
+    """Exige le mot de passe pour toutes les requêtes (interface, API, documentation), sauf les fichiers PUBLIC."""
 
     def __init__(self, app: ASGIApp, user: str, password: str) -> None:
         self.app = app

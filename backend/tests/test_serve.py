@@ -1,5 +1,7 @@
 import base64
+import json
 import os
+import re
 import subprocess
 import sys
 
@@ -29,12 +31,25 @@ def test_everything_requires_the_password(path):
     assert response.headers["www-authenticate"].startswith("Basic ")
 
 
-def test_privacy_page_is_public():
-    page = client.get("/confidentialite.html")
-    assert page.status_code == 200 and "Confidentialité" in page.text
-    assert client.head("/confidentialite.html").status_code == 200
-    assert client.post("/confidentialite.html").status_code == 401
-    assert 'href="/confidentialite.html"' in client.get("/").text  # lien si l'on annule la saisie du mot de passe
+@pytest.mark.parametrize("path", sorted(serve.PUBLIC))
+def test_public_files_need_no_password(path):
+    assert client.get(path).status_code == 200
+    assert client.head(path).status_code == 200
+    assert client.post(path).status_code == 401
+
+
+@pytest.mark.parametrize("lang", ["fr", "en", "es"])
+def test_privacy_policy_in_each_language(lang):
+    source = BACKEND.parent / "frontend" / "src"
+    path = json.loads((source / "locales" / f"{lang}.json").read_text(encoding="utf-8"))["privacy.page"]
+    page = client.get(path).text
+    assert f'<html lang="{lang}">' in page
+    assert f'href="{path}"' in client.get("/").text  # lien si l'on annule la saisie du mot de passe
+    # Rien d'autre à charger : le reste exige le mot de passe.
+    assert re.findall(r'<(?:link|script|img)[^>]+(?:href|src)="([^"]+)"', page) == ["/legal.css"]
+    # Tout ce que l'interface garde dans le navigateur doit être décrit.
+    code = "".join(f.read_text(encoding="utf-8") for f in source.rglob("*.ts*"))
+    assert set(re.findall(r"'(openterm\.\w+)'", code)) == set(re.findall(r"<code>(openterm\.\w+)</code>", page))
 
 
 @pytest.mark.parametrize("headers", [

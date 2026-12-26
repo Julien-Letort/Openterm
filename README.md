@@ -2,7 +2,8 @@
 
 An interface inspired by professional market terminals: dense panels on a black background,
 a command line, candlestick charts, a watchlist, company profiles and news.
-The interface itself is in French.
+The interface is available in French, English and Spanish: choose with `FR` / `EN` / `ES` at the top right. By default it follows
+the browser's language, and English if it is none of these.
 
 ## Run locally
 
@@ -17,7 +18,7 @@ On first launch, the script installs the dependencies (one to two minutes). It t
 data server (http://localhost:8000), checks that it responds, and opens the interface
 (http://localhost:5173). `Ctrl+C` stops everything.
 
-**Do the panels show "serveur de données injoignable" (data server unreachable)?** The Python
+**Do the panels show "data server unreachable" ("serveur de données injoignable")?** The Python
 server is not running. Read the message in the window where you launched `start.py`. You can also
 open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`.
 
@@ -40,11 +41,14 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 | `AAPL OMON` (or `OMON`) | Options: chain by expiry, volume, open interest, implied volatility, put/call ratio, expected move, max pain |
 | `AAPL IVOL` | Volatility: historical (10 days to 1 year), 30-day implied, smile, term structure |
 | `VOL` | Volatility indices: VIX curve, VXN, OVX (oil), GVZ (gold), MOVE (rates), VVIX |
-| `MOST` · `MOST HAUSSES` · `MOST BAISSES` | US stocks: most active, biggest gainers or biggest losers, with relative volume |
-| `LYT` · `LYT name` | Layout menu · load a template (STANDARD, GRAPHIQUE, ÉCRANS, LECTURE) or a saved layout |
+| `MOST` · `MOST GAINERS` · `MOST LOSERS` | US stocks: most active, biggest gainers or biggest losers, with relative volume |
+| `LYT` · `LYT name` | Layout menu · load a template (STANDARD, CHART, SCREENS, READING) or a saved layout |
 | `LYT SAVE name` · `LYT DEL name` | Save · delete the current layout (`LYT RESET` undoes changes, `LYT LOCK` locks it) |
 | `Esc` | Return to the security view |
 | `HELP`, F1–F4 | Help, security, news |
+
+French and Spanish names work too, whatever the language shown: `MOST HAUSSES` or `MOST SUBIDAS`, `DEVISES` or
+`DIVISAS`, `LYT GRAPHIQUE` or `LYT GRÁFICO`, `AIDE` or `AYUDA`…
 
 ## Data
 
@@ -55,7 +59,7 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 - `live`: Yahoo only, with an error if Yahoo does not respond.
 - `mock`: simulated data only, no network.
 
-The badge at the top right shows the source: `YAHOO` or `SIMULÉ` (simulated).
+The badge at the top right shows the source: `YAHOO`, or `SIMULATED` (`SIMULÉ` in French, `SIMULADO` in Spanish).
 
 The yield curve comes directly from official sources, free and without a key: the US Treasury
 (home.treasury.gov) and the European Central Bank (data-api.ecb.europa.eu, curve of AAA-rated
@@ -70,7 +74,8 @@ Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ
 does not publish options on European stocks. Historical volatility is calculated for every security.
 
 The asset class screens are configured in `backend/screens.py` (the `SCREENS` dictionary): add a
-`("SYMBOL", "Displayed name")` line to a group to show it.
+`("SYMBOL", "Displayed name")` line to a group to show it. If the name depends on the language, write `None` instead and
+add `name.SYMBOL` to the language files.
 
 yfinance is not an official API: keep it to personal use.
 
@@ -83,13 +88,14 @@ Everything is kept in the browser.
 
 ## Privacy page
 
-`frontend/public/confidentialite.html` is the privacy policy, in French like the interface. It is the only page served
-without the password (`PUBLIC` in `backend/serve.py`), and it is linked from the interface and the help.
+The privacy policy is in `frontend/public/`, one file per language: `confidentialite.html`, `privacy.html` and
+`privacidad.html`. These files and `legal.css` are the only ones served without the password (`PUBLIC` in
+`backend/serve.py`). The interface and the help link to the page in the language shown.
 
-- Fill in the publisher and the contact address, highlighted in the page, and have the text reviewed before opening the
-  app to other people.
-- Update the text and its date whenever the app handles personal data differently: accounts, analytics, a new host,
-  browser storage or log retention. If you deploy your own copy, check that it matches your setup.
+- Have the text reviewed by a lawyer or privacy specialist before opening the app to other people.
+- Update the three files and their date whenever the app handles personal data differently: accounts, analytics, a new
+  host, browser storage or log retention.
+- If you deploy your own copy, replace the publisher and the contact address, and check that the text matches your setup.
 
 ## Deploy to Google Cloud Run
 
@@ -190,6 +196,15 @@ especially on the economy screen.
 `backend/requirements.txt` in a fresh Python 3.13 environment, then replace the file's contents
 with the output of `pip freeze`.
 
+## Languages
+
+All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
+`no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
+
+To add a language, copy `en.json`, translate it, and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`)
+and `SUFFIXES` (`frontend/src/format.ts`). The tests fail if a translation is missing. The privacy policy also needs a
+version in that language: add its file to `PUBLIC` in `backend/serve.py`, and link it from the other versions.
+
 ## Tests
 
 ```bash
@@ -221,7 +236,7 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/prof
 deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
 deploy/check.sh         checks after each deployment
 coordinator/            rules and instructions of the Claude coordinator
-frontend/public/confidentialite.html  privacy policy, readable without the password
+frontend/public/         privacy policy in each language, readable without the password
 backend/serve.py        deployment: password, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache

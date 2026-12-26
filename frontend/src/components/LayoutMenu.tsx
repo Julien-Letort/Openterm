@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { PANELS, PRESETS, isModified, type LayoutState, type PanelId } from '../layout'
+import { t } from '../i18n'
+import { PANELS, PRESETS, isModified, type LayoutState, type PanelId, type PresetName } from '../layout'
 
 interface Props {
   state: LayoutState
+  /** Nom affiché d'une disposition (traduit pour les modèles). */
+  nameOf: (name: string) => string
   open: boolean
   onOpen: (open: boolean) => void
   onLoad: (name: string) => void
@@ -13,15 +16,8 @@ interface Props {
   onReset: () => void
 }
 
-const PRESET_LABELS: Record<string, string> = {
-  STANDARD: 'Disposition de départ',
-  GRAPHIQUE: 'Graphique en grand',
-  ÉCRANS: 'Écrans en grand, marchés et actualités',
-  LECTURE: 'Fiche et actualités en grand',
-}
-
 /** Menu « DISPOSITION » de la barre du haut : charger, enregistrer, masquer des panneaux. */
-export function LayoutMenu({ state, open, onOpen, onLoad, onSave, onDelete, onToggle, onLock, onReset }: Props) {
+export function LayoutMenu({ state, nameOf, open, onOpen, onLoad, onSave, onDelete, onToggle, onLock, onReset }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [name, setName] = useState('')
   const modified = isModified(state)
@@ -43,26 +39,26 @@ export function LayoutMenu({ state, open, onOpen, onLoad, onSave, onDelete, onTo
 
   return (
     <div className="lyt" ref={ref}>
-      <button className={`lyt-btn ${open ? 'on' : ''}`} onClick={() => onOpen(!open)} title="Dispositions des panneaux (LYT)">
-        {state.locked ? '🔒 ' : ''}DISPOSITION · <b>{state.name}</b>
+      <button className={`lyt-btn ${open ? 'on' : ''}`} onClick={() => onOpen(!open)} title={t('layout.button_title')}>
+        {state.locked ? '🔒 ' : ''}{t('layout.button')} · <b>{nameOf(state.name)}</b>
         {modified ? '*' : ''} ▾
       </button>
       {open && (
         <div className="lyt-menu" onKeyDown={(e) => e.key === 'Escape' && onOpen(false)}>
-          <div className="lyt-section">MODÈLES</div>
-          {Object.keys(PRESETS).map((n) => (
+          <div className="lyt-section">{t('layout.templates')}</div>
+          {(Object.keys(PRESETS) as PresetName[]).map((n) => (
             <button key={n} className={`lyt-item ${n === state.name ? 'on' : ''}`} onClick={() => onLoad(n)}>
-              <b>{n}</b> <span className="dim">{PRESET_LABELS[n]}</span>
+              <b>{nameOf(n)}</b> <span className="dim">{t(`preset.${n}.about`)}</span>
             </button>
           ))}
-          <div className="lyt-section">MES DISPOSITIONS</div>
-          {Object.keys(state.saved).length === 0 && <div className="lyt-empty dim">Aucune pour l'instant.</div>}
+          <div className="lyt-section">{t('layout.mine')}</div>
+          {Object.keys(state.saved).length === 0 && <div className="lyt-empty dim">{t('layout.none')}</div>}
           {Object.keys(state.saved).map((n) => (
             <div key={n} className={`lyt-item saved ${n === state.name ? 'on' : ''}`}>
               <button onClick={() => onLoad(n)}>
                 <b>{n}</b>
               </button>
-              <button className="lyt-del" title={`Supprimer ${n}`} onClick={() => onDelete(n)}>
+              <button className="lyt-del" title={t('layout.delete', { name: n })} onClick={() => onDelete(n)}>
                 ×
               </button>
             </div>
@@ -76,36 +72,35 @@ export function LayoutMenu({ state, open, onOpen, onLoad, onSave, onDelete, onTo
           >
             <input
               value={name}
-              placeholder="Nom, ex. EUROPE"
+              placeholder={t('layout.name_placeholder')}
               maxLength={24}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.stopPropagation()}
             />
             <button type="submit" disabled={!name.trim()}>
-              ENREGISTRER
+              {t('layout.save')}
             </button>
           </form>
-          <div className="lyt-section">PANNEAUX AFFICHÉS</div>
-          {PANELS.map((p) => (
-            <label key={p.id} className="lyt-check">
+          <div className="lyt-section">{t('layout.panels')}</div>
+          {PANELS.map((id) => (
+            <label key={id} className="lyt-check">
               <input
                 type="checkbox"
-                checked={visible.has(p.id)}
-                disabled={p.id === 'MAIN'}
-                onChange={() => onToggle(p.id)}
+                checked={visible.has(id)}
+                disabled={id === 'MAIN'}
+                onChange={() => onToggle(id)}
               />
-              {p.label}
+              {t(`panel.${id}`)}
             </label>
           ))}
           <div className="lyt-actions">
-            <button onClick={onLock}>{state.locked ? 'DÉVERROUILLER' : 'VERROUILLER'}</button>
-            <button onClick={onReset} disabled={!modified} title="Revenir à la version enregistrée de cette disposition">
-              ANNULER LES CHANGEMENTS
+            <button onClick={onLock}>{state.locked ? t('layout.unlock') : t('layout.lock')}</button>
+            <button onClick={onReset} disabled={!modified} title={t('layout.undo_title')}>
+              {t('layout.undo')}
             </button>
           </div>
           <p className="dim lyt-help">
-            Déplacez un panneau par sa barre de titre, redimensionnez-le par ses bords. Commandes : LYT nom · LYT SAVE nom
-            · LYT DEL nom · LYT RESET · LYT LOCK
+            {t('layout.help')}
           </p>
         </div>
       )}

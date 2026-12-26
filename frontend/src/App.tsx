@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from './api'
+import { api, MOCK } from './api'
 import { parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
 import { CommandBar } from './components/CommandBar'
 import { Chart } from './components/Chart'
 import { Description } from './components/Description'
 import { Help } from './components/Help'
+import { LanguageMenu } from './components/LanguageMenu'
 import { LayoutMenu } from './components/LayoutMenu'
 import { Workspace } from './components/Workspace'
 import { Markets } from './components/Markets'
@@ -17,12 +18,16 @@ import { Movers } from './components/screens/Movers'
 import { OptionsMonitor } from './components/screens/OptionsMonitor'
 import { VolScreen } from './components/screens/VolScreen'
 import { YieldCurve } from './components/screens/YieldCurve'
+import { clock } from './format'
 import { useClock, usePolling } from './hooks'
+import { sourceName, t, useLang } from './i18n'
 import {
   PRESETS,
   findLayout,
   hidePanel,
+  isPreset,
   loadLayout,
+  resolveName,
   saveLayout,
   showPanel,
   type Item,
@@ -51,6 +56,7 @@ function loadWatchlist(): string[] {
 }
 
 export default function App() {
+  useLang() // toute l'interface est redessinée quand la langue change
   const [symbol, setSymbol] = useState('AAPL')
   const [newsSymbol, setNewsSymbol] = useState<string | null>('AAPL')
   const [period, setPeriod] = useState<PeriodKey>('1Y')
@@ -87,25 +93,27 @@ export default function App() {
 
   useEffect(() => saveLayout(layout), [layout])
 
-  const loadNamed = (name: string) => {
+  const layoutName = (name: string) => (isPreset(name) ? t(`preset.${name}`) : name)
+  const loadNamed = (typed: string) => {
+    const name = resolveName(layout, typed)
     const items = findLayout(layout, name)
-    if (!items) return flash(`Disposition inconnue : ${name}. Tapez LYT pour la liste.`, true)
+    if (!items) return flash(t('layout.unknown', { name }), true)
     setLayout((l) => ({ ...l, name, items }))
     setLayoutMenu(false)
   }
   const saveNamed = (name: string) => {
-    if (name in PRESETS) return flash(`${name} est un modèle : choisissez un autre nom.`, true)
+    if (isPreset(resolveName(layout, name))) return flash(t('layout.is_template', { name }), true)
     setLayout((l) => ({ ...l, name, saved: { ...l.saved, [name]: l.items } }))
-    flash(`Disposition enregistrée : ${name}`)
+    flash(t('layout.saved', { name }))
   }
   const deleteNamed = (name: string) => {
-    if (!(name in layout.saved)) return flash(`Aucune disposition enregistrée sous le nom ${name}.`, true)
+    if (!Object.hasOwn(layout.saved, name)) return flash(t('layout.not_saved', { name }), true)
     setLayout((l) => {
       const saved = { ...l.saved }
       delete saved[name]
       return { ...l, saved, name: l.name === name ? 'STANDARD' : l.name }
     })
-    flash(`Disposition supprimée : ${name}`)
+    flash(t('layout.deleted', { name }))
   }
   const resetLayout = () => setLayout((l) => ({ ...l, items: findLayout(l, l.name) ?? PRESETS.STANDARD }))
   const toggleLock = () => setLayout((l) => ({ ...l, locked: !l.locked }))
@@ -133,11 +141,11 @@ export default function App() {
         break
       case 'add':
         setWatchlist((w) => [...w, ...cmd.symbols.filter((s) => !w.includes(s))])
-        flash(`Ajouté : ${cmd.symbols.join(', ')}`)
+        flash(t('app.added', { symbols: cmd.symbols.join(', ') }))
         break
       case 'del':
         setWatchlist((w) => w.filter((s) => !cmd.symbols.includes(s)))
-        flash(`Retiré : ${cmd.symbols.join(', ')}`)
+        flash(t('app.removed', { symbols: cmd.symbols.join(', ') }))
         break
       case 'load':
         if (cmd.symbol) select(cmd.symbol)
@@ -171,7 +179,7 @@ export default function App() {
         else toggleLock()
         break
       case 'error':
-        if (cmd.message) flash(cmd.message, true)
+        if (cmd.message) flash(t(cmd.message.key, cmd.message.params), true)
     }
   }
 
@@ -292,6 +300,7 @@ export default function App() {
         <CommandBar ref={input} message={message} onSubmit={run} />
         <LayoutMenu
           state={layout}
+          nameOf={layoutName}
           open={layoutMenu}
           onOpen={setLayoutMenu}
           onLoad={loadNamed}
@@ -305,12 +314,13 @@ export default function App() {
           {CLOCKS.map(([label, tz]) => (
             <span key={label}>
               {label}{' '}
-              <b>{now.toLocaleTimeString('fr-FR', { timeZone: tz, hour: '2-digit', minute: '2-digit' })}</b>
+              <b>{clock(now, tz)}</b>
             </span>
           ))}
         </span>
-        <span className={`src ${src === 'SIMULÉ' ? 'mock' : 'live'}`} title="Source des données">
-          {src || '…'}
+        <LanguageMenu />
+        <span className={`src ${src === MOCK ? 'mock' : 'live'}`} title={t('app.data_source')}>
+          {src ? sourceName(src) : '…'}
         </span>
       </div>
 
@@ -318,7 +328,7 @@ export default function App() {
         items={layout.items}
         locked={layout.locked}
         onChange={onLayoutChange}
-        onReject={() => flash("Pas assez de place : réduisez d'abord un autre panneau.", true)}
+        onReject={() => flash(t('app.no_room'), true)}
         panels={{
           MKT: (
             <Markets
@@ -349,26 +359,26 @@ export default function App() {
       <footer className="fkeys">
         {(
           [
-            ['F1', 'AIDE', () => setHelp(true), false],
-            ['F2', 'TITRE', () => setView({ kind: 'security' }), view.kind === 'security'],
-            ['F4', 'ACTUALITÉS', () => setPanel('N'), false],
-            ['F6', 'ACTIONS', () => openScreen('EQ'), view.kind === 'screen' && view.name === 'EQ'],
-            ['F7', 'DEVISES', () => openScreen('FX'), view.kind === 'screen' && view.name === 'FX'],
-            ['F8', 'TAUX', () => openScreen('YCRV'), view.kind === 'curve'],
-            ['F9', 'MATIÈRES', () => openScreen('CMDTY'), view.kind === 'screen' && view.name === 'CMDTY'],
-            ['F10', 'CRYPTO', () => openScreen('CRYPTO'), view.kind === 'screen' && view.name === 'CRYPTO'],
-            ['ECO', 'ÉCONOMIE', () => setView({ kind: 'macro', region: 'US' }), view.kind === 'macro'],
-            ['VOL', 'VOLATILITÉ', () => openScreen('VOL'), view.kind === 'screen' && view.name === 'VOL'],
-            ['MOST', 'ACTIVES', () => setView({ kind: 'movers', mover: 'ACTIFS' }), view.kind === 'movers'],
-            ['OMON', 'OPTIONS', () => setView({ kind: 'options', symbol }), view.kind === 'options'],
+            ['F1', t('fkey.help'), () => setHelp(true), false],
+            ['F2', t('fkey.security'), () => setView({ kind: 'security' }), view.kind === 'security'],
+            ['F4', t('fkey.news'), () => setPanel('N'), false],
+            ['F6', t('fkey.equities'), () => openScreen('EQ'), view.kind === 'screen' && view.name === 'EQ'],
+            ['F7', t('fkey.currencies'), () => openScreen('FX'), view.kind === 'screen' && view.name === 'FX'],
+            ['F8', t('fkey.rates'), () => openScreen('YCRV'), view.kind === 'curve'],
+            ['F9', t('fkey.commodities'), () => openScreen('CMDTY'), view.kind === 'screen' && view.name === 'CMDTY'],
+            ['F10', t('fkey.crypto'), () => openScreen('CRYPTO'), view.kind === 'screen' && view.name === 'CRYPTO'],
+            ['ECO', t('fkey.economy'), () => setView({ kind: 'macro', region: 'US' }), view.kind === 'macro'],
+            ['VOL', t('fkey.volatility'), () => openScreen('VOL'), view.kind === 'screen' && view.name === 'VOL'],
+            ['MOST', t('fkey.movers'), () => setView({ kind: 'movers', mover: 'ACTIVE' }), view.kind === 'movers'],
+            ['OMON', t('fkey.options'), () => setView({ kind: 'options', symbol }), view.kind === 'options'],
           ] as [string, string, () => void, boolean][]
         ).map(([k, label, fn, on]) => (
           <button key={k} onClick={fn} className={on ? 'on' : ''}>
             <span className="fk">{k}</span> {label}
           </button>
         ))}
-        <span className="disclaimer">Données différées · à titre indicatif · pas un conseil en investissement</span>
-        <a href="/confidentialite.html" target="_blank" rel="noreferrer">Confidentialité</a>
+        <span className="disclaimer">{t('app.disclaimer')}</span>
+        <a href={t('privacy.page')} target="_blank" rel="noreferrer">{t('privacy.link')}</a>
       </footer>
 
       {help && <Help onClose={() => setHelp(false)} />}

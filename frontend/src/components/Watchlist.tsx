@@ -1,5 +1,6 @@
 import { api } from '../api'
 import { usePolling } from '../hooks'
+import { plural, t } from '../i18n'
 import { Panel, Status } from './Panel'
 import { QuoteRow } from './QuoteRow'
 
@@ -22,8 +23,8 @@ export function Watchlist({ symbols, active, selected, onSelect, onRemove, onFoc
   return (
     <Panel
       code="W"
-      title="LISTE DE SUIVI"
-      right={<span className="dim">{symbols.length} titres · ADD / DEL</span>}
+      title={t('watch.title')}
+      right={<span className="dim">{plural('watch.count', symbols.length)}</span>}
       active={active}
       onFocus={onFocus}
       className="area-w"
@@ -32,10 +33,10 @@ export function Watchlist({ symbols, active, selected, onSelect, onRemove, onFoc
       <table className="qtable">
         <thead>
           <tr>
-            <th>TICKER</th>
-            <th>DERNIER</th>
-            <th>VAR</th>
-            <th>VAR %</th>
+            <th>{t('common.ticker')}</th>
+            <th>{t('common.last')}</th>
+            <th>{t('common.change')}</th>
+            <th>{t('common.change_pct')}</th>
             <th />
           </tr>
         </thead>
@@ -55,7 +56,7 @@ export function Watchlist({ symbols, active, selected, onSelect, onRemove, onFoc
               <tr key={s} className="qrow" onClick={() => onSelect(s)}>
                 <td className="sym">{s}</td>
                 <td className="num dim" colSpan={3}>
-                  {loading ? '…' : 'n/d'}
+                  {loading ? '…' : t('common.na')}
                 </td>
                 <td />
               </tr>

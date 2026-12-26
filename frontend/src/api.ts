@@ -1,3 +1,8 @@
+import { ApiError, httpError } from './errors'
+
+/** Le serveur renvoie des codes (source, groupes, erreurs…) : leurs textes sont dans locales/. */
+export const MOCK = 'MOCK'
+
 export interface Quote {
   symbol: string
   name: string
@@ -41,6 +46,9 @@ export interface NewsItem {
   publisher: string
   link: string
   time: number
+  /** Titre simulé : numéro du modèle « news.mock.N » et son sujet. */
+  mock?: number
+  topic?: string | null
 }
 
 export interface MarketGroup {
@@ -53,22 +61,20 @@ export interface Sourced<T> {
   data: T
 }
 
-const UNREACHABLE = import.meta.env.DEV
-  ? 'serveur de données injoignable (port 8000). Lancez OpenTerm avec « python start.py » et vérifiez la fenêtre du serveur.'
-  : 'serveur injoignable. Vérifiez votre connexion, puis rechargez la page.'
+const unreachable = () => new ApiError({ code: import.meta.env.DEV ? 'unreachable_dev' : 'unreachable' })
 
 async function get<T>(path: string): Promise<T> {
   let res: Response
   try {
     res = await fetch(path)
   } catch {
-    throw new Error(UNREACHABLE)
+    throw unreachable()
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null)
     // Sans réponse JSON, l'erreur vient du relais (Vite ou l'hébergeur) : le serveur Python ne répond pas.
-    if (!body) throw new Error([500, 502, 503, 504].includes(res.status) ? UNREACHABLE : `${res.status} ${res.statusText}`)
-    throw new Error(body.detail ?? `${res.status} ${res.statusText}`)
+    if (!body && [500, 502, 503, 504].includes(res.status)) throw unreachable()
+    throw httpError(res.status, body)
   }
   return res.json()
 }
@@ -105,8 +111,7 @@ export interface ScreenRow {
 export interface ScreenData {
   source: string
   name: string
-  title: string
-  term?: { label: string; days: number; symbol: string; now: number; m1: number | null }[]
+  term?: { days: number; symbol: string; now: number; m1: number | null }[]
   groups: { name: string; rows: ScreenRow[] }[]
   heatmap?: { name: string; rows: ScreenRow[] }
   matrix?: { currencies: string[]; rate: (number | null)[][]; change: (number | null)[][] }
@@ -120,9 +125,8 @@ export interface CurvePoint {
 
 export interface CurveData {
   region: string
-  label: string
   source: string
-  curves: { label: string; date: string; points: CurvePoint[] }[]
+  curves: { id: 'now' | 'm1' | 'y1'; date: string; points: CurvePoint[] }[]
   spreads: { name: string; now: number | null; m1: number | null; y1: number | null }[]
 }
 
@@ -150,9 +154,7 @@ export interface MacroPoint {
 
 export interface MacroIndicator {
   id: string
-  name: string
   unit: string
-  note: string
   source: string
   series: string
   last: MacroPoint
@@ -163,10 +165,10 @@ export interface MacroIndicator {
 
 export const macroApi = {
   region: (region: string) =>
-    get<{ source: string; region: string; label: string; indicators: MacroIndicator[]; missing?: { id: string; name: string }[] }>(
+    get<{ source: string; region: string; indicators: MacroIndicator[]; missing?: { id: string }[] }>(
       `/api/macro?region=${q(region)}`,
     ),
-  policy: () => get<{ source: string; series: { name: string; series: string; points: MacroPoint[] }[] }>('/api/policy'),
+  policy: () => get<{ source: string; series: { series: string; points: MacroPoint[] }[] }>('/api/policy'),
 }
 
 // --------------------------------------------------------------------------- options, volatilité, volumes
