@@ -65,25 +65,4 @@ jobs:
             --no-invoker-iam-check --max-instances 1 --memory 1Gi
 
       - name: Check the password and the live data
-        run: |
-          url="$(gcloud run services describe openterm --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
-          password="$(gcloud secrets versions access latest --secret openterm-password --project "$PROJECT")"
-          echo "::add-mask::$password"
-          # The password goes through a file, not the command line.
-          printf 'user = "openterm:%s"\n' "$password" > "$RUNNER_TEMP/curl.conf"
-
-          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$url/" || true)"
-          if [ "$code" != 401 ]; then echo "::error::Expected 401 without the password, got $code"; exit 1; fi
-          curl -sf --max-time 60 -K "$RUNNER_TEMP/curl.conf" -o "$RUNNER_TEMP/page" "$url/"
-          grep -q '<title>OpenTerm</title>' "$RUNNER_TEMP/page"
-          echo "OpenTerm is online: $url" | tee -a "$GITHUB_STEP_SUMMARY"
-
-          # Yahoo sometimes blocks hosting providers. That is worth knowing, but the deployment itself worked.
-          for path in "quotes?symbols=AAPL,MC.PA" "history?symbol=AAPL&period=1mo&interval=1d" "curve?region=US"; do
-            code="$(curl -s -o "$RUNNER_TEMP/body" -w '%{http_code}' --max-time 90 -K "$RUNNER_TEMP/curl.conf" "$url/api/$path" || true)"
-            if [ "$code" = 200 ]; then
-              echo "OK $path (source: $(jq -r .source "$RUNNER_TEMP/body"))" | tee -a "$GITHUB_STEP_SUMMARY"
-            else
-              echo "::warning::Live data failed for $path: HTTP $code $(head -c 300 "$RUNNER_TEMP/body" | tr -d '\r\n')"
-            fi
-          done
+        run: deploy/check.sh openterm

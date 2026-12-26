@@ -115,6 +115,46 @@ asks for the password, and refuses to start without one. It also limits the serv
 which caps spending and keeps a single cache. Anyone who can push to this repository can deploy, and
 therefore reach the password.
 
+### Previews
+
+Each pull request gets its own temporary copy of the app (`.github/workflows/preview.yml`). Its
+link is at the top of the pull request's description, with details in a comment. Every push updates
+the preview, and closing the pull request removes it.
+
+- Data is simulated. Add the `live-data` label to the pull request to use live data.
+- Pull requests from forks get no preview, so that their code never reaches Google Cloud.
+- GitHub does not start workflows on a pull request with merge conflicts: solve them to update the preview.
+
+Previews run in a separate Google Cloud project with its own password, so they cannot affect
+production. To set it up, once: create a project, link billing, then run the same script with `preview`:
+
+```bash
+bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
+```
+
+Then set `PROJECT` and `PROJECT_NUMBER` in `.github/workflows/preview.yml`.
+
+### Roll back production
+
+The clean way is to revert the pull request on GitHub: the revert is deployed like any change. To go
+back at once, list the versions, then send visitors to an earlier one:
+
+```bash
+gcloud run revisions list --service openterm --region europe-west1 --project YOUR_PROJECT_ID
+```
+
+```bash
+gcloud run services update-traffic openterm --to-revisions REVISION=100 --region europe-west1 --project YOUR_PROJECT_ID
+```
+
+Production then stays on that version, **even after new deployments**, until you run:
+
+```bash
+gcloud run services update-traffic openterm --to-latest --region europe-west1 --project YOUR_PROJECT_ID
+```
+
+### Settings and limitations
+
 | Variable | Effect |
 |---|---|
 | `OPENTERM_PASSWORD` | Password, required |
@@ -164,6 +204,7 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/prof
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
 deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
+deploy/check.sh         checks after each deployment
 backend/serve.py        deployment: password, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache

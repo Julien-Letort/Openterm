@@ -1,33 +1,49 @@
 #!/usr/bin/env bash
 # One-time Google Cloud setup, so that GitHub Actions can deploy OpenTerm without a stored key.
 #
-#     bash deploy/setup-gcp.sh PROJECT_ID
+#     bash deploy/setup-gcp.sh PROJECT_ID            production (deploy.yml)
+#     bash deploy/setup-gcp.sh PROJECT_ID preview    pull request previews (preview.yml)
 #
+# Use two different projects, so that code from a pull request can never touch production.
 # Run it in Cloud Shell as an owner of the project. It can be run again: it skips what exists.
 set -euo pipefail
 
-PROJECT="${1:?Usage: bash deploy/setup-gcp.sh PROJECT_ID}"
+PROJECT="${1:?Usage: bash deploy/setup-gcp.sh PROJECT_ID [preview]}"
+case "${2:-}" in
+  "") WORKFLOW="deploy.yml" ;;
+  preview) WORKFLOW="preview.yml" ;;
+  *) echo "Unknown option: $2 (only \"preview\" is accepted)" >&2; exit 1 ;;
+esac
 REGION="europe-west1"
 # GitHub's permanent ID for Julien-Letort/Openterm: unlike the name, nobody else can reuse it.
 REPO="Julien-Letort/Openterm"
 REPO_ID="1491936604"
 
 APP="openterm@${PROJECT}.iam.gserviceaccount.com"
+WORKFLOW_PATH=".github/workflows/$WORKFLOW"
 DEPLOYER="openterm-deploy@${PROJECT}.iam.gserviceaccount.com"
 
 gc() { gcloud --project "$PROJECT" --quiet "$@"; }
 step() { printf '\n==> %s\n' "$*"; }
 
-# A new service account can take a few seconds to be visible to the other services.
+# In a new project, services, permissions and accounts can take a minute or two to take effect.
 retry() {
   local attempt
-  for attempt in 1 2 3 4 5 6; do
+  for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if "$@" >/dev/null; then return 0; fi
     echo "    attempt $attempt failed, retrying in 10 s"
     sleep 10
   done
   "$@" >/dev/null
 }
+
+# Stop before changing anything if this project already trusts the other workflow.
+trusted="$(gc iam workload-identity-pools providers describe openterm --location global \
+  --workload-identity-pool github --format='value(attributeCondition)' 2>/dev/null || true)"
+if [ -n "$trusted" ] && [[ "$trusted" != *"/$WORKFLOW@"* ]]; then
+  echo "$PROJECT is already set up for another workflow. Use a separate project for $WORKFLOW." >&2
+  exit 1
+fi
 
 step "Enabling the services"
 gc services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
@@ -36,14 +52,14 @@ NUMBER="$(gc projects describe "$PROJECT" --format='value(projectNumber)')"
 
 step "App password"
 gc secrets describe openterm-password >/dev/null 2>&1 ||
-  gc secrets create openterm-password --replication-policy=automatic
+  retry gc secrets create openterm-password --replication-policy=automatic
 if [ -z "$(gc secrets versions list openterm-password --filter=state=ENABLED --format='value(name)')" ]; then
   openssl rand -hex 24 | tr -d '\n' | gc secrets versions add openterm-password --data-file=-
 fi
 
 step "Image repository (keeps the 5 latest images)"
 gc artifacts repositories describe openterm --location "$REGION" >/dev/null 2>&1 ||
-  gc artifacts repositories create openterm --location "$REGION" --repository-format docker
+  retry gc artifacts repositories create openterm --location "$REGION" --repository-format docker
 POLICY="$(mktemp)"
 trap 'rm -f "$POLICY"' EXIT
 cat > "$POLICY" <<'JSON'
@@ -57,7 +73,7 @@ gc artifacts repositories set-cleanup-policies openterm --location "$REGION" --p
 step "Service accounts: one runs the app, the other deploys it"
 for name in openterm openterm-deploy; do
   gc iam service-accounts describe "${name}@${PROJECT}.iam.gserviceaccount.com" >/dev/null 2>&1 ||
-    gc iam service-accounts create "$name"
+    retry gc iam service-accounts create "$name"
 done
 
 step "Permissions"
@@ -72,23 +88,23 @@ retry gc projects add-iam-policy-binding "$PROJECT" \
 retry gc iam service-accounts add-iam-policy-binding "$APP" \
   --role roles/iam.serviceAccountUser --member "serviceAccount:$DEPLOYER"
 
-step "Trusting the deploy workflow of $REPO"
+step "Trusting $WORKFLOW in $REPO"
 gc iam workload-identity-pools describe github --location global >/dev/null 2>&1 ||
-  gc iam workload-identity-pools create github --location global --display-name GitHub
+  retry gc iam workload-identity-pools create github --location global --display-name GitHub
 gc iam workload-identity-pools providers describe openterm \
   --location global --workload-identity-pool github >/dev/null 2>&1 ||
-  gc iam workload-identity-pools providers create-oidc openterm \
+  retry gc iam workload-identity-pools providers create-oidc openterm \
     --location global --workload-identity-pool github \
     --issuer-uri "https://token.actions.githubusercontent.com" \
     --attribute-mapping "google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
-    --attribute-condition "assertion.repository_id == '$REPO_ID' && assertion.workflow_ref.startsWith('$REPO/.github/workflows/deploy.yml@')"
+    --attribute-condition "assertion.repository_id == '$REPO_ID' && assertion.workflow_ref.startsWith('$REPO/$WORKFLOW_PATH@')"
 retry gc iam service-accounts add-iam-policy-binding "$DEPLOYER" \
   --role roles/iam.workloadIdentityUser \
   --member "principalSet://iam.googleapis.com/projects/${NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/${REPO_ID}"
 
 cat <<DONE
 
-Done. Put this number in PROJECT_NUMBER, in .github/workflows/deploy.yml (it is not a secret):
+Done. In $WORKFLOW_PATH, set PROJECT to $PROJECT and PROJECT_NUMBER to (not a secret):
 
     $NUMBER
 
