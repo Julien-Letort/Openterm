@@ -14,7 +14,7 @@ import secrets
 from pathlib import Path
 
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import PlainTextResponse, Response
+from starlette.responses import HTMLResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -25,6 +25,23 @@ USER = os.environ.get("OPENTERM_USER") or "openterm"
 # Un secret créé avec « echo » se termine par un retour à la ligne, impossible à saisir au clavier.
 PASSWORD = os.environ.get("OPENTERM_PASSWORD", "").strip("\r\n")
 
+# Seuls chemins lisibles sans mot de passe, comparés exactement : ne jamais y mettre un préfixe.
+PUBLIC = frozenset({"/conditions.html"})
+# Affiché par le navigateur quand on annule sa fenêtre de connexion.
+SIGN_IN = """<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connexion · OpenTerm</title>
+<style>
+body { background: #000; color: #e6e6e6; font: 14px/1.6 monospace; padding: 24px; color-scheme: dark }
+a { color: #4aa8ff }
+</style>
+<h1>Authentification requise</h1>
+<p><a href="/">Se connecter</a> · <a href="/conditions.html">Conditions d'utilisation</a></p>
+</html>
+"""
+
 if not PASSWORD:
     raise RuntimeError("OPENTERM_PASSWORD est vide : refus de démarrer sans mot de passe.")
 if api.MODE == "live" and api.live is None:
@@ -32,7 +49,7 @@ if api.MODE == "live" and api.live is None:
 
 
 class BasicAuth:
-    """Exige le mot de passe pour toutes les requêtes : interface, API et documentation."""
+    """Exige le mot de passe pour toutes les requêtes (interface, API, documentation), sauf PUBLIC."""
 
     def __init__(self, app: ASGIApp, user: str, password: str) -> None:
         self.app = app
@@ -50,8 +67,8 @@ class BasicAuth:
         return secrets.compare_digest(given, self.expected)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and not self.allowed(scope):
-            denied = PlainTextResponse("Authentification requise", status_code=401, headers={
+        if scope["type"] == "http" and scope["path"] not in PUBLIC and not self.allowed(scope):
+            denied = HTMLResponse(SIGN_IN, status_code=401, headers={
                 "WWW-Authenticate": 'Basic realm="OpenTerm", charset="UTF-8"',
                 "Cache-Control": "no-store",
             })

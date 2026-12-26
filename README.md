@@ -74,6 +74,14 @@ The asset class screens are configured in `backend/screens.py` (the `SCREENS` di
 
 yfinance is not an official API: keep it to personal use.
 
+## Terms of use
+
+`frontend/public/conditions.html` is the terms page, in French. It is linked from the bottom bar, the
+help page and the page shown when sign-in is cancelled. It is the only page readable without the
+password (`PUBLIC` in `backend/serve.py`), so it must not load any other file. It is a **draft**:
+fill in the highlighted passages (publisher, contact, governing law, version and date) and have a
+lawyer review it before other people use the app.
+
 ## Panels
 
 Drag a panel by its title bar and resize it by its edges. A panel cannot leave the screen: if there

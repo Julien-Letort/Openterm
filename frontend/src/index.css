@@ -1307,3 +1307,12 @@ button:disabled {
   white-space: nowrap;
   flex: none;
 }
+
+/* Reste visible quand la barre déborde, contrairement à l'avertissement qui se tronque. */
+.fkeys .terms {
+  position: sticky;
+  right: 0;
+  flex: none;
+  padding: 0 4px;
+  background: #0b0b0b;
+}

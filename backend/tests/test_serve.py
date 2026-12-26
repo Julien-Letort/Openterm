@@ -1,5 +1,6 @@
 import base64
 import os
+import re
 import subprocess
 import sys
 
@@ -20,11 +21,27 @@ GOOD = basic("testeur:clé:secrète")
 
 
 @pytest.mark.parametrize("path", ["/", "/assets/index-abc.js", "/api/status", "/api/quotes?symbols=AAPL",
-                                  "/docs", "/openapi.json", "/inconnu"])
+                                  "/docs", "/openapi.json", "/inconnu", "/conditions.html/",
+                                  "/conditions.html/../index.html", "/conditions.html%2f..%2findex.html",
+                                  "/x?/conditions.html"])
 def test_everything_requires_the_password(path):
     response = client.get(path)
     assert response.status_code == 401
     assert response.headers["www-authenticate"].startswith("Basic ")
+
+
+def test_terms_are_public():
+    page = client.get("/conditions.html")
+    assert page.status_code == 200 and "Conditions d'utilisation" in page.text
+    # Le reste de l'interface exige le mot de passe : la page ne doit charger aucun autre fichier.
+    assert not re.search(r"<(script|link|img)|@import|url\(", page.text)
+
+
+def test_sign_in_page_links_to_the_terms():
+    response = client.get("/")
+    assert response.status_code == 401
+    assert response.headers["content-type"].startswith("text/html")
+    assert 'href="/conditions.html"' in response.text
 
 
 @pytest.mark.parametrize("headers", [
