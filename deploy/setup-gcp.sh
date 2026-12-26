@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 # One-time Google Cloud setup, so that GitHub Actions can deploy OpenTerm without a stored key.
 #
-#     bash deploy/setup-gcp.sh PROJECT_ID
+#     bash deploy/setup-gcp.sh PROJECT_ID            production (deploy.yml)
+#     bash deploy/setup-gcp.sh PROJECT_ID preview    pull request previews (preview.yml)
 #
+# Use two different projects, so that code from a pull request can never touch production.
 # Run it in Cloud Shell as an owner of the project. It can be run again: it skips what exists.
 set -euo pipefail
 
-PROJECT="${1:?Usage: bash deploy/setup-gcp.sh PROJECT_ID}"
+PROJECT="${1:?Usage: bash deploy/setup-gcp.sh PROJECT_ID [preview]}"
+case "${2:-}" in
+  "") WORKFLOW="deploy.yml" ;;
+  preview) WORKFLOW="preview.yml" ;;
+  *) echo "Unknown option: $2 (only \"preview\" is accepted)" >&2; exit 1 ;;
+esac
 REGION="europe-west1"
 # GitHub's permanent ID for Julien-Letort/Openterm: unlike the name, nobody else can reuse it.
 REPO="Julien-Letort/Openterm"
 REPO_ID="1491936604"
 
 APP="openterm@${PROJECT}.iam.gserviceaccount.com"
+WORKFLOW_PATH=".github/workflows/$WORKFLOW"
 DEPLOYER="openterm-deploy@${PROJECT}.iam.gserviceaccount.com"
 
 gc() { gcloud --project "$PROJECT" --quiet "$@"; }
@@ -28,6 +36,14 @@ retry() {
   done
   "$@" >/dev/null
 }
+
+# Stop before changing anything if this project already trusts the other workflow.
+trusted="$(gc iam workload-identity-pools providers describe openterm --location global \
+  --workload-identity-pool github --format='value(attributeCondition)' 2>/dev/null || true)"
+if [ -n "$trusted" ] && [[ "$trusted" != *"/$WORKFLOW@"* ]]; then
+  echo "$PROJECT is already set up for another workflow. Use a separate project for $WORKFLOW." >&2
+  exit 1
+fi
 
 step "Enabling the services"
 gc services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
@@ -72,7 +88,7 @@ retry gc projects add-iam-policy-binding "$PROJECT" \
 retry gc iam service-accounts add-iam-policy-binding "$APP" \
   --role roles/iam.serviceAccountUser --member "serviceAccount:$DEPLOYER"
 
-step "Trusting the deploy workflow of $REPO"
+step "Trusting $WORKFLOW in $REPO"
 gc iam workload-identity-pools describe github --location global >/dev/null 2>&1 ||
   gc iam workload-identity-pools create github --location global --display-name GitHub
 gc iam workload-identity-pools providers describe openterm \
@@ -81,14 +97,14 @@ gc iam workload-identity-pools providers describe openterm \
     --location global --workload-identity-pool github \
     --issuer-uri "https://token.actions.githubusercontent.com" \
     --attribute-mapping "google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
-    --attribute-condition "assertion.repository_id == '$REPO_ID' && assertion.workflow_ref.startsWith('$REPO/.github/workflows/deploy.yml@')"
+    --attribute-condition "assertion.repository_id == '$REPO_ID' && assertion.workflow_ref.startsWith('$REPO/$WORKFLOW_PATH@')"
 retry gc iam service-accounts add-iam-policy-binding "$DEPLOYER" \
   --role roles/iam.workloadIdentityUser \
   --member "principalSet://iam.googleapis.com/projects/${NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository_id/${REPO_ID}"
 
 cat <<DONE
 
-Done. Put this number in PROJECT_NUMBER, in .github/workflows/deploy.yml (it is not a secret):
+Done. In $WORKFLOW_PATH, set PROJECT to $PROJECT and PROJECT_NUMBER to (not a secret):
 
     $NUMBER
 
