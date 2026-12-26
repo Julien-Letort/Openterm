@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 env:
-  PROJECT: ""         # the dev project, never the production one
-  PROJECT_NUMBER: ""  # printed by deploy/setup-gcp.sh
+  PROJECT: openterm-dev-518821  # the dev project, never the production one
+  PROJECT_NUMBER: "4696742069"  # printed by deploy/setup-gcp.sh
   REGION: europe-west1
   SERVICE: openterm-pr-${{ github.event.number }}
 
