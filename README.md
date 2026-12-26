@@ -2,8 +2,8 @@
 
 An interface inspired by professional market terminals: dense panels on a black background,
 a command line, candlestick charts, a watchlist, company profiles and news.
-The interface is available in French and English: choose with `FR` / `EN` at the top right. By default it follows
-the browser's language, and English if that is neither.
+The interface is available in French, English and Spanish: choose with `FR` / `EN` / `ES` at the top right. By default it follows
+the browser's language, and English if it is none of these.
 
 ## Run locally
 
@@ -47,7 +47,8 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 | `Esc` | Return to the security view |
 | `HELP`, F1–F4 | Help, security, news |
 
-French names work too, whatever the language shown: `MOST HAUSSES`, `DEVISES`, `LYT GRAPHIQUE`, `AIDE`…
+French and Spanish names work too, whatever the language shown: `MOST HAUSSES` or `MOST SUBIDAS`, `DEVISES` or
+`DIVISAS`, `LYT GRAPHIQUE` or `LYT GRÁFICO`, `AIDE` or `AYUDA`…
 
 ## Data
 
@@ -58,7 +59,7 @@ French names work too, whatever the language shown: `MOST HAUSSES`, `DEVISES`, `
 - `live`: Yahoo only, with an error if Yahoo does not respond.
 - `mock`: simulated data only, no network.
 
-The badge at the top right shows the source: `YAHOO`, or `SIMULATED` (`SIMULÉ` in French).
+The badge at the top right shows the source: `YAHOO`, or `SIMULATED` (`SIMULÉ` in French, `SIMULADO` in Spanish).
 
 The yield curve comes directly from official sources, free and without a key: the US Treasury
 (home.treasury.gov) and the European Central Bank (data-api.ecb.europa.eu, curve of AAA-rated
@@ -186,7 +187,7 @@ with the output of `pip freeze`.
 
 ## Languages
 
-All the text is in `frontend/src/locales/` (`fr.json`, `en.json`). The server only returns codes, such as `MOCK` or
+All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
 `no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
 
 To add a language, copy `en.json`, translate it, and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`)

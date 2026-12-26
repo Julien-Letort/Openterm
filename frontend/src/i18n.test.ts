@@ -39,6 +39,7 @@ it.each([
   ['en', ['fr-FR'], 'en'],
   [null, ['fr-CA', 'en'], 'fr'],
   [null, ['de-DE', 'fr'], 'fr'],
+  [null, ['es-MX', 'en'], 'es'],
   [null, ['de-DE'], 'en'],
   ['xx', ['fr'], 'fr'],
   [null, [], 'en'],
@@ -49,6 +50,7 @@ it.each([
 it.each([
   ['fr', { price: '6 050,12', pct: '+1,23 %', percent: '0,01 %', compact: '1,23 Md', day: '24 déc. 2026', tenor: '2A - 10A', gold: 'Or' }],
   ['en', { price: '6,050.12', pct: '+1.23%', percent: '0.01%', compact: '1.23B', day: 'Dec 24, 2026', tenor: '2Y - 10Y', gold: 'Gold' }],
+  ['es', { price: '6.050,12', pct: '+1,23 %', percent: '0,01 %', compact: '1,23 mil M', day: '24 dic 2026', tenor: '2A - 10A', gold: 'Oro' }],
 ] as const)('nombres, dates et noms (%s)', (lang, expected) => {
   setLang(lang)
   expect(plain(price(6050.123))).toBe(expected.price)
@@ -67,6 +69,8 @@ it('accorde le nombre de titres', () => {
   expect([0, 1, 2].map((n) => plural('watch.count', n).split(' ·')[0])).toEqual(['0 titre', '1 titre', '2 titres'])
   setLang('en')
   expect([0, 1, 2].map((n) => plural('watch.count', n).split(' ·')[0])).toEqual(['0 securities', '1 security', '2 securities'])
+  setLang('es')
+  expect([0, 1, 2].map((n) => plural('watch.count', n).split(' ·')[0])).toEqual(['0 valores', '1 valor', '2 valores'])
 })
 
 describe('erreurs du serveur', () => {

@@ -9,6 +9,7 @@ function nf(digits: number, percent = false): Intl.NumberFormat {
   if (!f) {
     f = new Intl.NumberFormat(locale(), {
       style: percent ? 'percent' : 'decimal', minimumFractionDigits: digits, maximumFractionDigits: digits,
+      useGrouping: 'always', // sinon l'espagnol écrit 6055,94 à côté de 19.907,45
     })
     formats.set(key, f)
   }
@@ -46,14 +47,19 @@ export function pct(v: number, digits = 2): string {
   return withSign(v, percent(Math.abs(v), digits))
 }
 
-const SUFFIXES = { fr: ['Bn', 'Md', 'M', 'k'], en: ['T', 'B', 'M', 'K'] }
+// Billions, milliards, millions, milliers. En espagnol, « B » se lirait comme le milliard anglais.
+const SUFFIXES = {
+  fr: ['\u00a0Bn', '\u00a0Md', '\u00a0M', '\u00a0k'],
+  en: ['T', 'B', 'M', 'K'],
+  es: ['\u00a0bill.', '\u00a0mil\u00a0M', '\u00a0M', '\u00a0k'],
+}
 
-/** 1 234 567 890 → « 1.23B » en anglais, « 1,23 Md » en français. */
+/** 1 234 567 890 → « 1.23B » en anglais, « 1,23 Md » en français, « 1,23 mil M » en espagnol. */
 export function compact(v: number | null | undefined): string {
   if (missing(v)) return '—'
   const i = [1e12, 1e9, 1e6, 1e3].findIndex((div) => Math.abs(v) >= div)
   if (i < 0) return num(v)
-  return num(v / 10 ** (12 - 3 * i)) + (getLang() === 'fr' ? '\u00a0' : '') + SUFFIXES[getLang()][i]
+  return num(v / 10 ** (12 - 3 * i)) + SUFFIXES[getLang()][i]
 }
 
 export function tone(v: number): 'up' | 'down' | 'flat' {

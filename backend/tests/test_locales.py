@@ -44,7 +44,7 @@ def expected_keys() -> set[str]:
     return keys | {f"source.{s}" for s in sources}
 
 
-@pytest.mark.parametrize("lang", ["fr", "en"])
+@pytest.mark.parametrize("lang", sorted(LOCALES))
 def test_every_code_is_translated(lang):
     assert expected_keys() - LOCALES[lang].keys() == set()
 

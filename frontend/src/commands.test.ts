@@ -39,16 +39,17 @@ describe('autres commandes', () => {
     expect(parse(input)).toEqual(expected)
   })
   it.each([
-    ['AIDE', 'HELP'],
-    ['MOST HAUSSES', 'MOST GAINERS'],
-    ['MOST BAISSES', 'MOST LOSERS'],
-    ['ACTIONS', 'EQUITIES'],
-    ['DEVISES', 'CURRENCIES'],
-    ['MATIÈRES', 'COMMODITIES'],
-    ['TAUX EU', 'RATES EU'],
-    ['VOLATILITÉ', 'VOLATILITY'],
-  ])('« %s » et « %s » font la même chose', (french, english) => {
+    ['AIDE', 'HELP', 'AYUDA'],
+    ['MOST HAUSSES', 'MOST GAINERS', 'MOST SUBIDAS'],
+    ['MOST BAISSES', 'MOST LOSERS', 'MOST BAJADAS'],
+    ['ACTIONS', 'EQUITIES', 'ACCIONES'],
+    ['DEVISES', 'CURRENCIES', 'DIVISAS'],
+    ['MATIÈRES', 'COMMODITIES', 'MATERIAS PRIMAS'],
+    ['TAUX EU', 'RATES EU', 'TIPOS EU'],
+    ['VOLATILITÉ', 'VOLATILITY', 'VOLATILIDAD'],
+  ])('« %s », « %s » et « %s » font la même chose', (french, english, spanish) => {
     expect(parse(english)).toEqual(parse(french))
+    expect(parse(spanish)).toEqual(parse(french))
     expect(['help', 'view']).toContain(parse(french).kind)
   })
   it.each(['AAPL COMP', 'A B C D E F G', 'AAPL MSFT OMON', 'LYT SAVE'])('refuse « %s »', (input) => {

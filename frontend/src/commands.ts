@@ -20,7 +20,7 @@
  *   LYT [nom]       → dispositions des panneaux (LYT SAVE nom · LYT DEL nom · LYT RESET)
  *   HELP            → aide
  *
- * Les alias français et anglais marchent toujours, quelle que soit la langue affichée.
+ * Les alias français, anglais et espagnols marchent toujours, quelle que soit la langue affichée.
  */
 import type { Message } from './i18n'
 
@@ -44,19 +44,19 @@ export type View =
 
 export const MAX_COMPARE = 6
 
-// Codes d'écran et leurs alias en français et en anglais.
+// Codes d'écran et leurs alias en français, en anglais et en espagnol.
 const SCREENS: Record<string, ScreenName | 'YCRV'> = {
-  EQ: 'EQ', ACTIONS: 'EQ', EQUITIES: 'EQ', STOCKS: 'EQ', WEI: 'EQ',
-  FX: 'FX', FXC: 'FX', DEVISES: 'FX', CURRENCIES: 'FX',
-  CMDTY: 'CMDTY', MATIERES: 'CMDTY', 'MATIÈRES': 'CMDTY', COMMODITIES: 'CMDTY',
-  CRYPTO: 'CRYPTO',
-  VOL: 'VOL', VOLATILITE: 'VOL', 'VOLATILITÉ': 'VOL', VOLATILITY: 'VOL',
-  YCRV: 'YCRV', TAUX: 'YCRV', RATES: 'YCRV', YIELDS: 'YCRV', GC: 'YCRV',
+  EQ: 'EQ', ACTIONS: 'EQ', EQUITIES: 'EQ', STOCKS: 'EQ', ACCIONES: 'EQ', WEI: 'EQ',
+  FX: 'FX', FXC: 'FX', DEVISES: 'FX', CURRENCIES: 'FX', DIVISAS: 'FX',
+  CMDTY: 'CMDTY', MATIERES: 'CMDTY', 'MATIÈRES': 'CMDTY', COMMODITIES: 'CMDTY', MATERIAS: 'CMDTY',
+  CRYPTO: 'CRYPTO', CRIPTO: 'CRYPTO',
+  VOL: 'VOL', VOLATILITE: 'VOL', 'VOLATILITÉ': 'VOL', VOLATILITY: 'VOL', VOLATILIDAD: 'VOL',
+  YCRV: 'YCRV', TAUX: 'YCRV', RATES: 'YCRV', YIELDS: 'YCRV', TIPOS: 'YCRV', GC: 'YCRV',
 }
 
 const MOVERS: Record<string, MoverKind> = {
-  HAUSSES: 'GAINERS', UP: 'GAINERS', GAINERS: 'GAINERS',
-  BAISSES: 'LOSERS', DOWN: 'LOSERS', LOSERS: 'LOSERS',
+  HAUSSES: 'GAINERS', UP: 'GAINERS', GAINERS: 'GAINERS', SUBIDAS: 'GAINERS',
+  BAISSES: 'LOSERS', DOWN: 'LOSERS', LOSERS: 'LOSERS', BAJADAS: 'LOSERS',
 }
 
 export const PERIODS = {
@@ -98,7 +98,7 @@ export function parse(input: string): Command {
   if (tokens.length === 0) return { kind: 'error', message: null }
 
   const [head, ...rest] = tokens
-  if (head === 'HELP' || head === 'AIDE' || head === '?') return { kind: 'help' }
+  if (head === 'HELP' || head === 'AIDE' || head === 'AYUDA' || head === '?') return { kind: 'help' }
   if (head === 'TOP') return { kind: 'top' }
   if (head === 'ECO' || head === 'ECON' || head === 'MACRO') {
     const r = rest[0] === 'EU' || rest[0] === 'EUR' || rest[0] === 'EZ' ? 'EU' : rest[0] === 'FR' ? 'FR' : 'US'

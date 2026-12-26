@@ -61,6 +61,8 @@ export type PresetName = keyof typeof PRESETS
 // Autres noms acceptés par la commande LYT.
 const PRESET_ALIASES: Record<string, PresetName> = {
   CHART: 'GRAPHIQUE', SCREENS: 'ÉCRANS', ECRANS: 'ÉCRANS', READING: 'LECTURE',
+  'ESTÁNDAR': 'STANDARD', ESTANDAR: 'STANDARD', 'GRÁFICO': 'GRAPHIQUE', GRAFICO: 'GRAPHIQUE',
+  PANTALLAS: 'ÉCRANS', LECTURA: 'LECTURE',
 }
 
 export const isPreset = (name: string): name is PresetName => Object.hasOwn(PRESETS, name)

@@ -1,5 +1,6 @@
 import { createElement, Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import en from './locales/en.json'
+import es from './locales/es.json'
 import fr from './locales/fr.json'
 
 /**
@@ -20,10 +21,11 @@ export interface Message {
 export const LANGUAGES = {
   fr: { name: 'Français', locale: 'fr-FR' },
   en: { name: 'English', locale: 'en-US' },
+  es: { name: 'Español', locale: 'es-ES' },
 } as const
 export type Lang = keyof typeof LANGUAGES
 
-export const CATALOGS: Record<Lang, Record<Key, string>> = { fr, en }
+export const CATALOGS: Record<Lang, Record<Key, string>> = { fr, en, es }
 
 const STORAGE = 'openterm.lang'
 const isLang = (v: unknown): v is Lang => typeof v === 'string' && Object.hasOwn(LANGUAGES, v)
@@ -104,5 +106,5 @@ export function subtitle(symbol: string, name?: string | null): string {
 
 export const sourceName = (source: string) => label(`source.${source}`, source)
 
-/** Maturités « 10Y », « 2Y - 10Y » : l'année s'abrège en A en français. */
+/** Maturités « 10Y », « 2Y - 10Y » : l'année s'abrège en A en français et en espagnol. */
 export const tenor = (code: string) => code.replace(/(\d+)Y/g, (_, n) => t('common.years_short', { n }))
