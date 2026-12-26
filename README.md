@@ -85,7 +85,7 @@ yfinance is not an official API: keep it to personal use.
 when sign-in is cancelled. They and `terms.css` are the only files readable without the password (`PUBLIC` in
 `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
-They are a **draft**: fill in the highlighted passages (governing law, version and date) and have a lawyer review the
+They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
 text before other people use the app.
 
 ## Panels
