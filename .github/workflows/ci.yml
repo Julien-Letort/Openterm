@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r backend/requirements-dev.txt
-      - run: python -m pytest backend/tests
+      - run: python -m pytest backend/tests coordinator
 
   interface:
     runs-on: ubuntu-latest
