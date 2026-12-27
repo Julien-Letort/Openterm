@@ -28,6 +28,7 @@ import { heikinAshi, type Values } from '../ta/indicators'
 import { STUDIES, warmupFor, type ChartSettings, type ChartType, type Study } from '../ta/settings'
 import { PLOTS, available, compute } from '../ta/study'
 import { ChartTools, studyName } from './ChartTools'
+import { readByTap } from '../touch'
 import { Panel, Status } from './Panel'
 import { useDrawings } from './useDrawings'
 
@@ -275,7 +276,11 @@ export function Chart({
       else setHovered(`${at.year}-${String(at.month).padStart(2, '0')}-${String(at.day).padStart(2, '0')}`)
     }
     c.subscribeCrosshairMove(handler)
-    return () => c.unsubscribeCrosshairMove(handler)
+    const stop = readByTap(c, () => main.current, handler)
+    return () => {
+      stop()
+      c.unsubscribeCrosshairMove(handler)
+    }
   }, [])
   const byTime = useMemo(() => new Map(candles.map((c, i) => [String(c.time), i])), [candles])
   const at = (hovered === null ? undefined : byTime.get(hovered)) ?? candles.length - 1

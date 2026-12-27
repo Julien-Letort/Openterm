@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { num, percent, signed } from '../../format'
 import { locale, t } from '../../i18n'
+import { MOBILE, useMedia } from '../../media'
+import { useReadout } from '../../touch'
 
 export interface TimeSeries {
   name: string
@@ -17,6 +19,8 @@ interface Props {
   compact?: boolean
   /** Pour les données trimestrielles, la date s'affiche « T3 2026 » (« Q3 2026 » en anglais). */
   quarterly?: boolean
+  /** Nomme les courbes au-dessus du graphique quand il est trop étroit pour les nommer en bout de courbe. */
+  legend?: boolean
 }
 
 export function formatValue(v: number | null | undefined, unit: string): string {
@@ -56,10 +60,11 @@ function valueAt(points: TimeSeries['points'], at: number): { date: string; valu
   return best
 }
 
-export function TimeChart({ series, unit, step, compact, quarterly }: Props) {
+export function TimeChart({ series, unit, step, compact, quarterly, legend }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 300, h: 100 })
-  const [hoverT, setHoverT] = useState<number | null>(null)
+  const [hoverT, setHoverT, readout] = useReadout(box)
+  const mobile = useMedia(MOBILE)
 
   useEffect(() => {
     const el = box.current
@@ -89,8 +94,10 @@ export function TimeChart({ series, unit, step, compact, quarterly }: Props) {
     return { t0, t1, lo, hi, ticks }
   }, [series, step, compact])
 
-  const m = compact ? { l: 36, r: 6, t: 6, b: 16 } : { l: 44, r: 150, t: 10, b: 22 }
   const W = Math.max(size.w, 120)
+  const tight = mobile && !compact && W < 480
+  const named = tight && legend
+  const m = compact ? { l: 36, r: 6, t: 6, b: 16 } : { l: 44, r: tight ? 64 : 150, t: named ? 28 : 10, b: 22 }
   const H = Math.max(size.h, 60)
   const iw = W - m.l - m.r
   const ih = H - m.t - m.b
@@ -116,10 +123,10 @@ export function TimeChart({ series, unit, step, compact, quarterly }: Props) {
   const years: number[] = []
   const y0 = new Date(geo.t0).getFullYear() + 1
   const y1 = new Date(geo.t1).getFullYear()
-  const every = Math.max(1, Math.ceil((y1 - y0 + 1) / (compact ? 3 : 10)))
+  const every = Math.max(1, Math.ceil((y1 - y0 + 1) / (compact ? 3 : tight ? 5 : 10)))
   for (let yr = y0; yr <= y1; yr += every) years.push(yr)
 
-  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+  const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     const px = ((e.clientX - r.left) / r.width) * W
     if (px < m.l || px > m.l + iw) return setHoverT(null)
@@ -146,7 +153,12 @@ export function TimeChart({ series, unit, step, compact, quarterly }: Props) {
 
   return (
     <div ref={box} className={`tchart ${compact ? 'compact' : ''}`}>
-      <svg width={W} height={H} onPointerMove={onMove} onPointerLeave={() => setHoverT(null)} role="img"
+      {named && (
+        <div className="legend">
+          {series.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>)}
+        </div>
+      )}
+      <svg width={W} height={H} {...readout(onMove)} role="img"
         aria-label={series.map((s) => s.name).join(', ')}>
         {geo.ticks.map((v) => (
           <g key={v}>
@@ -171,7 +183,7 @@ export function TimeChart({ series, unit, step, compact, quarterly }: Props) {
           <g key={e.name}>
             <line x1={m.l + iw + 4} x2={m.l + iw + 14} y1={e.y} y2={e.y} stroke={series[e.k].color} strokeWidth={2} />
             <text x={m.l + iw + 18} y={e.y + 4} className="end-label">
-              {e.name.split(' (')[0]} {formatValue(e.v, unit)}
+              {tight ? '' : `${e.name.split(' (')[0]} `}{formatValue(e.v, unit)}
             </text>
           </g>
         ))}
@@ -188,7 +200,7 @@ export function TimeChart({ series, unit, step, compact, quarterly }: Props) {
         )}
       </svg>
       {hoverT != null && (
-        <div className="tip" style={{ left: Math.min(x(hoverT) + 10, W - 180), top: compact ? 0 : m.t + 4 }}>
+        <div className="tip" style={{ left: Math.max(0, Math.min(x(hoverT) + 10, W - 180)), top: compact ? 0 : m.t + 4 }}>
           <div className="tip-head">
             {formatDate(step ? isoLocal(hoverT) : (hovered[0]?.date ?? isoLocal(hoverT)), quarterly)}
           </div>

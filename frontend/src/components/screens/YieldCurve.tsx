@@ -5,6 +5,8 @@ import { day, num, percent } from '../../format'
 import { usePolling } from '../../hooks'
 import { label, t, tenor } from '../../i18n'
 import { SERIES } from '../../palette'
+import { MOBILE, useMedia } from '../../media'
+import { useReadout } from '../../touch'
 import { Panel, SourceTag, Status } from '../Panel'
 
 interface Props {
@@ -56,7 +58,8 @@ export function YieldCurve({ region, active, onRegion, onFocus }: Props) {
 function CurveChart({ data }: { data: CurveData }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 800, h: 300 })
-  const [hover, setHover] = useState<number | null>(null)
+  const [hover, setHover, readout] = useReadout(box)
+  const mobile = useMedia(MOBILE)
 
   useEffect(() => {
     const el = box.current
@@ -78,8 +81,9 @@ function CurveChart({ data }: { data: CurveData }) {
   // Échelle verticale « ronde » au quart de point.
   const lo = Math.floor((Math.min(...values) - 0.1) * 4) / 4
   const hi = Math.ceil((Math.max(...values) + 0.1) * 4) / 4
-  const m = { l: 44, r: 150, t: 14, b: 26 }
   const W = Math.max(size.w, 300)
+  const tight = mobile && W < 480 // la légende nomme déjà les courbes : on ne garde que les valeurs
+  const m = { l: 44, r: tight ? 64 : 150, t: 14, b: 26 }
   const H = Math.max(size.h, 160)
   const iw = W - m.l - m.r
   const ih = H - m.t - m.b
@@ -90,7 +94,7 @@ function CurveChart({ data }: { data: CurveData }) {
   const ticks: number[] = []
   for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) ticks.push(+t.toFixed(2))
 
-  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+  const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     const px = ((e.clientX - r.left) / r.width) * W
     const i = Math.round(((px - m.l) / iw) * (tenors.length - 1))
@@ -118,7 +122,7 @@ function CurveChart({ data }: { data: CurveData }) {
         ))}
       </div>
       <div ref={box} className="curve-plot">
-      <svg width={W} height={H} onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img"
+      <svg width={W} height={H} {...readout(onMove)} role="img"
         aria-label={`${t('curve.title')} · ${label(`curve.label.${data.region}`, data.region)}`}>
         {ticks.map((v) => (
           <g key={v}>
@@ -145,7 +149,7 @@ function CurveChart({ data }: { data: CurveData }) {
           <g key={e.label}>
             <line x1={m.l + iw + 4} x2={m.l + iw + 14} y1={e.y} y2={e.y} stroke={SERIES[e.k]} strokeWidth={2} />
             <text x={m.l + iw + 18} y={e.y + 4} className="end-label">
-              {e.label} {percent(e.v)}
+              {tight ? '' : `${e.label} `}{percent(e.v)}
             </text>
           </g>
         ))}

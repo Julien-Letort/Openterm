@@ -15,6 +15,7 @@ import { dateTime, day, pct, tone } from '../../format'
 import { usePolling } from '../../hooks'
 import { locale, rich, subtitle, t, useLang } from '../../i18n'
 import { SERIES } from '../../palette'
+import { readByTap } from '../../touch'
 import { MockTag, Panel, Status } from '../Panel'
 
 interface Props {
@@ -86,9 +87,11 @@ export function Compare({ symbols, period, active, onPeriod, onRemove, onSelect,
       setHoverTime(param.time)
     }
     c.subscribeCrosshairMove(handler)
+    const stop = readByTap(c, () => lines.current.values().next().value, handler)
     return () => {
       ro.disconnect()
       cancelAnimationFrame(frame)
+      stop()
       c.unsubscribeCrosshairMove(handler)
       c.remove()
       chart.current = null

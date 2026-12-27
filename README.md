@@ -132,6 +132,27 @@ is not enough room, it returns to its position and a message says so. The "DISPO
 menu, or `LYT`, lets you load a template, save your own layouts, hide panels and lock the screen.
 Everything is kept in the browser.
 
+## Phones and tablets
+
+- **Phone** (window up to 700 px wide, or a phone held sideways): one panel at a time, with tabs at the bottom. "MENU"
+  opens every screen, the language and the account. Layouts are not used there, and the one saved for the computer is
+  left as it is.
+- **Tablet:** the same grid as on a computer, with larger buttons.
+- **Touch:** tap a chart to read a value, tap each point to draw on it, and press and hold an item to see the details that a mouse shows on hover.
+  "COMPARE" compares the current security with the first ones in the watchlist.
+
+![Phone views](docs/mobile/phone-1.webp)
+
+The limits are in `frontend/src/media.ts` and the styles in `frontend/src/mobile.css`. To check every screen at phone, tablet and
+computer sizes with simulated data (the Python packages must be installed; the first line is needed once):
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
 ## Logo
 
 Three rising candlesticks, one red and two green, on a 16 × 16 grid so that they stay sharp in a browser tab. The app uses the files in

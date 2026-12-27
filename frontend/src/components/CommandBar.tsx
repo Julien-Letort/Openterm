@@ -1,5 +1,6 @@
 import { forwardRef, useState } from 'react'
 import { t } from '../i18n'
+import { TOUCH } from '../media'
 
 interface Props {
   message: { text: string; error?: boolean } | null
@@ -12,6 +13,14 @@ export const CommandBar = forwardRef<HTMLInputElement, Props>(function CommandBa
   const [history, setHistory] = useState<string[]>([])
   const [cursor, setCursor] = useState(-1)
 
+  const submit = () => {
+    if (!value.trim()) return
+    onSubmit(value)
+    setHistory((h) => [value, ...h.filter((x) => x !== value)].slice(0, 50))
+    setCursor(-1)
+    setValue('')
+  }
+
   return (
     <div className="cmdbar">
       <span className="prompt">&gt;</span>
@@ -20,14 +29,16 @@ export const CommandBar = forwardRef<HTMLInputElement, Props>(function CommandBa
         value={value}
         spellCheck={false}
         autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="characters"
+        enterKeyHint="go"
         placeholder={t('command.placeholder')}
         onChange={(e) => setValue(e.target.value.toUpperCase())}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && value.trim()) {
-            onSubmit(value)
-            setHistory((h) => [value, ...h.filter((x) => x !== value)].slice(0, 50))
-            setCursor(-1)
-            setValue('')
+            submit()
+            // Écran tactile : referme le clavier, qui cacherait le résultat.
+            if (window.matchMedia(TOUCH).matches) e.currentTarget.blur()
           } else if (e.key === 'ArrowUp' && history.length) {
             e.preventDefault()
             const c = Math.min(cursor + 1, history.length - 1)
@@ -44,7 +55,7 @@ export const CommandBar = forwardRef<HTMLInputElement, Props>(function CommandBa
           }
         }}
       />
-      <span className="go">&lt;GO&gt;</span>
+      <button type="button" className="go" onClick={submit}>&lt;GO&gt;</button>
       {message && <span className={`cmd-msg ${message.error ? 'err' : ''}`}>{message.text}</span>}
     </div>
   )

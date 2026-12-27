@@ -80,33 +80,38 @@ export function useDrawings({ box, layer, symbol, times, tool, onTool, onFocus, 
     return [e.clientX - r.left, e.clientY - r.top]
   }
 
-  const down = (e: MouseEvent) => {
-    if (e.button !== 0 || !symbol || (e.target as Element).closest('.draw-ui')) return
+  /** Renvoie vrai si le geste est pour un dessin, et non pour le graphique. */
+  const down = (e: MouseEvent): boolean => {
+    if (e.button !== 0 || !symbol || (e.target as Element).closest('.draw-ui')) return false
     const [x, y] = position(e)
     const [w, h] = area()
-    if (x > w || y > h) return // axes et indicateurs : gestes habituels du graphique
+    if (x > w || y > h) return false // axes et indicateurs : gestes habituels du graphique
     if (tool) {
       e.stopPropagation() // le graphique ne doit pas défiler
       e.preventDefault() // sinon le navigateur retire aussitôt le focus au champ de la note
       ;(document.activeElement as HTMLElement | null)?.blur()
       onFocus()
       const p = layer.pointAt(x, y)
-      if (!p) return
+      if (!p) return true
       const n = POINTS[tool]
       const placed = draft && gesture.current ? gesture.current.placed : 0
       const points = Array.from({ length: n }, (_, i) => (i < placed ? draft!.points[i] : p))
       const next: Drawing = { id: DRAFT, tool, points, color: DRAWING_COLOR }
-      if (placed + 1 >= n) return finish(next)
+      if (placed + 1 >= n) {
+        finish(next)
+        return true
+      }
       gesture.current = { placed: placed + 1, x, y }
       setDraft(next)
-      return
+      return true
     }
     const hit = layer.hit(x, y)
     setSelected(hit?.id ?? null)
-    if (!hit) return
+    if (!hit) return false
     e.stopPropagation()
     onFocus()
     drag.current = { ...hit, x, y, from: drawings.find((d) => d.id === hit.id)!.points, list: drawings, moved: false }
+    return true
   }
 
   const move = (e: MouseEvent) => {
@@ -174,11 +179,39 @@ export function useDrawings({ box, layer, symbol, times, tool, onTool, onFocus, 
     const onMove = (e: MouseEvent) => handlers.current.move(e)
     const onUp = (e: MouseEvent) => handlers.current.up(e)
     const onKey = (e: KeyboardEvent) => handlers.current.key(e)
+    // Au doigt, le graphique retient les événements de souris : on suit le doigt directement, et on ne
+    // lui laisse que les gestes qui ne concernent pas un dessin.
+    let ours = false
+    const onFinger = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || !e.isPrimary) return
+      if (e.type === 'pointerdown') ours = handlers.current.down(e)
+      else if (!ours) return
+      else if (e.type === 'pointermove') handlers.current.move(e)
+      else {
+        handlers.current.up(e)
+        ours = false
+      }
+    }
+    const onTouch = (e: TouchEvent) => {
+      if (!ours) return
+      e.stopPropagation()
+      e.preventDefault() // ni défilement, ni événements de souris en double
+    }
+    el.addEventListener('pointerdown', onFinger, true)
+    el.addEventListener('touchstart', onTouch, { capture: true, passive: false })
+    window.addEventListener('pointermove', onFinger)
+    window.addEventListener('pointerup', onFinger)
+    window.addEventListener('pointercancel', onFinger)
     el.addEventListener('mousedown', onDown, true) // avant le graphique
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
     window.addEventListener('keydown', onKey)
     return () => {
+      el.removeEventListener('pointerdown', onFinger, true)
+      el.removeEventListener('touchstart', onTouch, true)
+      window.removeEventListener('pointermove', onFinger)
+      window.removeEventListener('pointerup', onFinger)
+      window.removeEventListener('pointercancel', onFinger)
       el.removeEventListener('mousedown', onDown, true)
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)

@@ -1,0 +1,204 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const isPhone = () => test.info().project.name.startsWith('phone')
+const isTouch = () => test.info().project.name !== 'desktop'
+
+/** Touches de fonction, et code du panneau qu'elles ouvrent. */
+const SCREENS: [string, string][] = [
+  ['F2', 'GP'], ['F6', 'EQ'], ['F7', 'FX'], ['F8', 'YCRV'], ['F9', 'CMDTY'], ['F10', 'CRYPTO'], ['ECO', 'ECO'],
+  ['VOL', 'VOL'], ['MOST', 'MOST'], ['OMON', 'OMON'], ['IVOL', 'IVOL'], ['COMP', 'COMP'], ['F4', 'N'], ['TOP', 'N'],
+]
+const PANELS = ['MKT', 'W', 'DES', 'N']
+
+const panel = (page: Page, code: string) =>
+  page.locator('.panel:visible').filter({ has: page.locator('.panel-code', { hasText: new RegExp(`^${code}$`) }) })
+
+async function openScreen(page: Page, key: string) {
+  if (isPhone()) await page.locator('.tabs button').last().tap()
+  await page.locator('.fkeys button').filter({ has: page.locator('.fk', { hasText: new RegExp(`^${key}$`) }) }).tap()
+}
+
+async function loaded(page: Page, code: string) {
+  await expect(panel(page, code)).toBeVisible()
+  await expect(panel(page, code).getByText('Chargement')).toHaveCount(0)
+  await expect(page.locator('.status.err')).toHaveCount(0)
+}
+
+/** Rien ne dépasse de l'écran, sauf dans une zone qui défile horizontalement. */
+async function expectFits(page: Page) {
+  const found = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth
+    const scrolls = (el: Element) => {
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement)
+        if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return true
+      return false
+    }
+    return {
+      page: document.documentElement.scrollWidth - width,
+      out: [...document.querySelectorAll('.app *')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect()
+          return r.width > 0 && r.right > width + 1 && getComputedStyle(el).visibility === 'visible' && !scrolls(el)
+        })
+        .map((el) => `${el.tagName}.${el.getAttribute('class')}`),
+    }
+  })
+  expect(found).toEqual({ page: 0, out: [] })
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.big').first()).toBeVisible()
+})
+
+test.describe('écrans tactiles', () => {
+  test.beforeEach(() => test.skip(!isTouch(), 'téléphones et tablettes'))
+
+  for (const [key, code] of SCREENS) {
+    test(`${key} s'ouvre au doigt et tient dans la largeur`, async ({ page }) => {
+      await openScreen(page, key)
+      await loaded(page, code)
+      await expectFits(page)
+    })
+  }
+
+  test("l'aide tient dans la largeur", async ({ page }) => {
+    await openScreen(page, 'F1')
+    await expect(page.locator('.help')).toBeVisible()
+    await expectFits(page)
+    await page.locator('.help header button').tap()
+    await expect(page.locator('.help')).toHaveCount(0)
+  })
+
+  test('<GO> lance la commande, sans zoom à la saisie', async ({ page }) => {
+    const input = page.locator('.cmdbar input')
+    await input.fill('msft')
+    await page.locator('.go').tap()
+    await expect(panel(page, 'GP').locator('.panel-title .ticker')).toHaveText('MSFT')
+    await expect(input).toHaveValue('')
+    expect(await input.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16)
+  })
+
+  test('les boutons sont assez grands', async ({ page }) => {
+    for (const [key, code] of SCREENS.filter(([k]) => ['F2', 'F6', 'OMON', 'COMP'].includes(k))) {
+      await openScreen(page, key)
+      await loaded(page, code)
+      const small = await page.locator('button:visible').evaluateAll((all) =>
+        all.filter((b) => b.getBoundingClientRect().height < 32).map((b) => `${b.className} ${b.textContent}`))
+      expect(small).toEqual([])
+    }
+  })
+
+  test('toucher une courbe affiche sa valeur, toucher ailleurs la retire', async ({ page }) => {
+    await openScreen(page, 'F8')
+    await loaded(page, 'YCRV')
+    await page.locator('.curve-plot svg').tap({ position: { x: 120, y: 100 } })
+    await expect(page.locator('.tip')).toBeVisible()
+    await page.locator('.panel-title:visible').first().tap()
+    await expect(page.locator('.tip')).toHaveCount(0)
+  })
+
+  test('toucher le graphique lit une bougie', async ({ page }) => {
+    const ohlc = page.locator('.ohlc')
+    const last = await ohlc.textContent()
+    await page.locator('.chart-box').tap({ position: { x: 60, y: 80 } })
+    await expect(ohlc).not.toHaveText(last!)
+  })
+
+  test('le menu des indicateurs et les dessins marchent au doigt', async ({ page }) => {
+    await page.locator('.studies > button').tap()
+    const rows = page.locator('.study-row')
+    const before = await rows.count()
+    await page.locator('.study-menu .lyt-item').first().tap()
+    await expect(rows).toHaveCount(before + 1)
+    await expectFits(page)
+    const menu = (await page.locator('.study-menu').boundingBox())!
+    const box = (await panel(page, 'GP').boundingBox())!
+    expect(menu.x + menu.width).toBeLessThanOrEqual(box.x + box.width + 1)
+    await page.locator('.studies > button').dispatchEvent('click')
+    await expect(rows).toHaveCount(0)
+
+    await page.locator('.chart-tools > .group').last().locator('button').first().tap() // ligne de tendance
+    await page.locator('.chart-box').tap({ position: { x: 60, y: 60 } })
+    await page.locator('.chart-box').tap({ position: { x: 160, y: 90 } })
+    await expect(page.locator('.draw-bar')).toBeVisible()
+    await expectFits(page)
+  })
+
+  test("l'appui long montre l'infobulle sans déclencher l'élément", async ({ page }) => {
+    await openScreen(page, 'F6')
+    await loaded(page, 'EQ')
+    const tile = page.locator('.tile').first()
+    const { x, y } = (await tile.boundingBox())!
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 20, y: y + 20 }] })
+    await expect(page.locator('.touch-tip')).toHaveText((await tile.getAttribute('title'))!)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(panel(page, 'EQ')).toBeVisible()
+  })
+})
+
+test.describe('téléphone', () => {
+  test.beforeEach(() => test.skip(!isPhone(), 'téléphones'))
+
+  test('un seul panneau à la fois, en pleine largeur', async ({ page }) => {
+    for (const [i, code] of ['GP', ...PANELS].entries()) {
+      await page.locator('.tabs button').nth(i).tap()
+      await loaded(page, code)
+      await expect(page.locator('.panel:visible')).toHaveCount(1)
+      expect((await panel(page, code).boundingBox())!.width).toBe(page.viewportSize()!.width)
+      await expectFits(page)
+    }
+  })
+
+  test('le menu couvre exactement le panneau, sans le redimensionner', async ({ page }) => {
+    const stage = page.locator('.stage')
+    const before = await stage.boundingBox()
+    await page.locator('.tabs button').last().tap()
+    expect(await page.locator('.phone-menu').boundingBox()).toEqual(before)
+    expect(await stage.boundingBox()).toEqual(before)
+    await page.locator('.phone-menu .legal a').last().scrollIntoViewIfNeeded()
+    await expect(page.locator('.phone-menu .legal a').last()).toBeInViewport()
+  })
+
+  test("ne modifie pas la disposition de l'ordinateur", async ({ page }) => {
+    const mine = {
+      name: 'MOI', locked: false,
+      items: [{ i: 'MAIN', x: 0, y: 0, w: 16, h: 24 }, { i: 'W', x: 16, y: 0, w: 8, h: 24 }], saved: {},
+    }
+    await page.evaluate((l) => localStorage.setItem('openterm.layout', JSON.stringify(l)), mine)
+    await page.reload()
+    await page.locator('.tabs button').nth(1).tap()
+    await loaded(page, 'MKT') // masqué sur l'ordinateur, accessible ici
+    await page.locator('.cmdbar input').fill('LYT STANDARD')
+    await page.locator('.go').tap()
+    await expect(page.locator('.cmd-msg')).toBeVisible()
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('openterm.layout')!))).toEqual(mine)
+  })
+
+  test("les options montrent les calls ou les puts, avec le prix d'exercice d'abord", async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'le tableau complet tient à l’horizontale')
+    await openScreen(page, 'OMON')
+    await loaded(page, 'OMON')
+    await expect(page.locator('.chain thead th')).toHaveCount(7)
+    await expect(page.locator('.chain thead th').first()).toHaveClass('strike')
+    const first = page.locator('.chain tbody tr').first()
+    const calls = await first.textContent()
+    await page.locator('.sides button').last().tap()
+    await expect(first).not.toHaveText(calls!)
+  })
+})
+
+test('les options gardent un tableau lisible', async ({ page }) => {
+  test.skip(!isTouch(), 'téléphones et tablettes')
+  await openScreen(page, 'OMON')
+  await loaded(page, 'OMON')
+  expect((await page.locator('.omon-table').boundingBox())!.height).toBeGreaterThanOrEqual(190)
+})
+
+test('ordinateur et tablette gardent la grille de panneaux', async ({ page }) => {
+  test.skip(isPhone(), 'grands écrans')
+  for (const code of ['GP', ...PANELS]) await expect(panel(page, code)).toBeVisible()
+  await expect(page.locator('.tabs')).toHaveCount(0)
+  await expectFits(page)
+})

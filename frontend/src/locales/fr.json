@@ -466,5 +466,16 @@
   "name.^VXEEM": "Émergents (VXEEM)",
   "name.^OVX": "Pétrole (OVX)",
   "name.^GVZ": "Or (GVZ)",
-  "name.^MOVE": "Taux US (MOVE)"
+  "name.^MOVE": "Taux US (MOVE)",
+  "tab.MAIN": "GRAPHE",
+  "tab.SCREEN": "ÉCRAN",
+  "tab.MKT": "MARCHÉS",
+  "tab.W": "SUIVI",
+  "tab.DES": "FICHE",
+  "tab.N": "ACTUS",
+  "tab.MENU": "MENU",
+  "fkey.compare": "COMPARER",
+  "fkey.top": "À LA UNE",
+  "phone.hint": "Appui long sur un élément : détails.",
+  "phone.layout": "Les dispositions s'utilisent sur un écran plus large."
 }
