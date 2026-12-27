@@ -165,7 +165,7 @@ Everything is kept in the browser.
 ## Phones and tablets
 
 - **Phone** (window up to 700 px wide, or a phone held sideways): one panel at a time, with tabs at the bottom. "MENU"
-  opens every screen, the language and the account. Layouts are not used there, and the one saved for the computer is
+  opens every screen and the language. Layouts are not used there, and the one saved for the computer is
   left as it is.
 - **Tablet:** the same grid as on a computer, with larger buttons.
 - **Touch:** tap a chart to read a value, tap each point to draw on it, and press and hold an item to see the details that a mouse shows on hover.
@@ -243,6 +243,10 @@ and password or with Google, and no shared password works.
 Auth0 keeps the passwords, confirms email addresses and sends password reset links. The server checks its answer, then
 keeps the person signed in for 7 days with a cookie (`backend/auth.py`). An account blocked in Auth0 can therefore keep
 its access for up to 7 days; changing the Client Secret signs everyone out.
+
+The round button at the top right, on a computer and on a phone, leads to the profile page (`/#profile`) and to "Sign out". It
+shows the person's Google picture, loaded from Google by the browser, or an icon for other accounts. The page is
+`frontend/src/components/Profile.tsx`: add one `section` for each group of settings.
 
 Once, in the [Auth0 dashboard](https://manage.auth0.com):
 

@@ -15,7 +15,7 @@ const panel = (page: Page, code: string) =>
 
 async function openScreen(page: Page, key: string) {
   if (isPhone()) await page.locator('.tabs button').last().tap()
-  await page.locator('.fkeys button').filter({ has: page.locator('.fk', { hasText: new RegExp(`^${key}$`) }) }).tap()
+  await page.locator('.fkeys button').filter({ has: page.locator('.fk', { hasText: new RegExp(`^${key}$`) }) }).click()
 }
 
 async function loaded(page: Page, code: string) {
@@ -194,6 +194,125 @@ test('les options gardent un tableau lisible', async ({ page }) => {
   await openScreen(page, 'OMON')
   await loaded(page, 'OMON')
   expect((await page.locator('.omon-table').boundingBox())!.height).toBeGreaterThanOrEqual(190)
+})
+
+test.describe('profil', () => {
+  const PICTURE = 'https://lh3.googleusercontent.com/a/ada=s96-c'
+  const ADA = { email: 'ada@example.com', name: null, picture: null }
+  const signedInAs = async (page: Page, user: { email: string; name: string | null; picture: string | null }) => {
+    await page.route('**/api/me', (route) => route.fulfill({ json: { user } }))
+    await page.reload()
+  }
+  const button = (page: Page) => page.getByRole('button', { name: 'Compte' })
+  const menu = (page: Page) => page.getByRole('group', { name: 'Compte' })
+  const title = (page: Page) => page.getByRole('heading', { name: 'Profil' })
+  const openProfile = async (page: Page) => {
+    await button(page).click()
+    await menu(page).getByRole('link', { name: 'Profil' }).click()
+    await expect(title(page)).toBeVisible()
+  }
+
+  test('le bouton est en haut à droite, avec la photo de Google', async ({ page }) => {
+    await page.route(PICTURE, (route) => route.fulfill({
+      contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"/>' }))
+    await signedInAs(page, { email: `${'ada.'.repeat(20)}lovelace@example.com`, name: 'Ada Lovelace', picture: PICTURE })
+    await expect(button(page).locator('img')).toHaveAttribute('src', PICTURE)
+    const { width } = page.viewportSize()!
+    const at = (await button(page).boundingBox())!
+    expect(at.y).toBeLessThan(12)
+    expect(width - at.x - at.width).toBeLessThan(12)
+    expect(at.width).toBe(at.height)
+    await button(page).click()
+    await expect(menu(page)).toContainText('Ada Lovelace')
+    await expectFits(page)
+    await menu(page).getByRole('link', { name: 'Se déconnecter' }).click({ trial: true })
+  })
+
+  test('sans photo, ou si elle ne se charge pas, une silhouette la remplace', async ({ page }) => {
+    await page.route(PICTURE, (route) => route.abort())
+    await signedInAs(page, { ...ADA, picture: PICTURE })
+    await expect(button(page).locator('svg')).toBeVisible()
+    await signedInAs(page, ADA)
+    await expect(button(page).locator('svg')).toBeVisible()
+  })
+
+  test('la barre du haut tient sur un très petit téléphone', async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'téléphone')
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.evaluate(() => localStorage.setItem('openterm.lang', 'es')) // l'étiquette la plus longue
+    await signedInAs(page, ADA)
+    await page.locator('.account-btn').tap()
+    await expect(page.locator('.account-menu')).toBeVisible()
+    await expectFits(page)
+    expect((await page.locator('.cmdbar input').boundingBox())!.width).toBeGreaterThan(60)
+  })
+
+  test("le menu se ferme sans changer d'écran", async ({ page }) => {
+    await signedInAs(page, ADA)
+    await openScreen(page, 'F6')
+    await loaded(page, 'EQ')
+    for (const close of [
+      () => page.keyboard.press('Escape'),
+      () => button(page).click(),
+      () => page.locator('.panel-title:visible').first().click(),
+    ]) {
+      await button(page).click()
+      await expect(menu(page)).toBeVisible()
+      await close()
+      await expect(menu(page)).toHaveCount(0)
+      await expect(panel(page, 'EQ')).toBeVisible()
+    }
+  })
+
+  test("la page couvre tout, et l'écran d'avant revient", async ({ page }) => {
+    await signedInAs(page, { ...ADA, name: 'Ada Lovelace' })
+    await openScreen(page, 'F6')
+    await loaded(page, 'EQ')
+    if (isPhone()) await page.locator('.tabs button').last().tap() // aussi depuis le menu du téléphone
+    for (const leave of [
+      () => page.getByRole('button', { name: 'Retour au terminal' }).click(),
+      () => page.keyboard.press('Escape'),
+      () => page.goBack(),
+    ]) {
+      await openProfile(page)
+      await expect(page.locator('.page')).toContainText('Ada Lovelace')
+      await expect(page.locator('.page')).toContainText('ada@example.com')
+      await expect(page.locator('.panel:visible')).toHaveCount(0)
+      const box = (await page.locator('.page').boundingBox())!
+      const { width, height } = page.viewportSize()!
+      expect([box.x, box.width, Math.round(box.y + box.height)]).toEqual([0, width, height])
+      await expectFits(page)
+      await leave()
+      await expect(title(page)).toHaveCount(0)
+      await expect(panel(page, 'EQ')).toBeVisible()
+    }
+  })
+
+  test("la page reste après actualisation, et une commande la quitte", async ({ page }) => {
+    await signedInAs(page, ADA)
+    await openProfile(page)
+    await page.reload()
+    await expect(title(page)).toBeVisible()
+    await page.locator('.cmdbar input').fill('MSFT')
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveCount(0)
+    await expect(panel(page, 'GP').locator('.panel-title .ticker')).toHaveText('MSFT')
+
+    await openProfile(page)
+    await page.route('**/auth/logout', (route) => route.fulfill({ body: 'au revoir' }))
+    await page.locator('.page').getByRole('link', { name: 'Se déconnecter' }).click()
+    await expect(page).toHaveURL(/\/auth\/logout$/)
+  })
+
+  test("n'apparaît pas sans comptes", async ({ page }) => {
+    await page.goto('/#profile')
+    const me = page.waitForResponse('**/api/me')
+    await page.reload()
+    expect(await (await me).json()).toEqual({ user: null })
+    await expect(page.locator('.big').first()).toBeVisible()
+    await expect(button(page)).toHaveCount(0)
+    await expect(title(page)).toHaveCount(0)
+  })
 })
 
 test('ordinateur et tablette gardent la grille de panneaux', async ({ page }) => {
