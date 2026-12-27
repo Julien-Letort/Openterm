@@ -43,6 +43,7 @@ PUBLIC = frozenset({
     "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
     "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
     "/logo.svg", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/share.png",
+    "/sign-in-logo.png",
     "/manifest.webmanifest", "/home.css",
     *(f"/home-{image}.{lang}.webp" for image in ("terminal", "compare", "options", "curve", "economy")
       for lang in auth.LANGUAGES),
