@@ -125,6 +125,19 @@ without signing in (`PUBLIC` in `backend/serve.py`), so they must not load anyth
 They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
 text before other people use the app.
 
+**Acceptance.** Once the terms have a version, everyone must accept them after signing in, and again after each new version
+(`backend/terms.py`). Firestore keeps each acceptance: account identifier, version, date and language. While `VERSION` is empty,
+nothing is asked. To turn it on, or to publish a new version:
+
+1. The first time, run `deploy/setup-gcp.sh` again for production **and** for previews
+   (see [Deploy](#deploy-to-google-cloud-run)): it creates the database and gives the app access to it. Without it, nobody could
+   get past the acceptance page.
+2. In the three pages, set the version and date, and remove the draft notice.
+3. Set the same version in `VERSION`. A test fails if they differ. Leave it alone for a typo: changing it asks everyone again.
+
+To see who accepted, open Firestore in the Google Cloud console: `users` → account identifier → `terms`. When you delete an account in Auth0,
+delete its documents there too.
+
 ## Panels
 
 Drag a panel by its title bar and resize it by its edges. A panel cannot leave the screen: if there
@@ -418,6 +431,7 @@ coordinator/            rules and instructions of the Claude coordinator
 docs/home-screens.mjs   retakes the homepage's screenshots
 frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
+backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache

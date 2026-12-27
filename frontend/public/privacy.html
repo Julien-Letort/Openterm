@@ -58,6 +58,12 @@
             <td>Until the account is deleted</td>
           </tr>
           <tr>
+            <td>Acceptance of the terms of use: account identifier, version, date and time, language</td>
+            <td>Proving that you agreed, asking again when the terms change</td>
+            <td>Legitimate interest in proving the agreement (Art. 6(1)(f))</td>
+            <td>Until the account is deleted</td>
+          </tr>
+          <tr>
             <td>Sign-in log, kept by Auth0: IP address, date and time, browser, result</td>
             <td>Protecting accounts, spotting abusive access</td>
             <td>Legitimate interest in keeping accounts secure (Art. 6(1)(f))</td>
@@ -105,8 +111,8 @@
     </p>
 
     <p>
-      One cookie, <code>__Host-session</code>, keeps you signed in. It contains your email address and your
-      account identifier, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own
+      One cookie, <code>__Host-session</code>, keeps you signed in. It contains your email address, your
+      account identifier and the version of the terms you accepted, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own
       cookies, which are necessary for signing in and for its security. If you choose Google, its sign-in page also
       sets its own.
     </p>
@@ -114,7 +120,7 @@
     <h2>4. Who receives the data</h2>
     <ul>
       <li>Artware Solutions LLC, which operates the site.</li>
-      <li>Google Cloud, the processor that hosts the service and its logs.</li>
+      <li>Google Cloud, the processor that hosts the service, its logs and the acceptances of the terms.</li>
       <li>Auth0 (Okta, Inc.), the processor that manages accounts and sign-in.</li>
       <li>
         Google, only if you choose to sign in with it: it learns that you are signing in to tradingdata.fr, and
