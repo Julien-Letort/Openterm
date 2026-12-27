@@ -97,13 +97,13 @@ Everything is kept in the browser.
 
 ## Logo
 
-A "t" drawn as a candlestick, on a 16 × 16 grid so that it stays sharp in a browser tab. The app uses the files in
+Three rising candlesticks, one red and two green, on a 16 × 16 grid so that they stay sharp in a browser tab. The app uses the files in
 `frontend/public/`: `logo.svg` (for dark backgrounds), `favicon.svg`, and the PNG icons and `share.png`, the preview
 image for shared links. `docs/logo/` has the versions for light backgrounds and in one colour, and the SVG originals of
 the PNG files (`app-icon.svg`, `share.svg`).
 
-The name is set in JetBrains Mono Bold (SIL Open Font License) and converted to outlines. Colours: `#ffa028`, and
-`#a85500` for ".fr" on a light background.
+The name is set in JetBrains Mono Bold (SIL Open Font License) and converted to outlines. Colours: `#ff4d4d`
+and `#2fd27a`, the red and green of the app, on `#141414`; ".fr" in `#ffa028`, or `#a85500` on a light background.
 
 ## Privacy page
 
