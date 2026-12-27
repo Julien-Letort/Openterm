@@ -15,7 +15,7 @@ const panel = (page: Page, code: string) =>
 
 async function openScreen(page: Page, key: string) {
   if (isPhone()) await page.locator('.tabs button').last().tap()
-  await page.locator('.fkeys button').filter({ has: page.locator('.fk', { hasText: new RegExp(`^${key}$`) }) }).tap()
+  await page.locator('.fkeys button').filter({ has: page.locator('.fk', { hasText: new RegExp(`^${key}$`) }) }).click()
 }
 
 async function loaded(page: Page, code: string) {
@@ -194,6 +194,59 @@ test('les options gardent un tableau lisible', async ({ page }) => {
   await openScreen(page, 'OMON')
   await loaded(page, 'OMON')
   expect((await page.locator('.omon-table').boundingBox())!.height).toBeGreaterThanOrEqual(190)
+})
+
+test.describe('profil', () => {
+  const signedInAs = async (page: Page, user: { email: string; name: string | null }) => {
+    await page.route('**/api/me', (route) => route.fulfill({ json: { user } }))
+    await page.reload()
+    if (isPhone()) await page.locator('.tabs button').last().tap()
+  }
+  const profile = (page: Page) => page.getByRole('dialog', { name: 'Profil' })
+
+  test("montre le compte et permet d'en sortir", async ({ page }) => {
+    await signedInAs(page, { email: `${'ada.'.repeat(20)}lovelace@example.com`, name: 'Ada Lovelace' })
+    await page.locator('.account').click()
+    await expect(profile(page)).toContainText('Ada Lovelace')
+    await expect(profile(page)).toContainText('lovelace@example.com')
+    await expectFits(page)
+    const box = (await profile(page).boundingBox())!
+    const { width, height } = page.viewportSize()!
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height).toBe(true)
+
+    await page.route('**/auth/logout', (route) => route.fulfill({ body: 'au revoir' }))
+    await profile(page).getByRole('link', { name: 'Se déconnecter' }).click()
+    await expect(page).toHaveURL(/\/auth\/logout$/)
+  })
+
+  test("se ferme sans changer d'écran, et se passe du nom", async ({ page }) => {
+    await signedInAs(page, { email: 'ada@example.com', name: null })
+    await page.locator('.fkeys button', { hasText: 'F6' }).click()
+    await loaded(page, 'EQ')
+    if (isPhone()) await page.locator('.tabs button').last().tap()
+    for (const close of [
+      () => page.keyboard.press('Escape'),
+      () => profile(page).getByRole('button', { name: 'Fermer' }).click(),
+      () => page.mouse.click(5, 5),
+    ]) {
+      await page.locator('.account').click()
+      await expect(profile(page)).toContainText('ada@example.com')
+      await expect(profile(page).locator('dt')).toHaveCount(1)
+      await close()
+      await expect(profile(page)).toHaveCount(0)
+      await expect(page.locator('.account')).toBeVisible()
+      await expect(panel(page, 'EQ')).toHaveCount(1)
+    }
+  })
+
+  test("n'apparaît pas sans comptes", async ({ page }) => {
+    const me = page.waitForResponse('**/api/me')
+    if (isPhone()) await page.locator('.tabs button').last().tap()
+    else await page.reload()
+    expect(await (await me).json()).toEqual({ user: null })
+    await expect(page.locator('.langs')).toBeVisible()
+    await expect(page.locator('.account')).toHaveCount(0)
+  })
 })
 
 test('ordinateur et tablette gardent la grille de panneaux', async ({ page }) => {

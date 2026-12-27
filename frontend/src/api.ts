@@ -94,8 +94,14 @@ async function get<T>(path: string): Promise<T> {
 
 const q = encodeURIComponent
 
+/** Personne connectée. Le nom manque quand Auth0 n'en donne pas. */
+export interface Account {
+  email: string
+  name: string | null
+}
+
 export const api = {
-  me: () => get<{ user: { email: string } | null }>('/api/me'),
+  me: () => get<{ user: Account | null }>('/api/me'),
   quotes: (symbols: string[]) => get<Sourced<Quote[]>>(`/api/quotes?symbols=${q(symbols.join(','))}`),
   markets: () => get<{ source: string; groups: MarketGroup[] }>('/api/markets'),
   history: (symbol: string, period: string, interval: string, warmup: number) =>

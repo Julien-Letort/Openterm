@@ -24,6 +24,7 @@ COOKIE = "__Host-session"
 # Après ce délai, on repasse par Auth0 : un compte supprimé ou bloqué garde donc l'accès au plus une semaine.
 SESSION_SECONDS = 7 * 24 * 3600
 LANGUAGES = ("fr", "en", "es")
+NAME_CHARS = 100  # le nom vient du compte : une limite garde le cookie petit
 # Auth0 a deux espagnols et ne passe pas de l'un à l'autre : on demande « es », sinon celui d'Amérique latine.
 UI_LOCALES = {"es": "es es-419"}
 
@@ -36,6 +37,13 @@ class SignInError(Exception):
     def __init__(self, reason: str) -> None:
         self.reason = reason
         super().__init__(reason)
+
+
+def display_name(claims: dict[str, Any]) -> str | None:
+    """Nom de la personne. Sans nom, Auth0 met l'adresse e-mail à la place : ce n'en est pas un."""
+    name = claims.get("name")
+    name = name.strip()[:NAME_CHARS] if isinstance(name, str) else ""
+    return name if name and name.lower() != claims["email"].lower() else None
 
 
 def base_url(request: Request) -> str:
@@ -97,7 +105,10 @@ class Auth0:
         if claims.get("email_verified") is not True:
             raise SignInError("unverified")
         request.session.clear()
-        request.session["user"] = {"id": claims["sub"], "email": claims["email"]}
+        user = {"id": claims["sub"], "email": claims["email"]}
+        if name := display_name(claims):
+            user["name"] = name
+        request.session["user"] = user
         return RedirectResponse("/", 302)
 
     def logout(self, request: Request) -> Response:

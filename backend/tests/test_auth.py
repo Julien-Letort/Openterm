@@ -174,7 +174,7 @@ def test_signing_in_and_out(client, auth0):
     assert all(flag in cookie.lower() for flag in ("httponly", "secure", "samesite=lax", "path=/;"))
 
     assert client.get("/").status_code == 200
-    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com"}}
+    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": None}}
     assert client.get("/api/quotes?symbols=AAPL").status_code == 200
     assert client.get("/auth/login").headers["location"] == "/"
 
@@ -183,6 +183,16 @@ def test_signing_in_and_out(client, auth0):
     assert f"{url.scheme}://{url.netloc}{url.path}" == f"{ISSUER}/v2/logout"
     assert parse_qs(url.query) == {"client_id": ["client"], "returnTo": ["https://tradingdata.fr/"]}
     assert client.get("/api/me").status_code == 401
+
+
+@pytest.mark.parametrize("claim, name", [
+    ("Ada Lovelace", "Ada Lovelace"), (" Zoë 李 ", "Zoë 李"), ("x" * 5000, "x" * auth.NAME_CHARS),
+    ("Ada@Example.com", None), ("  ", None), (None, None), (42, None),
+])
+def test_profile_name(client, auth0, claim, name):
+    auth0.claims = {"name": claim}
+    assert sign_in(client, auth0).status_code == 302
+    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": name}}
 
 
 def test_address_behind_cloud_run(client, auth0):

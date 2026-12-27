@@ -214,6 +214,8 @@ Auth0 keeps the passwords, confirms email addresses and sends password reset lin
 keeps the person signed in for 7 days with a cookie (`backend/auth.py`). An account blocked in Auth0 can therefore keep
 its access for up to 7 days; changing the Client Secret signs everyone out.
 
+"PROFILE", in the top bar or in the phone's menu, shows the email address, the name when Auth0 provides one, and "Sign out".
+
 Once, in the [Auth0 dashboard](https://manage.auth0.com):
 
 1. Applications → Create Application → **Regular Web Application**. In its settings:

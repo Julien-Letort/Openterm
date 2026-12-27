@@ -96,8 +96,13 @@ a:hover {
 }
 
 .account {
+  padding: 0;
   color: var(--dim);
+  text-transform: uppercase;
   white-space: nowrap;
+}
+.account:hover {
+  color: var(--text);
 }
 
 .src {
@@ -613,6 +618,33 @@ a:hover {
 }
 .help p {
   margin: 0 8px 8px;
+}
+
+.profile {
+  width: 360px;
+  min-width: 0;
+  padding: 0;
+  color: var(--text);
+}
+.profile::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+.profile dl {
+  margin: 12px;
+}
+.profile dt {
+  color: var(--dim);
+}
+.profile dd {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.profile .sign-out {
+  display: inline-block;
+  margin: 0 12px 12px;
+  padding: 4px 10px;
+  color: var(--amber);
+  border: 1px solid #444;
 }
 
 .mock-tag {
