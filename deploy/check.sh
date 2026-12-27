@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Checks a deployed service: password required, interface served, data available.
+# Checks a deployed service: access refused without signing in, then
+#   - with accounts (AUTH0_DOMAIN and AUTH0_CLIENT_ID set): Auth0 shows its sign-in page for this address;
+#   - with the shared password (previews): interface served, data available.
 #
 #     deploy/check.sh SERVICE [DOMAIN]        (needs PROJECT and REGION, run by the deploy workflows)
 #
@@ -24,6 +26,27 @@ if [ "$custom" = true ]; then
 else
   url="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
 fi
+
+if [ -n "${AUTH0_CLIENT_ID:-}" ]; then
+  for path in / /api/status; do
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$url$path" || true)"
+    if [ "$code" != 401 ]; then
+      echo "::error::Expected 401 on $path without an account, got $code"
+      exit 1
+    fi
+  done
+  # Auth0 answers with an error page if the client ID or the callback address is not in its settings.
+  answer="$(curl -sL -c "$TMP/cookies" -b "$TMP/cookies" -o /dev/null -w '%{http_code} %{url_effective}' \
+    --max-time 60 "$url/auth/login" || true)"
+  if [[ "$answer" != "200 https://$AUTH0_DOMAIN/"* ]]; then
+    echo "::error::Sign-in does not reach Auth0's page (HTTP ${answer%% *}). Check the application's settings in Auth0: $url/auth/callback must be an allowed callback URL."
+    exit 1
+  fi
+  echo "OpenTerm is online, with accounts: $url" | tee -a "$SUMMARY"
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then printf 'url=%s\ncustom=%s\n' "$url" "$custom" >> "$GITHUB_OUTPUT"; fi
+  exit 0
+fi
+
 password="$(gcloud secrets versions access latest --secret openterm-password --project "$PROJECT")"
 echo "::add-mask::$password"
 # The password goes through a file, not the command line.

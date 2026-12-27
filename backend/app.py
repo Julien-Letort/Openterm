@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 
 import macro
 import options as opt
@@ -506,6 +506,13 @@ def _check_range(period: str, interval: str) -> None:
 @app.get("/api/status")
 def status() -> dict:
     return {"mode": MODE, "live_available": live is not None}
+
+
+@app.get("/api/me")
+def me(request: Request) -> dict:
+    """Personne connectée ; null quand il n'y a pas de comptes (en local, ou avec le mot de passe commun)."""
+    user = request.scope.get("session", {}).get("user")
+    return {"user": {"email": user["email"]} if user else None}
 
 
 @app.get("/api/quotes")

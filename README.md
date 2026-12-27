@@ -82,8 +82,8 @@ yfinance is not an official API: keep it to personal use.
 ## Terms of use
 
 `frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
-when sign-in is cancelled. They, `terms.css` and the privacy policy are the only files readable without the
-password (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
+when sign-in is cancelled. They, `terms.css` and the privacy policy are the only files readable without
+signing in (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
 They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
 text before other people use the app.
@@ -98,7 +98,7 @@ Everything is kept in the browser.
 ## Privacy page
 
 The privacy policy is in `frontend/public/`, one file per language: `confidentialite.html`, `privacy.html` and
-`privacidad.html`. These files and `legal.css` are served without the password, like the terms, and linked from the same
+`privacidad.html`. These files and `legal.css` are served without signing in, like the terms, and linked from the same
 places.
 
 - Have the text reviewed by a lawyer or privacy specialist before opening the app to other people.
@@ -108,8 +108,8 @@ places.
 
 ## Deploy to Google Cloud Run
 
-The `Dockerfile` puts the interface and the API in a single container, protected by a username and
-password. Cloud Run's free tier should be enough for one person, but Google requires a billing
+The `Dockerfile` puts the interface and the API in a single container, open only to people with an
+account. Cloud Run's free tier should be enough for one person, but Google requires a billing
 account: create a budget alert. Keep access to personal use (see the note on yfinance above).
 
 GitHub Actions deploys the app on every push to `main` that changes it
@@ -118,7 +118,8 @@ GitHub Actions deploys the app on every push to `main` that changes it
 To set it up, once, with a Google Cloud project that has billing:
 
 1. In [Cloud Shell](https://shell.cloud.google.com), from a clone of this repository, create the
-   password, the accounts and their permissions:
+   service accounts, their permissions and the secret. The script asks for the Client Secret of the Auth0
+   application: see [Accounts](#accounts).
 
    ```bash
    bash deploy/setup-gcp.sh YOUR_PROJECT_ID
@@ -129,16 +130,33 @@ To set it up, once, with a Google Cloud project that has billing:
 
 3. Push to `main`. The address appears in the summary of the "Deploy" run, in the Actions tab.
 
-4. Read the password (username: `openterm`):
-
-   ```bash
-   gcloud secrets versions access latest --secret openterm-password --project YOUR_PROJECT_ID
-   ```
-
 The workflow turns off Google sign-in for this service (`--no-invoker-iam-check`): OpenTerm itself
-asks for the password, and refuses to start without one. It also limits the service to one instance,
-which caps spending and keeps a single cache. Anyone who can push to this repository can deploy, and
-therefore reach the password.
+asks people to sign in, and refuses to start without accounts or a password. It also limits the service
+to one instance, which caps spending and keeps a single cache. Anyone who can push to this repository can deploy, and
+therefore reach the Auth0 secret.
+
+### Accounts
+
+In production each person signs in with their own [Auth0](https://auth0.com) account, and no shared password works.
+Auth0 keeps the passwords, confirms email addresses and sends password reset links. The server checks its answer, then
+keeps the person signed in for 7 days with a cookie (`backend/auth.py`). An account blocked in Auth0 can therefore keep
+its access for up to 7 days; changing the Client Secret signs everyone out.
+
+Once, in the [Auth0 dashboard](https://manage.auth0.com):
+
+1. Applications → Create Application → **Regular Web Application**. In its settings:
+   - Allowed Callback URLs: `https://tradingdata.fr/auth/callback`
+   - Allowed Logout URLs: `https://tradingdata.fr/`
+   - until the domain works, add the same two addresses on the `run.app` address, separated by a comma
+2. **To keep access by invitation** (see the note on yfinance above): Authentication → Database → your connection →
+   turn on **Disable Sign Ups**. Then, in the application's Connections tab, turn off `google-oauth2`, which otherwise
+   lets in anyone with a Google account.
+3. User Management → Users → Create User for each person. They must confirm their address before they can enter.
+4. Put the application's Client ID in `AUTH0_CLIENT_ID` in `.github/workflows/deploy.yml` (it is not a secret). Give
+   its Client Secret to `deploy/setup-gcp.sh`, which stores it in Secret Manager. Never put it in the repository.
+
+After each deployment, `deploy/check.sh` checks that access is refused without an account and that Auth0 accepts the
+address. It has no account, so it does not check the live data.
 
 ### Previews
 
@@ -150,8 +168,8 @@ the preview, and closing the pull request removes it.
 - Pull requests from forks get no preview, so that their code never reaches Google Cloud.
 - GitHub does not start workflows on a pull request with merge conflicts: solve them to update the preview.
 
-Previews run in a separate Google Cloud project with its own password, so they cannot affect
-production. To set it up, once: create a project, link billing, then run the same script with `preview`:
+Previews ask for one shared password (username: `openterm`), not an account. They run in a separate Google Cloud
+project, so they cannot affect production. To set it up, once: create a project, link billing, then run the same script with `preview`:
 
 ```bash
 bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
@@ -223,7 +241,8 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 
 | Variable | Effect |
 |---|---|
-| `OPENTERM_PASSWORD` | Password, required |
+| `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Personal accounts: all three, or none. The password below is then ignored |
+| `OPENTERM_PASSWORD` | Shared password, required without Auth0 (previews, at home) |
 | `OPENTERM_USER` | Username (`openterm` by default) |
 | `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
 | `TERMINAL_DATA` | `live` by default in the container: shows an error rather than simulated prices |
@@ -281,7 +300,7 @@ it. [`coordinator/README.md`](coordinator/README.md) explains how to start, paus
 ## Architecture
 
 ```
-backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/profile /api/news
+backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/profile /api/news /api/me
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
@@ -291,8 +310,9 @@ deploy/check.sh         checks after each deployment
 deploy/domain.sh        custom addresses, used by the workflows
 deploy/preview-link.sh  shows a preview's address on its pull request
 coordinator/            rules and instructions of the Claude coordinator
-frontend/public/         terms and privacy policy in each language, readable without the password
-backend/serve.py        deployment: password, API and built interface on a single port
+frontend/public/         terms and privacy policy in each language, readable without signing in
+backend/auth.py         sign-in with Auth0, session cookie
+backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache
 backend/options.py      option chains, historical and implied volatility, most active stocks

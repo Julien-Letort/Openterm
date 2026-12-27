@@ -50,11 +50,20 @@ gc services enable run.googleapis.com artifactregistry.googleapis.com secretmana
   iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com cloudresourcemanager.googleapis.com
 NUMBER="$(gc projects describe "$PROJECT" --format='value(projectNumber)')"
 
-step "App password"
-gc secrets describe openterm-password >/dev/null 2>&1 ||
-  retry gc secrets create openterm-password --replication-policy=automatic
-if [ -z "$(gc secrets versions list openterm-password --filter=state=ENABLED --format='value(name)')" ]; then
-  openssl rand -hex 24 | tr -d '\n' | gc secrets versions add openterm-password --data-file=-
+# Production signs people in with Auth0. Previews share one password.
+if [ "$WORKFLOW" = deploy.yml ]; then SECRET="auth0-client-secret"; else SECRET="openterm-password"; fi
+step "Secret: $SECRET"
+gc secrets describe "$SECRET" >/dev/null 2>&1 ||
+  retry gc secrets create "$SECRET" --replication-policy=automatic
+if [ -z "$(gc secrets versions list "$SECRET" --filter=state=ENABLED --format='value(name)')" ]; then
+  if [ "$SECRET" = openterm-password ]; then
+    value="$(openssl rand -hex 24)"
+  else
+    read -rsp "Client Secret of the Auth0 application (nothing is shown as you paste it): " value
+    echo
+    if [ -z "$value" ]; then echo "Empty: run the script again with the secret." >&2; exit 1; fi
+  fi
+  printf %s "$value" | gc secrets versions add "$SECRET" --data-file=-
 fi
 
 step "Image repository (keeps the 5 latest images)"
@@ -77,8 +86,11 @@ for name in openterm openterm-deploy; do
 done
 
 step "Permissions"
-for account in "$APP" "$DEPLOYER"; do
-  retry gc secrets add-iam-policy-binding openterm-password \
+# The app reads its secret. The deployer only reads the previews' password, to check them.
+readers=("$APP")
+if [ "$SECRET" = openterm-password ]; then readers+=("$DEPLOYER"); fi
+for account in "${readers[@]}"; do
+  retry gc secrets add-iam-policy-binding "$SECRET" \
     --role roles/secretmanager.secretAccessor --member "serviceAccount:$account"
 done
 retry gc artifacts repositories add-iam-policy-binding openterm --location "$REGION" \
@@ -107,8 +119,12 @@ cat <<DONE
 Done. In $WORKFLOW_PATH, set PROJECT to $PROJECT and PROJECT_NUMBER to (not a secret):
 
     $NUMBER
+DONE
+if [ "$SECRET" = openterm-password ]; then
+  cat <<DONE
 
-To read the app password (username: openterm):
+To read the previews' password (username: openterm):
 
     gcloud secrets versions access latest --secret openterm-password --project $PROJECT
 DONE
+fi

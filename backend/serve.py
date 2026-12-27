@@ -1,6 +1,9 @@
-"""Point d'entrée du déploiement : l'API et l'interface compilée, derrière un mot de passe.
+"""Point d'entrée du déploiement : l'API et l'interface compilée, réservées aux personnes connectées.
 
     uvicorn serve:app        (depuis backend/, après « npm run build » dans frontend/)
+
+Avec les variables AUTH0_*, chacun se connecte avec son compte (auth.py) et aucun mot de passe commun n'est accepté.
+Sans elles (aperçus, conteneur à la maison), le même mot de passe est demandé à tous.
 
 En local, start.py lance directement app.py, sans mot de passe et sur 127.0.0.1 uniquement.
 """
@@ -15,11 +18,14 @@ from pathlib import Path
 
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import HTMLResponse, RedirectResponse, Response
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import app as api
+import auth
+from errors import detail
 
 DIST = Path(os.environ.get("OPENTERM_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
 USER = os.environ.get("OPENTERM_USER") or "openterm"
@@ -28,12 +34,15 @@ PASSWORD = os.environ.get("OPENTERM_PASSWORD", "").strip("\r\n")
 # Adresse publique du site, par exemple « tradingdata.fr ». Vide en local et sur les aperçus.
 DOMAIN = os.environ.get("OPENTERM_DOMAIN", "").strip().lower()
 
-# Seuls chemins lisibles sans mot de passe, comparés exactement : ne jamais y mettre un préfixe.
+# Connexion par compte : les trois valeurs, ou aucune.
+AUTH0 = [os.environ.get(f"AUTH0_{name}", "").strip() for name in ("DOMAIN", "CLIENT_ID", "CLIENT_SECRET")]
+
+# Seuls chemins lisibles sans être connecté, comparés exactement : ne jamais y mettre un préfixe.
 PUBLIC = frozenset({
     "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
     "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
 })
-# Affiché par le navigateur quand on annule sa fenêtre de connexion.
+# Affiché à qui n'est pas connecté : page d'accueil avec Auth0, sinon quand on annule la fenêtre du navigateur.
 SIGN_IN = """<!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
@@ -43,20 +52,45 @@ SIGN_IN = """<!doctype html>
 body { background: #000; color: #e6e6e6; font: 14px/1.6 monospace; padding: 24px; color-scheme: dark }
 a { color: #4aa8ff }
 </style>
-<h1>Authentification requise</h1>
-<p><a href="/">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a> ·
+@notice@<h1>Authentification requise</h1>
+<p><a href="@fr@">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a> ·
 <a href="/confidentialite.html">Politique de confidentialité</a></p>
 <div lang="en"><h1>Sign-in required</h1>
-<p><a href="/">Sign in</a> · <a href="/terms.en.html">Terms of use</a> ·
+<p><a href="@en@">Sign in</a> · <a href="/terms.en.html">Terms of use</a> ·
 <a href="/privacy.html">Privacy policy</a></p></div>
 <div lang="es"><h1>Autenticación necesaria</h1>
-<p><a href="/">Iniciar sesión</a> · <a href="/terms.es.html">Condiciones de uso</a> ·
+<p><a href="@es@">Iniciar sesión</a> · <a href="/terms.es.html">Condiciones de uso</a> ·
 <a href="/privacidad.html">Política de privacidad</a></p></div>
 </html>
 """
 
-if not PASSWORD:
-    raise RuntimeError("OPENTERM_PASSWORD est vide : refus de démarrer sans mot de passe.")
+# Ajouté au début de cette page quand la connexion n'aboutit pas.
+NOTICES = {
+    "failed": """<p>La connexion n'a pas abouti. Réessayez.<br>
+<span lang="en">Sign-in did not complete. Please try again.</span><br>
+<span lang="es">No se ha podido iniciar sesión. Inténtelo de nuevo.</span></p>
+""",
+    "unverified": f"""<p>Confirmez votre adresse avec le lien reçu par e-mail, puis connectez-vous.
+<a href="{auth.LOGOUT}">Changer de compte</a><br>
+<span lang="en">Confirm your address with the link sent by email, then sign in.
+<a href="{auth.LOGOUT}">Use another account</a></span><br>
+<span lang="es">Confirme su dirección con el enlace recibido por correo y después inicie sesión.
+<a href="{auth.LOGOUT}">Cambiar de cuenta</a></span></p>
+""",
+}
+
+
+def sign_in_page(accounts: bool, status: int = 401, notice: str = "") -> HTMLResponse:
+    page = SIGN_IN.replace("@notice@", NOTICES[notice] if notice else "")
+    for lang in auth.LANGUAGES:
+        page = page.replace(f"@{lang}@", f"{auth.LOGIN}?lang={lang}" if accounts else "/")
+    return HTMLResponse(page, status_code=status, headers={"Cache-Control": "no-store"})
+
+
+if any(AUTH0) and not all(AUTH0):
+    raise RuntimeError("AUTH0_DOMAIN, AUTH0_CLIENT_ID et AUTH0_CLIENT_SECRET vont ensemble : il en manque.")
+if not all(AUTH0) and not PASSWORD:
+    raise RuntimeError("OPENTERM_PASSWORD est vide : refus de démarrer sans comptes ni mot de passe.")
 if api.MODE == "live" and api.live is None:
     raise RuntimeError("TERMINAL_DATA=live, mais yfinance n'a pas pu être chargé.")
 
@@ -83,13 +117,40 @@ class BasicAuth:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and not self.allowed(scope):
-            denied = HTMLResponse(SIGN_IN, status_code=401, headers={
-                "WWW-Authenticate": 'Basic realm="OpenTerm", charset="UTF-8"',
-                "Cache-Control": "no-store",
-            })
+            denied = sign_in_page(accounts=False)
+            denied.headers["WWW-Authenticate"] = 'Basic realm="OpenTerm", charset="UTF-8"'
             await denied(scope, receive, send)
             return
         await self.app(scope, receive, send)
+
+
+class Accounts:
+    """Exige un compte personnel pour les mêmes requêtes. Lit la session posée par Auth0.sessions()."""
+
+    def __init__(self, app: ASGIApp, auth0: auth.Auth0) -> None:
+        self.app = app
+        self.auth0 = auth0
+
+    async def refusal(self, scope: Scope, receive: Receive) -> Response | None:
+        """Réponse à donner à la place du site ; None si l'accès est permis."""
+        if scope["path"] in PUBLIC and scope["method"] in ("GET", "HEAD"):
+            return None
+        if scope["path"] in auth.PATHS and scope["method"] == "GET":
+            try:
+                response = await self.auth0.respond(Request(scope, receive))
+            except auth.SignInError as error:
+                return sign_in_page(accounts=True, status=403, notice=error.reason)
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        if scope["session"].get("user"):
+            return None
+        if scope["path"].startswith("/api/"):
+            return JSONResponse({"detail": detail("signed_out")}, 401, {"Cache-Control": "no-store"})
+        return sign_in_page(accounts=True)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        refusal = await self.refusal(scope, receive) if scope["type"] == "http" else None
+        await (refusal or self.app)(scope, receive, send)
 
 
 class PublicAddress:
@@ -138,9 +199,13 @@ class Interface(StaticFiles):
         return response
 
 
-app = api.app
-app.mount("/", Interface(directory=DIST, html=True), name="interface")
-app.add_middleware(GZipMiddleware, minimum_size=1000)
-app.add_middleware(BasicAuth, user=USER, password=PASSWORD)
-# Ajouté en dernier, donc exécuté en premier : on change d'adresse avant de demander le mot de passe.
-app.add_middleware(PublicAddress, domain=DOMAIN)
+def protect(site: ASGIApp, auth0: auth.Auth0 | None) -> ASGIApp:
+    if auth0:
+        return auth0.sessions(Accounts(site, auth0))
+    return BasicAuth(site, user=USER, password=PASSWORD)
+
+
+api.app.mount("/", Interface(directory=DIST, html=True), name="interface")
+api.app.add_middleware(GZipMiddleware, minimum_size=1000)
+# PublicAddress à l'extérieur : on change d'adresse avant de demander la connexion.
+app = PublicAddress(protect(api.app, auth.Auth0(*AUTH0) if all(AUTH0) else None), DOMAIN)

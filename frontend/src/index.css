@@ -95,6 +95,11 @@ a:hover {
   font-weight: 500;
 }
 
+.account {
+  color: var(--dim);
+  white-space: nowrap;
+}
+
 .src {
   padding: 1px 6px;
   font-weight: 700;

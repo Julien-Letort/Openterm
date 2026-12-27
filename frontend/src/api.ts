@@ -74,7 +74,9 @@ async function get<T>(path: string): Promise<T> {
     const body = await res.json().catch(() => null)
     // Sans réponse JSON, l'erreur vient du relais (Vite ou l'hébergeur) : le serveur Python ne répond pas.
     if (!body && [500, 502, 503, 504].includes(res.status)) throw unreachable()
-    throw httpError(res.status, body)
+    const error = httpError(res.status, body)
+    if (error.detail.code === 'signed_out') location.reload() // session terminée : le serveur montre la page de connexion
+    throw error
   }
   return res.json()
 }
@@ -82,6 +84,7 @@ async function get<T>(path: string): Promise<T> {
 const q = encodeURIComponent
 
 export const api = {
+  me: () => get<{ user: { email: string } | null }>('/api/me'),
   quotes: (symbols: string[]) => get<Sourced<Quote[]>>(`/api/quotes?symbols=${q(symbols.join(','))}`),
   markets: () => get<{ source: string; groups: MarketGroup[] }>('/api/markets'),
   history: (symbol: string, period: string, interval: string) =>

@@ -1,0 +1,232 @@
+"""Connexion avec un faux Auth0 : ses réponses passent par un transport HTTP simulé, le reste est le vrai code."""
+
+import base64
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from urllib.parse import parse_qs, urlsplit
+
+import httpx2
+import pytest
+from conftest import BACKEND
+from joserfc import jwt
+from joserfc.jwk import RSAKey
+from starlette.testclient import TestClient
+from test_serve import GOOD
+
+import app as api
+import auth
+import serve
+
+ISSUER = "https://essai.eu.auth0.com"
+KEY = RSAKey.generate_key(2048, {"kid": "1", "alg": "RS256", "use": "sig"})
+
+
+class FakeAuth0:
+    def __init__(self):
+        self.key, self.claims, self.down = KEY, {}, False
+        self.asked = {}  # paramètres reçus par la page de connexion
+
+    def reply(self, request: httpx2.Request) -> httpx2.Response:
+        if self.down:
+            raise httpx2.ConnectError("injoignable")
+        path = request.url.path
+        if path == "/.well-known/openid-configuration":
+            return httpx2.Response(200, json={
+                "issuer": f"{ISSUER}/", "authorization_endpoint": f"{ISSUER}/authorize",
+                "token_endpoint": f"{ISSUER}/oauth/token", "jwks_uri": f"{ISSUER}/.well-known/jwks.json",
+                "id_token_signing_alg_values_supported": ["HS256", "RS256"]})
+        if path == "/.well-known/jwks.json":
+            return httpx2.Response(200, json={"keys": [KEY.as_dict(private=False)]})
+        assert path == "/oauth/token"
+        form = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(form["code_verifier"].encode()).digest())
+        if challenge.rstrip(b"=").decode() != self.asked["code_challenge"]:
+            return httpx2.Response(403, json={"error": "invalid_grant"})
+        now = int(time.time())
+        claims = {"iss": f"{ISSUER}/", "aud": "client", "sub": "auth0|1", "iat": now, "exp": now + 3600,
+                  "nonce": self.asked["nonce"], "email": "ada@example.com", "email_verified": True, **self.claims}
+        token = jwt.encode({"alg": "RS256", "kid": "1"}, claims, self.key)
+        return httpx2.Response(200, json={"access_token": "a", "token_type": "Bearer", "id_token": token})
+
+
+@pytest.fixture
+def auth0():
+    return FakeAuth0()
+
+
+@pytest.fixture
+def client(auth0):
+    accounts = auth.Auth0("essai.eu.auth0.com", "client", "secret", transport=httpx2.MockTransport(auth0.reply))
+    site = serve.PublicAddress(serve.protect(api.app, accounts), "tradingdata.fr")
+    return TestClient(site, base_url="https://tradingdata.fr", follow_redirects=False)
+
+
+def start(client, auth0, query=""):
+    response = client.get(f"/auth/login{query}")
+    assert response.status_code == 302 and response.headers["location"].startswith(f"{ISSUER}/authorize?")
+    auth0.asked = {k: v[0] for k, v in parse_qs(urlsplit(response.headers["location"]).query).items()}
+    return auth0.asked
+
+
+def finish(client, auth0, **params):
+    return client.get("/auth/callback", params={"code": "c", "state": auth0.asked["state"], **params})
+
+
+def sign_in(client, auth0):
+    start(client, auth0)
+    return finish(client, auth0)
+
+
+@pytest.mark.parametrize("path", [
+    "/", "/assets/index-abc.js", "/docs", "/openapi.json", "/inconnu", "/auth", "/auth/login/", "/auth/autre",
+    "/auth/login/../../index.html", "/auth/login%2F..%2F..%2Findex.html", "//auth/login", "/terms.fr.html/"])
+def test_pages_require_an_account(client, path):
+    response = client.get(path)
+    assert response.status_code == 401
+    assert "www-authenticate" not in response.headers  # sinon le navigateur demanderait le mot de passe commun
+    assert 'href="/auth/login?lang=fr"' in response.text
+
+
+def test_every_api_route_requires_an_account(client):
+    paths = [route.path.replace("{name}", "EQ") for route in api.app.routes if route.path.startswith("/api/")]
+    assert len(paths) > 10
+    for path in paths:
+        response = client.get(path)
+        assert response.status_code == 401
+        assert response.json()["detail"]["code"] == "signed_out"
+
+
+@pytest.mark.parametrize("path", sorted(serve.PUBLIC))
+def test_public_files_need_no_account(client, path):
+    assert client.get(path).status_code == 200
+
+
+def test_signing_in_and_out(client, auth0):
+    asked = start(client, auth0, "?lang=es")
+    assert asked["redirect_uri"] == "https://tradingdata.fr/auth/callback"
+    assert asked["response_type"] == "code" and asked["code_challenge_method"] == "S256"
+    assert asked["ui_locales"] == "es"
+
+    response = finish(client, auth0)
+    assert (response.status_code, response.headers["location"]) == (302, "/")
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith(f"{auth.COOKIE}=") and "domain" not in cookie.lower()
+    assert all(flag in cookie.lower() for flag in ("httponly", "secure", "samesite=lax", "path=/;"))
+
+    assert client.get("/").status_code == 200
+    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com"}}
+    assert client.get("/api/quotes?symbols=AAPL").status_code == 200
+    assert client.get("/auth/login").headers["location"] == "/"
+
+    response = client.get("/auth/logout")
+    url = urlsplit(response.headers["location"])
+    assert f"{url.scheme}://{url.netloc}{url.path}" == f"{ISSUER}/v2/logout"
+    assert parse_qs(url.query) == {"client_id": ["client"], "returnTo": ["https://tradingdata.fr/"]}
+    assert client.get("/api/me").status_code == 401
+
+
+def test_address_behind_cloud_run(client, auth0):
+    response = client.get("http://openterm-abc.run.app/auth/login", headers={"X-Forwarded-Proto": "https"})
+    query = parse_qs(urlsplit(response.headers["location"]).query)
+    assert query["redirect_uri"] == ["https://openterm-abc.run.app/auth/callback"]
+
+
+def test_unknown_language_is_not_passed_on(client, auth0):
+    assert "ui_locales" not in start(client, auth0, "?lang=xx%26prompt=none")
+
+
+@pytest.mark.parametrize("claims", [
+    {"aud": "autre"}, {"iss": "https://autre.eu.auth0.com/"}, {"nonce": "autre"}, {"exp": 1_700_000_000},
+])
+def test_bad_tokens_are_refused(client, auth0, claims):
+    auth0.claims = claims
+    assert sign_in(client, auth0).status_code == 403
+    assert client.get("/api/me").status_code == 401
+
+
+def test_token_signed_by_someone_else_is_refused(client, auth0):
+    auth0.key = RSAKey.generate_key(2048, {"kid": "1"})
+    assert sign_in(client, auth0).status_code == 403
+    assert client.get("/api/me").status_code == 401
+
+
+def test_callback_must_match_the_browser_that_started(client, auth0):
+    start(client, auth0)
+    assert finish(client, auth0, state="autre").status_code == 403
+    client.cookies.clear()
+    assert finish(client, auth0).status_code == 403
+    assert client.get("/auth/callback").status_code == 403
+    assert client.get("/api/me").status_code == 401
+
+
+def test_refusal_by_auth0_is_not_echoed(client, auth0):
+    start(client, auth0)
+    response = finish(client, auth0, error="access_denied", error_description="<script>alert(1)</script>")
+    assert response.status_code == 403 and "<script" not in response.text
+    assert "n'a pas abouti" in response.text
+
+
+@pytest.mark.parametrize("verified", [False, None, "true"])
+def test_address_must_be_confirmed(client, auth0, verified):
+    auth0.claims = {"email_verified": verified}
+    response = sign_in(client, auth0)
+    assert response.status_code == 403
+    assert "Confirmez votre adresse" in response.text and 'href="/auth/logout"' in response.text
+    assert client.get("/api/me").status_code == 401
+
+
+def test_auth0_unreachable(client, auth0):
+    auth0.down = True
+    response = client.get("/auth/login")
+    assert response.status_code == 403 and "n'a pas abouti" in response.text
+
+
+def test_forged_or_expired_cookies_are_refused(client, auth0, monkeypatch):
+    sign_in(client, auth0)
+    good = client.cookies[auth.COOKIE]
+    client.cookies.clear()
+    fake = base64.b64encode(json.dumps({"user": {"id": "x", "email": "x"}}).encode()).decode()
+    for value in (fake, f"{fake}.{good.split('.', 1)[1]}", good[:-1]):
+        assert client.get("/api/me", headers={"Cookie": f"{auth.COOKIE}={value}"}).status_code == 401
+    headers = {"Cookie": f"{auth.COOKIE}={good}"}
+    assert client.get("/api/me", headers=headers).status_code == 200
+    later = time.time() + auth.SESSION_SECONDS + 10
+    monkeypatch.setattr("itsdangerous.timed.time.time", lambda: later)
+    assert client.get("/api/me", headers=headers).status_code == 401
+
+
+def test_the_shared_password_is_refused(client):
+    assert client.get("/", headers=GOOD).status_code == 401
+    assert client.get("/api/me", headers=GOOD).status_code == 401
+
+
+def test_without_auth0_there_are_no_accounts():
+    client = TestClient(serve.app)
+    assert client.get("/api/me", headers=GOOD).json() == {"user": None}
+    assert client.get("/auth/login").status_code == 401
+    assert client.get("/auth/login", headers=GOOD).status_code == 404
+
+
+def test_starts_with_accounts_and_no_password():
+    check = "import serve, sys; sys.exit(type(serve.app.app).__name__ != 'SessionMiddleware')"
+    result = subprocess.run([sys.executable, "-c", check], cwd=BACKEND, capture_output=True, env={
+        **os.environ, "OPENTERM_PASSWORD": "", "AUTH0_DOMAIN": "essai.eu.auth0.com", "AUTH0_CLIENT_ID": "client",
+        "AUTH0_CLIENT_SECRET": "secret\n"})
+    assert result.returncode == 0, result.stderr
+
+
+def test_refuses_to_start_with_partial_settings():
+    result = subprocess.run([sys.executable, "-c", "import serve"], cwd=BACKEND, capture_output=True,
+                            env={**os.environ, "AUTH0_DOMAIN": "essai.eu.auth0.com", "PYTHONIOENCODING": "utf-8"})
+    assert result.returncode != 0 and b"AUTH0_CLIENT_SECRET" in result.stderr
+
+
+@pytest.mark.parametrize("page", ["confidentialite", "privacy", "privacidad"])
+def test_privacy_policy_describes_the_session_cookie(client, page):
+    text = client.get(f"/{page}.html").text
+    assert re.findall(r"<code>(__Host-\w+)</code>", text) == [auth.COOKIE] and "Auth0" in text
