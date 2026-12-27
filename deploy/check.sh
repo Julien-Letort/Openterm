@@ -42,7 +42,7 @@ if [ -n "${AUTH0_CLIENT_ID:-}" ]; then
     echo "::error::Sign-in does not reach Auth0's page (HTTP ${answer%% *}). Check the application's settings in Auth0: $url/auth/callback must be an allowed callback URL."
     exit 1
   fi
-  echo "OpenTerm is online, with accounts: $url" | tee -a "$SUMMARY"
+  echo "tradingdata.fr is online, with accounts: $url" | tee -a "$SUMMARY"
   if [ -n "${GITHUB_OUTPUT:-}" ]; then printf 'url=%s\ncustom=%s\n' "$url" "$custom" >> "$GITHUB_OUTPUT"; fi
   exit 0
 fi
@@ -58,8 +58,8 @@ if [ "$code" != 401 ]; then
   exit 1
 fi
 curl -sf --max-time 60 -K "$TMP/curl.conf" -o "$TMP/page" "$url/"
-grep -q '<title>OpenTerm</title>' "$TMP/page"
-echo "OpenTerm is online: $url" | tee -a "$SUMMARY"
+grep -q '<title>tradingdata.fr</title>' "$TMP/page"
+echo "tradingdata.fr is online: $url" | tee -a "$SUMMARY"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then printf 'url=%s\ncustom=%s\n' "$url" "$custom" >> "$GITHUB_OUTPUT"; fi
 
 # Yahoo sometimes blocks hosting providers. That is worth knowing, but the deployment itself worked.

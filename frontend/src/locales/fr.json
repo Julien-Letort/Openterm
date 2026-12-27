@@ -61,7 +61,7 @@
   "command.compare_min": "COMP : indiquez au moins deux symboles, ex. AAPL MSFT COMP",
   "command.compare_max": "COMP : {max} titres au maximum",
   "error.unreachable": "serveur injoignable. Vérifiez votre connexion, puis rechargez la page.",
-  "error.unreachable_dev": "serveur de données injoignable (port 8000). Lancez OpenTerm avec « python start.py » et vérifiez la fenêtre du serveur.",
+  "error.unreachable_dev": "serveur de données injoignable (port 8000). Lancez tradingdata.fr avec « python start.py » et vérifiez la fenêtre du serveur.",
   "error.http": "réponse inattendue du serveur ({status})",
   "error.signed_out": "vous n'êtes plus connecté. Rechargez la page.",
   "error.live_unavailable": "source live indisponible : {reason}",

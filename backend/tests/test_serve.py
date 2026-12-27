@@ -92,12 +92,23 @@ def test_bad_credentials_are_refused(headers):
 
 def test_interface_and_api_with_the_password():
     page = client.get("/", headers=GOOD)
-    assert page.status_code == 200 and "OpenTerm" in page.text
+    assert page.status_code == 200 and "<title>tradingdata.fr</title>" in page.text
     assert page.headers["cache-control"] == "no-cache"
     assert "immutable" in client.get("/assets/index-abc.js", headers=GOOD).headers["cache-control"]
     assert client.get("/api/status", headers=GOOD).json()["mode"] == "mock"
     assert client.get("/api/quotes?symbols=AAPL", headers=GOOD).json()["data"][0]["symbol"] == "AAPL"
     assert client.get("/inconnu", headers=GOOD).status_code == 404
+
+
+def test_password_prompt_shows_the_name():
+    assert client.get("/").headers["www-authenticate"] == 'Basic realm="tradingdata.fr", charset="UTF-8"'
+
+
+@pytest.mark.parametrize("path", ["start.py", "deploy/check.sh", ".github/workflows/ci.yml"])
+def test_checks_look_for_the_title_of_the_interface(path):
+    root = BACKEND.parent
+    title = re.search(r"<title>.+</title>", (root / "frontend" / "index.html").read_text(encoding="utf-8"))[0]
+    assert title in (root / path).read_text(encoding="utf-8")
 
 
 def test_other_sites_are_not_allowed():

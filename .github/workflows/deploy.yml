@@ -63,7 +63,7 @@ jobs:
           docker push "$image"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
 
-      # --no-invoker-iam-check turns off Google sign-in for this service: OpenTerm asks for an Auth0 account.
+      # --no-invoker-iam-check turns off Google sign-in for this service: the app asks for an Auth0 account.
       - name: Deploy
         run: |
           gcloud run deploy openterm --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \

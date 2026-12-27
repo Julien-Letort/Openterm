@@ -61,7 +61,7 @@
   "command.compare_min": "COMP: enter at least two symbols, e.g. AAPL MSFT COMP",
   "command.compare_max": "COMP: {max} securities at most",
   "error.unreachable": "server unreachable. Check your connection, then reload the page.",
-  "error.unreachable_dev": "data server unreachable (port 8000). Start OpenTerm with \"python start.py\" and check the server window.",
+  "error.unreachable_dev": "data server unreachable (port 8000). Start tradingdata.fr with \"python start.py\" and check the server window.",
   "error.http": "unexpected response from the server ({status})",
   "error.signed_out": "you are signed out. Reload the page.",
   "error.live_unavailable": "live source unavailable: {reason}",

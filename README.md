@@ -1,4 +1,4 @@
-# OpenTerm — financial terminal
+# tradingdata.fr — financial terminal
 
 An interface inspired by professional market terminals: dense panels on a black background,
 a command line, candlestick charts, a watchlist, company profiles and news.
@@ -130,7 +130,7 @@ To set it up, once, with a Google Cloud project that has billing:
 
 3. Push to `main`. The address appears in the summary of the "Deploy" run, in the Actions tab.
 
-The workflow turns off Google sign-in for this service (`--no-invoker-iam-check`): OpenTerm itself
+The workflow turns off Google sign-in for this service (`--no-invoker-iam-check`): the app itself
 asks people to sign in, and refuses to start without accounts or a password. It also limits the service
 to one instance, which caps spending and keeps a single cache. Anyone who can push to this repository can deploy, and
 therefore reach the Auth0 secret.

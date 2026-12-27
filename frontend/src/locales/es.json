@@ -61,7 +61,7 @@
   "command.compare_min": "COMP: indique al menos dos símbolos, p. ej. AAPL MSFT COMP",
   "command.compare_max": "COMP: {max} valores como máximo",
   "error.unreachable": "no se puede conectar con el servidor. Compruebe su conexión y recargue la página.",
-  "error.unreachable_dev": "no se puede conectar con el servidor de datos (puerto 8000). Inicie OpenTerm con «python start.py» y compruebe la ventana del servidor.",
+  "error.unreachable_dev": "no se puede conectar con el servidor de datos (puerto 8000). Inicie tradingdata.fr con «python start.py» y compruebe la ventana del servidor.",
   "error.http": "respuesta inesperada del servidor ({status})",
   "error.signed_out": "su sesión ha terminado. Vuelva a cargar la página.",
   "error.live_unavailable": "fuente en directo no disponible: {reason}",
