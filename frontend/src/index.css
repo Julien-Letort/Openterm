@@ -77,11 +77,11 @@ a:hover {
 }
 
 .brand {
-  background: var(--amber);
-  color: #000;
-  font-weight: 800;
-  padding: 2px 8px;
-  letter-spacing: 1px;
+  flex: none;
+}
+.brand img {
+  display: block;
+  height: 16px; /* un pixel par case du symbole */
 }
 
 .clocks {

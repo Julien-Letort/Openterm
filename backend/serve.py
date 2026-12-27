@@ -41,6 +41,8 @@ AUTH0 = [os.environ.get(f"AUTH0_{name}", "").strip() for name in ("DOMAIN", "CLI
 PUBLIC = frozenset({
     "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
     "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
+    "/logo.svg", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/share.png",
+    "/manifest.webmanifest",
 })
 # Affiché à qui n'est pas connecté : page d'accueil avec Auth0, sinon quand on annule la fenêtre du navigateur.
 SIGN_IN = """<!doctype html>
@@ -48,10 +50,16 @@ SIGN_IN = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tradingdata.fr</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:title" content="tradingdata.fr">
+<meta property="og:image" content="https://tradingdata.fr/share.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 body { background: #000; color: #e6e6e6; font: 14px/1.6 monospace; padding: 24px; color-scheme: dark }
 a { color: #4aa8ff }
 </style>
+<img src="/logo.svg" alt="tradingdata.fr" height="24">
 @notice@<h1>Authentification requise</h1>
 <p><a href="@fr@">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a> ·
 <a href="/confidentialite.html">Politique de confidentialité</a></p>

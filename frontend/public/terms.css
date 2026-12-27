@@ -1,4 +1,4 @@
-/* Pages publiques terms.*.html, lisibles sans mot de passe : aucun autre fichier ne doit être chargé. */
+/* Pages publiques terms.*.html, lisibles sans mot de passe : ne charger que des fichiers de PUBLIC (backend/serve.py). */
 :root {
   color-scheme: dark;
 }
@@ -18,11 +18,7 @@ header {
   border-bottom: 1px solid #2a2a2a;
 }
 .brand {
-  background: #ffa028;
-  color: #000;
-  font-weight: 800;
-  padding: 2px 8px;
-  letter-spacing: 1px;
+  height: 16px;
 }
 header nav {
   margin-left: auto;

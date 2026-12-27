@@ -9,7 +9,8 @@ h1 { font-size: 20px; }
 h2 { font-size: 15px; margin-top: 32px; }
 a { color: #4aa8ff; }
 code { color: #c8a14a; }
-nav a { margin-right: 12px; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.brand { display: block; height: 16px; }
 .dim { color: #8a8a8a; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; min-width: 640px; }
