@@ -231,18 +231,22 @@ Once, in the [Auth0 dashboard](https://manage.auth0.com):
 After each deployment, `deploy/check.sh` checks that the homepage is public, that the API is refused without an account and that Auth0 accepts the
 address. It has no account, so it does not check the live data.
 
+Sign-in runs on `login.tradingdata.fr`, a custom domain of the Auth0 tenant `tradingdatafr.eu.auth0.com` (Auth0 →
+Settings → Custom Domains). Keep its CNAME record at the DNS host: Auth0 needs it to renew the certificate.
+`AUTH0_DOMAIN` in the two workflows is this address.
+
 #### Google sign-in
 
 The server needs no setting: it accepts any Auth0 account whose email address is confirmed. Once:
 
 1. In the [Google Auth Platform](https://console.cloud.google.com/auth/overview) of the production project:
    - Branding: name `tradingdata.fr`, home page `https://tradingdata.fr/`, privacy policy
-     `https://tradingdata.fr/privacy.html`, terms `https://tradingdata.fr/terms.en.html`, authorized domains
-     `tradingdata.fr` and `auth0.com`. Leave the logo empty for now (see below).
+     `https://tradingdata.fr/privacy.html`, terms `https://tradingdata.fr/terms.en.html`, authorized domain
+     `tradingdata.fr`. Add the logo last (see below).
    - Data Access: only `openid`, `userinfo.email` and `userinfo.profile`.
    - Audience: External, then **Publish app**. In testing mode, only the listed test users can sign in.
    - Clients → Create client → **Web application**, with the authorized redirect URI
-     `https://tradingdatafr.eu.auth0.com/login/callback`.
+     `https://login.tradingdata.fr/login/callback`.
 2. In Auth0, Authentication → Social → `google-oauth2`: enter that client's ID and secret, and request only the email
    address and basic profile. The secret stays in Auth0, never in the repository. Then turn the connection on in the
    production application's Connections tab. The previews' application shares this connection and its keys: turn it on
@@ -251,8 +255,8 @@ The server needs no setting: it accepts any Auth0 account whose email address is
    development keys.
 
 To show the name and logo on its page, Google must first verify the brand. It asks for a home page that describes the
-app without signing in, and for proof that you own every domain used. `auth0.com` is not yours, so this probably also
-takes a custom domain in Auth0; the redirect URI then changes to that domain.
+app without signing in, and for proof in Search Console that you own every authorized domain. That is why sign-in runs on
+`login.tradingdata.fr` and not on `auth0.com`.
 
 Someone who uses both a password and Google with the same address has two separate Auth0 accounts.
 

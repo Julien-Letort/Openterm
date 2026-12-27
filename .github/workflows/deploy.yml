@@ -20,7 +20,7 @@ env:
   PROJECT_NUMBER: "491150737884"  # printed by deploy/setup-gcp.sh
   REGION: europe-west1
   DOMAIN: tradingdata.fr  # connected once by deploy/setup-domain.sh
-  AUTH0_DOMAIN: tradingdatafr.eu.auth0.com
+  AUTH0_DOMAIN: login.tradingdata.fr  # custom domain of the Auth0 tenant tradingdatafr.eu.auth0.com
   AUTH0_CLIENT_ID: cDETQczsg5L4RDNExQH1jfmpUgWOyZa5  # shown by Auth0 in the application's settings, not a secret
 
 jobs:
