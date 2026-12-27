@@ -303,6 +303,7 @@ a:hover {
 }
 .cmdbar input {
   flex: 1;
+  width: 120px; /* largeur minimale : la barre tient dans une fenêtre étroite */
   min-width: 0;
   background: none;
   border: 0;
