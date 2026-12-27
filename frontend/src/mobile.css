@@ -264,7 +264,13 @@
   z-index: 50;
 }
 
+/* Lignes explicites : sinon le menu, posé sur la ligne 2, repousse le panneau sur une ligne de plus,
+   et Safari donne alors toute la hauteur au panneau et presque rien au menu. */
+.phone .topbar {
+  grid-area: 1 / 1;
+}
 .stage {
+  grid-area: 2 / 1;
   position: relative;
   min-height: 0;
   overflow: hidden;
@@ -284,6 +290,7 @@
 }
 
 .tabs {
+  grid-area: 3 / 1;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   border-top: 1px solid var(--line);
@@ -318,6 +325,7 @@
 .phone-menu {
   grid-area: 2 / 1;
   z-index: 40;
+  min-height: 0;
   overflow: auto;
   padding: 8px;
   background: var(--bg);

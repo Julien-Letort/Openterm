@@ -151,6 +151,16 @@ test.describe('téléphone', () => {
     }
   })
 
+  test('le menu couvre exactement le panneau, sans le redimensionner', async ({ page }) => {
+    const stage = page.locator('.stage')
+    const before = await stage.boundingBox()
+    await page.locator('.tabs button').last().tap()
+    expect(await page.locator('.phone-menu').boundingBox()).toEqual(before)
+    expect(await stage.boundingBox()).toEqual(before)
+    await page.locator('.phone-menu .legal a').last().scrollIntoViewIfNeeded()
+    await expect(page.locator('.phone-menu .legal a').last()).toBeInViewport()
+  })
+
   test("ne modifie pas la disposition de l'ordinateur", async ({ page }) => {
     const mine = {
       name: 'MOI', locked: false,
