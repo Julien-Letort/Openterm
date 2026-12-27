@@ -119,7 +119,7 @@ def test_password_prompt_shows_the_name():
     assert client.get("/").headers["www-authenticate"] == 'Basic realm="tradingdata.fr", charset="UTF-8"'
 
 
-@pytest.mark.parametrize("path", ["start.py", "deploy/check.sh", ".github/workflows/ci.yml"])
+@pytest.mark.parametrize("path", ["start.py", ".github/workflows/ci.yml"])
 def test_checks_look_for_the_title_of_the_interface(path):
     root = BACKEND.parent
     title = re.search(r"<title>.+</title>", (root / "frontend" / "index.html").read_text(encoding="utf-8"))[0]

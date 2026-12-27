@@ -9,7 +9,7 @@ else
   if [ "$DATA" = live ]; then data="live"; else data="simulated (add the \`live-data\` label for live data)"; fi
   gh pr comment "$NUMBER" --edit-last --create-if-none --body "**Preview:** $URL
 
-Commit ${COMMIT:0:7} · data: $data · sign in with the dev password. Removed when this pull request closes.${NOTE:+
+Commit ${COMMIT:0:7} · data: $data · sign in with your tradingdata.fr account. Removed when this pull request closes.${NOTE:+
 
 $NOTE}"
 fi

@@ -2,7 +2,7 @@ name: Preview
 
 # One temporary service per pull request, in a separate Google Cloud project: it cannot reach production.
 # Data is simulated, unless the pull request has the "live-data" label.
-# The repository is public, so these logs are too: never print the password or the app's logs.
+# The repository is public, so these logs are too: never print a secret or the app's logs.
 
 on:
   pull_request:
@@ -17,6 +17,9 @@ env:
   REGION: europe-west1
   SERVICE: openterm-pr-${{ github.event.number }}
   DOMAIN: pr${{ github.event.number }}.dev.tradingdata.fr
+  # The previews' own Auth0 application, never the production one: code from a pull request can read its secret.
+  AUTH0_DOMAIN: tradingdatafr.eu.auth0.com
+  AUTH0_CLIENT_ID: ""  # shown by Auth0 in the application's settings, not a secret
 
 jobs:
   preview:
@@ -41,6 +44,10 @@ jobs:
         run: |
           if [ -z "$PROJECT" ] || [ -z "$PROJECT_NUMBER" ]; then
             echo "::error::PROJECT or PROJECT_NUMBER is empty: see \"Previews\" in the README."
+            exit 1
+          fi
+          if [ -z "$AUTH0_CLIENT_ID" ] && [ "${{ github.event.pull_request.state }}" = open ]; then
+            echo "::error::AUTH0_CLIENT_ID is empty: see \"Previews\" in the README."
             exit 1
           fi
 
@@ -71,8 +78,8 @@ jobs:
         run: |
           gcloud run deploy "$SERVICE" --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
             --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
-            --set-secrets OPENTERM_PASSWORD=openterm-password:latest \
-            --set-env-vars "TERMINAL_DATA=$DATA" \
+            --set-secrets AUTH0_CLIENT_SECRET=auth0-client-secret:latest \
+            --set-env-vars "TERMINAL_DATA=$DATA,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID" \
             --no-invoker-iam-check --max-instances 1 --memory 1Gi
           echo "DATA=$DATA" >> "$GITHUB_ENV"
 
