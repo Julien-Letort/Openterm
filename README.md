@@ -82,8 +82,8 @@ yfinance is not an official API: keep it to personal use.
 ## Terms of use
 
 `frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
-when sign-in is cancelled. They, `terms.css` and the privacy policy are the only files readable without
-signing in (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
+when sign-in is cancelled. They, the privacy policy, their style sheets, the logo and the icons are the only files readable
+without signing in (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
 They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
 text before other people use the app.
@@ -94,6 +94,16 @@ Drag a panel by its title bar and resize it by its edges. A panel cannot leave t
 is not enough room, it returns to its position and a message says so. The "DISPOSITION" (layout)
 menu, or `LYT`, lets you load a template, save your own layouts, hide panels and lock the screen.
 Everything is kept in the browser.
+
+## Logo
+
+A "t" drawn as a candlestick, on a 16 × 16 grid so that it stays sharp in a browser tab. The app uses the files in
+`frontend/public/`: `logo.svg` (for dark backgrounds), `favicon.svg`, and the PNG icons and `share.png`, the preview
+image for shared links. `docs/logo/` has the versions for light backgrounds and in one colour, and the SVG originals of
+the PNG files (`app-icon.svg`, `share.svg`).
+
+The name is set in JetBrains Mono Bold (SIL Open Font License) and converted to outlines. Colours: `#ffa028`, and
+`#a85500` for ".fr" on a light background.
 
 ## Privacy page
 
