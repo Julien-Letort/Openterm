@@ -10,12 +10,12 @@
   <body>
     <nav><a href="/">← tradingdata.fr</a> <a href="/confidentialite.html" hreflang="fr" lang="fr">Français</a> <a href="/privacy.html" hreflang="en" lang="en">English</a></nav>
     <h1>Política de privacidad</h1>
-    <p class="dim">Última actualización: 26 de diciembre de 2026</p>
+    <p class="dim">Última actualización: 27 de diciembre de 2026</p>
 
     <p>
-      tradingdata.fr (antes OpenTerm) no tiene cuentas de usuario, publicidad ni medición de audiencia, y no
-      instala ninguna cookie. Solo trata los datos técnicos de conexión y los mensajes descritos aquí, y
-      guarda sus ajustes en su navegador.
+      tradingdata.fr (antes OpenTerm) no tiene publicidad ni medición de audiencia. Se accede con una cuenta
+      personal. Solo trata los datos de esa cuenta, los datos técnicos de conexión y los mensajes descritos aquí,
+      y guarda sus ajustes en su navegador.
     </p>
 
     <h2>1. Responsable del tratamiento</h2>
@@ -34,6 +34,21 @@
           <tr><th>Datos</th><th>Para qué</th><th>Base jurídica (RGPD)</th><th>Plazo</th></tr>
         </thead>
         <tbody>
+          <tr>
+            <td>
+              Cuenta: dirección de correo, contraseña (guardada por Auth0 de forma cifrada, que no podemos ver),
+              nombre si se facilita, identificador interno
+            </td>
+            <td>Crear su cuenta, iniciar sesión, confirmar su dirección, restablecer la contraseña</td>
+            <td>Ejecución del contrato: las condiciones de uso (art. 6.1.b)</td>
+            <td>Hasta la eliminación de la cuenta</td>
+          </tr>
+          <tr>
+            <td>Registro de inicios de sesión, a cargo de Auth0: dirección IP, fecha y hora, navegador, resultado</td>
+            <td>Proteger las cuentas, detectar accesos abusivos</td>
+            <td>Interés legítimo en garantizar la seguridad de las cuentas (art. 6.1.f)</td>
+            <td>30 días como máximo</td>
+          </tr>
           <tr>
             <td>
               Registros del servidor: dirección IP, fecha y hora, dirección solicitada (contiene los
@@ -57,8 +72,7 @@
       </table>
     </div>
     <p>
-      El usuario y la contraseña solicitados al entrar son comunes a todos los usuarios: no permiten
-      identificarle. Los datos de conexión son indispensables para mostrar el servicio. No se toman decisiones
+      La dirección de correo, la contraseña y los datos de conexión son indispensables para acceder al servicio. No se toman decisiones
       automatizadas ni se elaboran perfiles.
     </p>
 
@@ -76,10 +90,17 @@
       de consentimiento.
     </p>
 
+    <p>
+      Una cookie, <code>__Host-session</code>, mantiene su sesión iniciada. Contiene su dirección de correo y el
+      identificador de su cuenta, y caduca a los 7 días o al cerrar sesión. La página de inicio de sesión de
+      Auth0 instala sus propias cookies, necesarias para iniciar sesión y para su seguridad.
+    </p>
+
     <h2>4. Destinatarios</h2>
     <ul>
       <li>Artware Solutions LLC, que opera el sitio.</li>
       <li>Google Cloud, encargado del tratamiento que aloja el servicio y sus registros.</li>
+      <li>Auth0 (Okta, Inc.), encargado del tratamiento que gestiona las cuentas y el inicio de sesión.</li>
       <li>Nuestro proveedor de correo electrónico, para los mensajes que nos envía.</li>
     </ul>
     <p>
@@ -98,6 +119,10 @@
       la Comisión Europea.
     </p>
     <p>
+      Auth0 aloja las cuentas en su región de la Unión Europea. Okta, Inc. está establecida en Estados Unidos: los
+      posibles accesos desde ese país están amparados por las cláusulas contractuales tipo.
+    </p>
+    <p>
       Artware Solutions LLC está establecida en Estados Unidos y puede consultar los datos descritos aquí desde
       ese país.
     </p>
@@ -111,8 +136,8 @@
       mes.
     </p>
     <p>
-      Al no haber cuentas de usuario, deberá indicar la dirección IP y el periodo en cuestión para encontrar sus
-      datos en los registros.
+      Escriba desde la dirección de correo de su cuenta, por ejemplo para eliminarla. Los registros del servidor no
+      están vinculados a las cuentas: para encontrar sus datos en ellos, indique la dirección IP y el periodo.
     </p>
     <p>
       También puede presentar una reclamación ante la autoridad de protección de datos de su país; en Francia,

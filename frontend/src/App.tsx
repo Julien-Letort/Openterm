@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, MOCK } from './api'
 import { parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
+import { AccountMenu } from './components/AccountMenu'
 import { CommandBar } from './components/CommandBar'
 import { Chart } from './components/Chart'
 import { Description } from './components/Description'
@@ -319,6 +320,7 @@ export default function App() {
           ))}
         </span>
         <LanguageMenu />
+        <AccountMenu />
         <span className={`src ${src === MOCK ? 'mock' : 'live'}`} title={t('app.data_source')}>
           {src ? sourceName(src) : '…'}
         </span>

@@ -1,7 +1,7 @@
 name: Deploy
 
 # Google only trusts this file, in this repository (see deploy/setup-gcp.sh).
-# The repository is public, so these logs are too: never print the password or the app's logs.
+# The repository is public, so these logs are too: never print a secret or the app's logs.
 
 on:
   workflow_dispatch:
@@ -20,6 +20,8 @@ env:
   PROJECT_NUMBER: "491150737884"  # printed by deploy/setup-gcp.sh
   REGION: europe-west1
   DOMAIN: tradingdata.fr  # connected once by deploy/setup-domain.sh
+  AUTH0_DOMAIN: tradingdatafr.eu.auth0.com
+  AUTH0_CLIENT_ID: cDETQczsg5L4RDNExQH1jfmpUgWOyZa5  # shown by Auth0 in the application's settings, not a secret
 
 jobs:
   checks:
@@ -37,6 +39,10 @@ jobs:
         run: |
           if [ -z "$PROJECT_NUMBER" ]; then
             echo "::error::PROJECT_NUMBER is empty: run deploy/setup-gcp.sh, then fill it in here."
+            exit 1
+          fi
+          if [ -z "$AUTH0_CLIENT_ID" ]; then
+            echo "::error::AUTH0_CLIENT_ID is empty: see \"Accounts\" in the README."
             exit 1
           fi
 
@@ -57,16 +63,16 @@ jobs:
           docker push "$image"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
 
-      # --no-invoker-iam-check turns off Google sign-in for this service: OpenTerm asks for its own password.
+      # --no-invoker-iam-check turns off Google sign-in for this service: the app asks for an Auth0 account.
       - name: Deploy
         run: |
           gcloud run deploy openterm --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
             --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
-            --set-secrets OPENTERM_PASSWORD=openterm-password:latest \
-            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN" \
+            --set-secrets AUTH0_CLIENT_SECRET=auth0-client-secret:latest \
+            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID" \
             --no-invoker-iam-check --max-instances 1 --memory 1Gi
 
-      - name: Check the password and the live data
+      - name: Check the sign-in
         id: check
         run: deploy/check.sh openterm "$DOMAIN"
 

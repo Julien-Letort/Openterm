@@ -10,12 +10,12 @@
   <body>
     <nav><a href="/">← tradingdata.fr</a> <a href="/confidentialite.html" hreflang="fr" lang="fr">Français</a> <a href="/privacidad.html" hreflang="es" lang="es">Español</a></nav>
     <h1>Privacy policy</h1>
-    <p class="dim">Last updated: December 26, 2026</p>
+    <p class="dim">Last updated: December 27, 2026</p>
 
     <p>
-      tradingdata.fr (formerly OpenTerm) has no user accounts, no advertising and no analytics, and sets no
-      cookies. It only handles the technical connection data and messages described here, and keeps your
-      settings in your browser.
+      tradingdata.fr (formerly OpenTerm) has no advertising and no analytics. You access it with a personal
+      account. It only handles the data of that account, the technical connection data and the messages described
+      here, and keeps your settings in your browser.
     </p>
 
     <h2>1. Who is responsible</h2>
@@ -34,6 +34,21 @@
           <tr><th>Data</th><th>Why</th><th>Legal basis (GDPR)</th><th>Kept for</th></tr>
         </thead>
         <tbody>
+          <tr>
+            <td>
+              Account: email address, password (kept by Auth0 in a hashed form that we cannot see), name if
+              provided, internal identifier
+            </td>
+            <td>Creating your account, signing you in, confirming your address, resetting the password</td>
+            <td>Performance of the contract: the terms of use (Art. 6(1)(b))</td>
+            <td>Until the account is deleted</td>
+          </tr>
+          <tr>
+            <td>Sign-in log, kept by Auth0: IP address, date and time, browser, result</td>
+            <td>Protecting accounts, spotting abusive access</td>
+            <td>Legitimate interest in keeping accounts secure (Art. 6(1)(f))</td>
+            <td>At most 30 days</td>
+          </tr>
           <tr>
             <td>
               Server logs: IP address, date and time, address requested (it contains the symbols viewed,
@@ -56,8 +71,7 @@
       </table>
     </div>
     <p>
-      The username and password requested on entry are shared by all users: they do not identify you. The
-      connection data is necessary to display the service. There is no automated decision-making or profiling.
+      The email address, password and connection data are necessary to access the service. There is no automated decision-making or profiling.
     </p>
 
     <h2>3. Data kept in your browser</h2>
@@ -73,10 +87,17 @@
       prices. They are only used to provide the features you use, which is why no consent banner is shown.
     </p>
 
+    <p>
+      One cookie, <code>__Host-session</code>, keeps you signed in. It contains your email address and your
+      account identifier, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own
+      cookies, which are necessary for signing in and for its security.
+    </p>
+
     <h2>4. Who receives the data</h2>
     <ul>
       <li>Artware Solutions LLC, which operates the site.</li>
       <li>Google Cloud, the processor that hosts the service and its logs.</li>
+      <li>Auth0 (Okta, Inc.), the processor that manages accounts and sign-in.</li>
       <li>Our email provider, for the messages you send us.</li>
     </ul>
     <p>
@@ -93,6 +114,10 @@
       transfers with its certification under the EU–US Data Privacy Framework and the European Commission's <a
       href="https://cloud.google.com/terms/sccs" rel="noreferrer">standard contractual clauses</a>.
     </p>
+    <p>
+      Accounts are hosted by Auth0 in its European Union region. Okta, Inc. is based in the United States: any
+      access from there is covered by the standard contractual clauses.
+    </p>
     <p>Artware Solutions LLC is based in the United States and may access the data described here from there.</p>
 
     <h2>6. Your rights</h2>
@@ -103,8 +128,8 @@
       reply within one month.
     </p>
     <p>
-      As there are no user accounts, you will need to give the IP address and period concerned so that your data
-      can be found in the logs.
+      Write from your account's email address, for example to have the account deleted. Server logs are not linked
+      to accounts: to find your data in them, give the IP address and period concerned.
     </p>
     <p>
       You can also complain to your country's data protection authority; in France, the <a
