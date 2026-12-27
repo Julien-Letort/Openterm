@@ -148,10 +148,14 @@ Once, in the [Auth0 dashboard](https://manage.auth0.com):
    - Allowed Callback URLs: `https://tradingdata.fr/auth/callback`
    - Allowed Logout URLs: `https://tradingdata.fr/`
    - until the domain works, add the same two addresses on the `run.app` address, separated by a comma
-2. **To keep access by invitation** (see the note on yfinance above): Authentication → Database → your connection →
-   turn on **Disable Sign Ups**. Then, in the application's Connections tab, turn off `google-oauth2`, which otherwise
-   lets in anyone with a Google account.
-3. User Management → Users → Create User for each person. They must confirm their address before they can enter.
+2. Anyone can create an account, from the "Sign up" link of Auth0's page: leave **Disable Sign Ups** off
+   (Authentication → Database → your connection). They must confirm their address before they can enter.
+3. Before opening to the public:
+   - Branding → Email Provider: connect your own. Auth0's built-in one is only meant for tests and sends few messages,
+     and nobody can enter without the confirmation email.
+   - In the application's Connections tab, turn off `google-oauth2`: it uses Auth0's test keys, and the privacy policy
+     does not describe Google sign-in.
+   - Settle the data source: yfinance is not an official API and is reserved for personal use (see above).
 4. Put the application's Client ID in `AUTH0_CLIENT_ID` in `.github/workflows/deploy.yml` (it is not a secret). Give
    its Client Secret to `deploy/setup-gcp.sh`, which stores it in Secret Manager. Never put it in the repository.
 
