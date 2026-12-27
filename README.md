@@ -165,7 +165,7 @@ therefore reach the Auth0 secret.
 
 ### Accounts
 
-In production each person signs in with their own [Auth0](https://auth0.com) account, and no shared password works.
+In production and on previews, each person signs in with their own [Auth0](https://auth0.com) account, and no shared password works.
 Auth0 keeps the passwords, confirms email addresses and sends password reset links. The server checks its answer, then
 keeps the person signed in for 7 days with a cookie (`backend/auth.py`). An account blocked in Auth0 can therefore keep
 its access for up to 7 days; changing the Client Secret signs everyone out.
@@ -200,14 +200,23 @@ the preview, and closing the pull request removes it.
 - Pull requests from forks get no preview, so that their code never reaches Google Cloud.
 - GitHub does not start workflows on a pull request with merge conflicts: solve them to update the preview.
 
-Previews ask for one shared password (username: `openterm`), not an account. They run in a separate Google Cloud
-project, so they cannot affect production. To set it up, once: create a project, link billing, then run the same script with `preview`:
+People sign in to previews with the same accounts as in production. Previews run in a separate Google Cloud project and
+use their own Auth0 application, so that code from a pull request never sees the production secret. To set them up, once:
 
-```bash
-bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
-```
+1. In the [Auth0 dashboard](https://manage.auth0.com), in the same tenant as production, create a second **Regular Web
+   Application**, for example "tradingdata.fr previews". **Never add these addresses to the production application.**
+   `ojdlsfb4wa` is specific to the dev project: it is in the `run.app` address of any preview.
+   - Allowed Callback URLs:
+     `https://*.dev.tradingdata.fr/auth/callback, https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/auth/callback`
+   - Allowed Logout URLs: `https://*.dev.tradingdata.fr/, https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/`
+2. Create a Google Cloud project, link billing, then run the same script with `preview`. It asks for the Client Secret of
+   that second application:
 
-Then set `PROJECT` and `PROJECT_NUMBER` in `.github/workflows/preview.yml`.
+   ```bash
+   bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
+   ```
+
+3. Set `PROJECT`, `PROJECT_NUMBER` and `AUTH0_CLIENT_ID` in `.github/workflows/preview.yml`.
 
 ### Custom domain
 
@@ -274,7 +283,7 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 | Variable | Effect |
 |---|---|
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Personal accounts: all three, or none. The password below is then ignored |
-| `OPENTERM_PASSWORD` | Shared password, required without Auth0 (previews, at home) |
+| `OPENTERM_PASSWORD` | Shared password, required without Auth0 (at home) |
 | `OPENTERM_USER` | Username (`openterm` by default) |
 | `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
 | `TERMINAL_DATA` | `live` by default in the container: shows an error rather than simulated prices |

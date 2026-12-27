@@ -3,7 +3,7 @@
     uvicorn serve:app        (depuis backend/, après « npm run build » dans frontend/)
 
 Avec les variables AUTH0_*, chacun se connecte avec son compte (auth.py) et aucun mot de passe commun n'est accepté.
-Sans elles (aperçus, conteneur à la maison), le même mot de passe est demandé à tous.
+Sans elles (conteneur à la maison), le même mot de passe est demandé à tous.
 
 En local, start.py lance directement app.py, sans mot de passe et sur 127.0.0.1 uniquement.
 """
