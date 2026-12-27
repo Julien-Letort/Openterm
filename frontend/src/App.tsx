@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, MOCK } from './api'
-import { parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
+import { MAX_COMPARE, parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
 import { AccountMenu } from './components/AccountMenu'
 import { CommandBar } from './components/CommandBar'
 import { Chart } from './components/Chart'
@@ -8,6 +8,8 @@ import { Description } from './components/Description'
 import { Help } from './components/Help'
 import { LanguageMenu } from './components/LanguageMenu'
 import { LayoutMenu } from './components/LayoutMenu'
+import { PhoneStage, PhoneTabs } from './components/Phone'
+import { TouchTips } from './components/TouchTips'
 import { Workspace } from './components/Workspace'
 import { Markets } from './components/Markets'
 import { News } from './components/News'
@@ -22,6 +24,7 @@ import { YieldCurve } from './components/screens/YieldCurve'
 import { clock } from './format'
 import { useClock, usePolling } from './hooks'
 import { sourceName, t, useLang } from './i18n'
+import { PHONE, TOUCH, useMedia } from './media'
 import {
   PRESETS,
   findLayout,
@@ -67,6 +70,9 @@ export default function App() {
   const [layoutMenu, setLayoutMenu] = useState(false)
   const [watchlist, setWatchlist] = useState<string[]>(loadWatchlist)
   const [help, setHelp] = useState(false)
+  const phone = useMedia(PHONE)
+  const touch = useMedia(TOUCH) || phone
+  const [phoneMenu, setPhoneMenu] = useState(false)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const [source, setSource] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -130,15 +136,26 @@ export default function App() {
     setTimeout(() => setMessage(null), 4000)
   }
 
+  const topNews = () => {
+    setNewsSymbol(null)
+    setPanel('N')
+  }
+  // Sans clavier : le titre affiché et les premiers de la liste de suivi ; on retire ensuite ceux qu'on ne veut pas.
+  const compareWatchlist = () => {
+    const symbols = [symbol, ...watchlist.filter((s) => s !== symbol)].slice(0, MAX_COMPARE)
+    if (symbols.length < 2) flash(t('command.compare_min'), true)
+    else setView({ kind: 'compare', symbols })
+  }
+
   const run = (raw: string) => {
     const cmd = parse(raw)
+    setPhoneMenu(false)
     switch (cmd.kind) {
       case 'help':
         setHelp(true)
         break
       case 'top':
-        setNewsSymbol(null)
-        setPanel('N')
+        topNews()
         break
       case 'add':
         setWatchlist((w) => [...w, ...cmd.symbols.filter((s) => !w.includes(s))])
@@ -172,7 +189,9 @@ export default function App() {
         break
       }
       case 'layout':
-        if (cmd.action === 'menu') setLayoutMenu(true)
+        // Le téléphone n'a pas de grille : la disposition de l'ordinateur reste telle quelle.
+        if (phone) flash(t('phone.layout'), true)
+        else if (cmd.action === 'menu') setLayoutMenu(true)
         else if (cmd.action === 'load') loadNamed(cmd.name!)
         else if (cmd.action === 'save') saveNamed(cmd.name!)
         else if (cmd.action === 'del') deleteNamed(cmd.name!)
@@ -212,6 +231,7 @@ export default function App() {
       }
       if (e.key === 'Escape') {
         setHelp(false)
+        setPhoneMenu(false)
         // Échap avec une ligne de commande vide : retour à la vue du titre.
         if (!input.current?.value) {
           setViewState({ kind: 'security' })
@@ -292,104 +312,166 @@ export default function App() {
         <Chart symbol={symbol} period={period} quote={q} active={mainActive} onPeriod={setPeriod} onFocus={focusMain} />
       )
   }
+  const functions: [string, string, () => void, boolean][] = [
+    ['F1', t('fkey.help'), () => setHelp(true), false],
+    ['F2', t('fkey.security'), () => setView({ kind: 'security' }), view.kind === 'security'],
+    ['F4', t('fkey.news'), () => {
+      if (touch) setNewsSymbol(symbol) // après « TOP », seul moyen sans clavier de revenir au titre
+      setPanel('N')
+    }, false],
+    ['F6', t('fkey.equities'), () => openScreen('EQ'), view.kind === 'screen' && view.name === 'EQ'],
+    ['F7', t('fkey.currencies'), () => openScreen('FX'), view.kind === 'screen' && view.name === 'FX'],
+    ['F8', t('fkey.rates'), () => openScreen('YCRV'), view.kind === 'curve'],
+    ['F9', t('fkey.commodities'), () => openScreen('CMDTY'), view.kind === 'screen' && view.name === 'CMDTY'],
+    ['F10', t('fkey.crypto'), () => openScreen('CRYPTO'), view.kind === 'screen' && view.name === 'CRYPTO'],
+    ['ECO', t('fkey.economy'), () => setView({ kind: 'macro', region: 'US' }), view.kind === 'macro'],
+    ['VOL', t('fkey.volatility'), () => openScreen('VOL'), view.kind === 'screen' && view.name === 'VOL'],
+    ['MOST', t('fkey.movers'), () => setView({ kind: 'movers', mover: 'ACTIVE' }), view.kind === 'movers'],
+    ['OMON', t('fkey.options'), () => setView({ kind: 'options', symbol }), view.kind === 'options'],
+  ]
+  // Écrans qui n'ont ni touche ni bouton sur l'ordinateur : au clavier, on tape leur commande.
+  if (touch) {
+    functions.push(
+      ['IVOL', t('ivol.title'), () => setView({ kind: 'ivol', symbol }), view.kind === 'ivol'],
+      ['COMP', t('fkey.compare'), compareWatchlist, view.kind === 'compare'],
+      ['TOP', t('fkey.top'), topNews, false],
+    )
+  }
+  const shownPanel: PanelId = panel === 'GP' || panel === 'V' ? 'MAIN' : panel
+  const panels: Record<PanelId, ReactNode> = {
+    MKT: (
+      <Markets
+        active={panel === 'MKT'}
+        selected={symbol}
+        onSelect={select}
+        onScreen={openScreen}
+        onFocus={() => setPanel('MKT')}
+        onSource={setSource}
+      />
+    ),
+    MAIN: mainPanel,
+    DES: <Description symbol={symbol} active={panel === 'DES'} onFocus={() => setPanel('DES')} />,
+    W: (
+      <Watchlist
+        symbols={watchlist}
+        active={panel === 'W'}
+        selected={symbol}
+        onSelect={select}
+        onRemove={(s) => setWatchlist((w) => w.filter((x) => x !== s))}
+        onFocus={() => setPanel('W')}
+      />
+    ),
+    N: <News symbol={newsSymbol} active={panel === 'N'} onFocus={() => setPanel('N')} />,
+  }
+  // Code de l'écran ouvert à la place du graphique, comme dans son titre.
+  const screenCode = {
+    security: null, compare: 'COMP', curve: 'YCRV', macro: 'ECO', options: 'OMON', ivol: 'IVOL', movers: 'MOST',
+    screen: view.kind === 'screen' ? view.name : null,
+  }[view.kind]
+
+  const functionButtons = functions.map(([k, label, fn, on]) => (
+    <button key={k} onClick={fn} className={on ? 'on' : ''}>
+      <span className="fk">{k}</span> {label}
+    </button>
+  ))
+  const clocks = (
+    <span className="clocks">
+      {CLOCKS.map(([label, tz]) => (
+        <span key={label}>
+          {label}{' '}
+          <b>{clock(now, tz)}</b>
+        </span>
+      ))}
+    </span>
+  )
+  const legal = (
+    <span className="legal">
+      <a href={`/terms.${lang}.html`} target="_blank" rel="noopener">{t('app.terms')}</a>
+      <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.link')}</a>
+    </span>
+  )
   const src = source || quote?.source || ''
 
   return (
-    <div className="app">
+    <div className={`app ${phone ? 'phone' : ''}`}>
       <div className="topbar">
         <picture className="brand">
           <source media="(max-width: 1000px)" srcSet="/favicon.svg" />
           <img src="/logo.svg" alt="tradingdata.fr" />
         </picture>
         <CommandBar ref={input} message={message} onSubmit={run} />
-        <LayoutMenu
-          state={layout}
-          nameOf={layoutName}
-          open={layoutMenu}
-          onOpen={setLayoutMenu}
-          onLoad={loadNamed}
-          onSave={saveNamed}
-          onDelete={deleteNamed}
-          onToggle={togglePanel}
-          onLock={toggleLock}
-          onReset={resetLayout}
-        />
-        <span className="clocks">
-          {CLOCKS.map(([label, tz]) => (
-            <span key={label}>
-              {label}{' '}
-              <b>{clock(now, tz)}</b>
-            </span>
-          ))}
-        </span>
-        <LanguageMenu />
-        <AccountMenu />
+        {!phone && (
+          <>
+            <LayoutMenu
+              state={layout}
+              nameOf={layoutName}
+              open={layoutMenu}
+              onOpen={setLayoutMenu}
+              onLoad={loadNamed}
+              onSave={saveNamed}
+              onDelete={deleteNamed}
+              onToggle={togglePanel}
+              onLock={toggleLock}
+              onReset={resetLayout}
+            />
+            {clocks}
+            <LanguageMenu />
+            <AccountMenu />
+          </>
+        )}
         <span className={`src ${src === MOCK ? 'mock' : 'live'}`} title={t('app.data_source')}>
           {src ? sourceName(src) : '…'}
         </span>
       </div>
 
-      <Workspace
-        items={layout.items}
-        locked={layout.locked}
-        onChange={onLayoutChange}
-        onReject={() => flash(t('app.no_room'), true)}
-        panels={{
-          MKT: (
-            <Markets
-              active={panel === 'MKT'}
-              selected={symbol}
-              onSelect={select}
-              onScreen={openScreen}
-              onFocus={() => setPanel('MKT')}
-              onSource={setSource}
-            />
-          ),
-          MAIN: mainPanel,
-          DES: <Description symbol={symbol} active={panel === 'DES'} onFocus={() => setPanel('DES')} />,
-          W: (
-            <Watchlist
-              symbols={watchlist}
-              active={panel === 'W'}
-              selected={symbol}
-              onSelect={select}
-              onRemove={(s) => setWatchlist((w) => w.filter((x) => x !== s))}
-              onFocus={() => setPanel('W')}
-            />
-          ),
-          N: <News symbol={newsSymbol} active={panel === 'N'} onFocus={() => setPanel('N')} />,
-        }}
-      />
+      {phone ? (
+        <PhoneStage current={shownPanel} panels={panels} />
+      ) : (
+        <Workspace
+          items={layout.items}
+          locked={layout.locked}
+          onChange={onLayoutChange}
+          onReject={() => flash(t('app.no_room'), true)}
+          panels={panels}
+        />
+      )}
 
-      <footer className="fkeys">
-        {(
-          [
-            ['F1', t('fkey.help'), () => setHelp(true), false],
-            ['F2', t('fkey.security'), () => setView({ kind: 'security' }), view.kind === 'security'],
-            ['F4', t('fkey.news'), () => setPanel('N'), false],
-            ['F6', t('fkey.equities'), () => openScreen('EQ'), view.kind === 'screen' && view.name === 'EQ'],
-            ['F7', t('fkey.currencies'), () => openScreen('FX'), view.kind === 'screen' && view.name === 'FX'],
-            ['F8', t('fkey.rates'), () => openScreen('YCRV'), view.kind === 'curve'],
-            ['F9', t('fkey.commodities'), () => openScreen('CMDTY'), view.kind === 'screen' && view.name === 'CMDTY'],
-            ['F10', t('fkey.crypto'), () => openScreen('CRYPTO'), view.kind === 'screen' && view.name === 'CRYPTO'],
-            ['ECO', t('fkey.economy'), () => setView({ kind: 'macro', region: 'US' }), view.kind === 'macro'],
-            ['VOL', t('fkey.volatility'), () => openScreen('VOL'), view.kind === 'screen' && view.name === 'VOL'],
-            ['MOST', t('fkey.movers'), () => setView({ kind: 'movers', mover: 'ACTIVE' }), view.kind === 'movers'],
-            ['OMON', t('fkey.options'), () => setView({ kind: 'options', symbol }), view.kind === 'options'],
-          ] as [string, string, () => void, boolean][]
-        ).map(([k, label, fn, on]) => (
-          <button key={k} onClick={fn} className={on ? 'on' : ''}>
-            <span className="fk">{k}</span> {label}
-          </button>
-        ))}
-        <span className="disclaimer">{t('app.disclaimer')}</span>
-        <span className="legal">
-          <a href={`/terms.${lang}.html`} target="_blank" rel="noopener">{t('app.terms')}</a>
-          <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.link')}</a>
-        </span>
-      </footer>
+      {phone ? (
+        <PhoneTabs
+          current={shownPanel}
+          screen={screenCode}
+          menu={phoneMenu}
+          onPanel={(id) => {
+            setPhoneMenu(false)
+            if (id === 'MAIN') focusMain()
+            else setPanel(id)
+          }}
+          onMenu={() => setPhoneMenu((open) => !open)}
+        />
+      ) : (
+        <footer className="fkeys">
+          {functionButtons}
+          <span className="disclaimer">{t('app.disclaimer')}</span>
+          {legal}
+        </footer>
+      )}
+
+      {phone && phoneMenu && (
+        <div className="phone-menu">
+          <div className="fkeys" onClick={() => setPhoneMenu(false)}>{functionButtons}</div>
+          <div className="phone-settings">
+            <LanguageMenu />
+            <AccountMenu />
+          </div>
+          {clocks}
+          <p className="dim">{t('phone.hint')}</p>
+          <p className="dim">{t('app.disclaimer')}</p>
+          {legal}
+        </div>
+      )}
 
       {help && <Help onClose={() => setHelp(false)} />}
+      <TouchTips />
     </div>
   )
 }

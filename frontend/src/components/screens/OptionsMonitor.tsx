@@ -3,6 +3,7 @@ import { optionsApi, type OptionChain, type OptionSide } from '../../api'
 import { compact, day, num, percent, price } from '../../format'
 import { usePolling } from '../../hooks'
 import { subtitle, t } from '../../i18n'
+import { NARROW, useMedia } from '../../media'
 import { SERIES } from '../../palette'
 import { MockTag, Panel, Status } from '../Panel'
 
@@ -91,6 +92,9 @@ function Chain({
   atmRef: React.RefObject<HTMLTableRowElement | null>
 }) {
   const s = data.summary!
+  // Téléphone : calls ou puts, avec le prix d'exercice à gauche, plutôt que 13 colonnes.
+  const narrow = useMedia(NARROW)
+  const [shown, setShown] = useState<'call' | 'put'>('call')
   const spot = data.spot ?? 0
   const atmIdx = data.rows.reduce((best, r, i) => (Math.abs(r.strike - spot) < Math.abs(data.rows[best].strike - spot) ? i : best), 0)
   const rows = win ? data.rows.slice(Math.max(0, atmIdx - win), atmIdx + win + 1) : data.rows
@@ -113,7 +117,7 @@ function Chain({
       <td key="ask" className={`num ${itm}`}>{o ? p2(o.ask) : ''}</td>,
       <td key="last" className={`num strong ${itm}`}>{o ? p2(o.last) : ''}</td>,
     ]
-    return kind === 'call' ? cells : cells.reverse()
+    return kind === 'call' && !narrow ? cells : cells.reverse()
   }
 
   return (
@@ -145,16 +149,25 @@ function Chain({
         />
         <Stat label={t('options.max_pain')} value={price(s.maxPain)} sub={t('options.max_pain_help')} />
       </div>
+      {narrow && (
+        <div className="periods sides">
+          {(['call', 'put'] as const).map((k) => (
+            <button key={k} className={k === shown ? 'on' : ''} aria-pressed={k === shown} onClick={() => setShown(k)}>
+              {t(`options.${k}s`)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="omon-table">
         <table className="qtable chain">
           <thead>
-            <tr className="chain-sides">
+            {!narrow && <tr className="chain-sides">
               <th colSpan={6} className="calls-h">{t('options.calls')}</th>
               <th />
               <th colSpan={6} className="puts-h">{t('options.puts')}</th>
-            </tr>
+            </tr>}
             <tr>
-              {columns.map((c) => <th key={c}>{t(c)}</th>)}
+              {!narrow && columns.map((c) => <th key={c}>{t(c)}</th>)}
               <th className="strike">{t('options.strike')}</th>
               {[...columns].reverse().map((c) => <th key={c}>{t(c)}</th>)}
             </tr>
@@ -167,9 +180,9 @@ function Chain({
               const spotLine = next && r.strike <= spot && next.strike > spot
               return (
                 <tr key={r.strike} ref={isAtm ? atmRef : undefined} className={`${isAtm ? 'atm' : ''} ${spotLine ? 'spot-line' : ''}`}>
-                  {side(r.call, 'call')}
+                  {!narrow && side(r.call, 'call')}
                   <td className="strike">{price(r.strike)}</td>
-                  {side(r.put, 'put')}
+                  {narrow ? side(r[shown], shown) : side(r.put, 'put')}
                 </tr>
               )
             })}

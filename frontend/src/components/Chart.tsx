@@ -15,6 +15,7 @@ import { PERIODS, type PeriodKey } from '../commands'
 import { compact, num, pct, price, signed, tone } from '../format'
 import { usePolling } from '../hooks'
 import { locale, subtitle, t, useLang } from '../i18n'
+import { readByTap } from '../touch'
 import { Panel, Status } from './Panel'
 
 interface Props {
@@ -142,7 +143,11 @@ export function Chart({ symbol, period, quote, active, onPeriod, onFocus }: Prop
       setLegend(k ?? candles.at(-1) ?? null)
     }
     c.subscribeCrosshairMove(handler)
-    return () => c.unsubscribeCrosshairMove(handler)
+    const stop = readByTap(c, () => series.current?.candles, handler)
+    return () => {
+      stop()
+      c.unsubscribeCrosshairMove(handler)
+    }
   }, [candles])
 
   const dir = quote ? tone(quote.change) : 'flat'

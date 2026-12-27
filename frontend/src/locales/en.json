@@ -394,5 +394,16 @@
   "name.^VXEEM": "Emerging markets (VXEEM)",
   "name.^OVX": "Oil (OVX)",
   "name.^GVZ": "Gold (GVZ)",
-  "name.^MOVE": "US rates (MOVE)"
+  "name.^MOVE": "US rates (MOVE)",
+  "tab.MAIN": "CHART",
+  "tab.SCREEN": "SCREEN",
+  "tab.MKT": "MARKETS",
+  "tab.W": "WATCH",
+  "tab.DES": "PROFILE",
+  "tab.N": "NEWS",
+  "tab.MENU": "MENU",
+  "fkey.compare": "COMPARE",
+  "fkey.top": "TOP NEWS",
+  "phone.hint": "Press and hold an item for details.",
+  "phone.layout": "Layouts are available on a larger screen."
 }

@@ -112,45 +112,6 @@ a:hover {
   color: var(--amber);
 }
 
-.grid {
-  display: grid;
-  gap: 2px;
-  padding: 2px;
-  min-height: 0;
-  grid-template-columns: minmax(300px, 1fr) minmax(420px, 2.2fr) minmax(300px, 1fr);
-  grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr);
-  grid-template-areas:
-    'mkt gp w'
-    'mkt des n';
-}
-.area-mkt {
-  grid-area: mkt;
-}
-.area-gp {
-  grid-area: gp;
-}
-.area-w {
-  grid-area: w;
-}
-.area-des {
-  grid-area: des;
-}
-.area-n {
-  grid-area: n;
-}
-
-@media (max-width: 1100px) {
-  .grid {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 420px 320px 320px;
-    grid-template-areas:
-      'gp gp'
-      'mkt w'
-      'des n';
-    overflow: auto;
-  }
-}
-
 /* ---------------------------------------------------------------- panneaux */
 
 .panel {
@@ -532,24 +493,6 @@ a:hover {
 }
 
 /* ---------------------------------------------------------------- vues larges (écrans, comparaison, courbe) */
-
-.grid.wide {
-  grid-template-areas:
-    'mkt view w'
-    'mkt view n';
-}
-.area-view {
-  grid-area: view;
-}
-@media (max-width: 1100px) {
-  .grid.wide {
-    grid-template-rows: 640px 320px 320px;
-    grid-template-areas:
-      'view view'
-      'mkt w'
-      'mkt n';
-  }
-}
 
 .note {
   margin: 6px 8px;

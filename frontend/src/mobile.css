@@ -1,0 +1,415 @@
+/*
+ * Écrans tactiles et téléphones. L'interface de l'ordinateur (souris) ne dépend d'aucune règle d'ici :
+ *   - « pointer: coarse » : tout écran tactile, tablette comprise (même grille, cibles plus grandes) ;
+ *   - « .phone » : un panneau à la fois, posé par App.tsx selon PHONE (media.ts).
+ */
+
+.touch-only {
+  display: none;
+}
+.touch-tip {
+  position: fixed;
+  z-index: 200;
+  width: max-content;
+  max-width: 260px;
+  padding: 6px 10px;
+  color: var(--text);
+  background: #111;
+  border: 1px solid var(--amber);
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- tout écran tactile */
+
+@media (pointer: coarse) {
+  .app {
+    height: 100dvh; /* suit la barre d'adresse du navigateur */
+  }
+  .touch-only {
+    display: inline;
+  }
+  [title] {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  .tchart svg,
+  .curve-plot svg {
+    touch-action: pan-y;
+  }
+
+  /* iOS agrandit la page quand on entre dans un champ de moins de 16 px. */
+  .cmdbar input,
+  .lyt-save input {
+    font-size: 16px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .cmdbar {
+    min-width: 220px;
+    padding: 0 0 0 6px;
+  }
+  .go {
+    align-self: stretch;
+    min-width: 52px;
+    min-height: 36px;
+  }
+  .clocks {
+    order: 1; /* sur la seconde ligne quand tout ne tient pas */
+  }
+  .account,
+  .lyt-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 36px;
+  }
+
+  .panel-head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .panel-title {
+    flex: 1 1 0;
+    min-width: 70px;
+  }
+  .panel-right {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .periods {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .periods button,
+  .link-btn,
+  .exp-bar button {
+    flex: none;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+  }
+
+  .qtable .qrow td {
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+  .perf th.sortable,
+  .group-link {
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+  .rm button,
+  .cmp-rm,
+  .help header button,
+  .lyt-del {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .qtable .qrow td.rm {
+    padding: 0;
+  }
+  .cmp-sym {
+    min-height: 36px;
+    padding: 0 4px;
+  }
+  .news li {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .lyt-item,
+  .lyt-check,
+  .lyt-actions button,
+  .lyt-save button {
+    min-height: 36px;
+    align-items: center;
+  }
+  .lyt-menu {
+    max-height: calc(100dvh - 60px);
+    overflow: auto;
+  }
+  .tile-name {
+    white-space: normal;
+  }
+  .eco-card footer,
+  .stat-label,
+  .stat-sub {
+    white-space: normal;
+  }
+
+  .fkeys {
+    flex-wrap: wrap;
+  }
+  .fkeys button {
+    min-height: 36px;
+  }
+  .fkeys .disclaimer {
+    flex: 1 1 200px;
+    margin-left: 0;
+    white-space: normal;
+  }
+  .fkeys .legal a,
+  .help p a {
+    display: inline-block;
+    padding: 9px 0;
+  }
+
+  .help {
+    min-width: 0;
+    max-width: 100%;
+    max-height: 100dvh;
+    overflow: auto;
+  }
+  .help header {
+    position: sticky;
+    top: 0;
+    align-items: center;
+  }
+
+  /* Options : une ligne de chiffres clés qui défile, pour laisser la place au tableau. */
+  .area-view .panel-body:has(.omon) {
+    overflow: auto;
+  }
+  .omon > .omon-stats {
+    display: flex;
+    overflow-x: auto;
+  }
+  .omon > .omon-stats .stat {
+    flex: none;
+  }
+  .omon .stat-label,
+  .omon .stat-sub {
+    white-space: nowrap;
+  }
+  .omon-table {
+    flex: 1 0 200px;
+  }
+  .ivol .omon-stats {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  /* Le tableau sous la courbe ne tient pas toujours : le panneau défile. */
+  .area-view .panel-body:has(.curve) {
+    display: block;
+    overflow: auto;
+  }
+  .curve {
+    min-height: 100%;
+  }
+}
+
+/* Tablette en portrait : le panneau principal est étroit. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .ivol-grid,
+  .des {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- téléphone */
+
+.phone .topbar {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.phone .cmdbar {
+  min-width: 0;
+}
+.phone .cmdbar input {
+  font-size: 16px;
+}
+.phone .cmd-msg {
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  z-index: 50;
+}
+
+.stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.stage-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+/* Caché mais toujours à sa taille : le graphique ne se recadre pas quand on y revient. */
+.stage-panel.away {
+  visibility: hidden;
+}
+.stage-panel > .panel {
+  flex: 1;
+  border-width: 0;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  background: #0b0b0b;
+}
+.tabs button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0;
+  border-top: 2px solid transparent;
+  color: var(--dim);
+  overflow: hidden;
+}
+.tabs b {
+  color: var(--amber-dim);
+}
+.tabs span {
+  font-size: 10px;
+}
+.tabs button.on {
+  color: var(--text);
+  border-color: var(--amber);
+  background: #1a1408;
+}
+.tabs button.on b {
+  color: var(--amber);
+}
+
+.phone-menu {
+  grid-area: 2 / 1;
+  z-index: 40;
+  overflow: auto;
+  padding: 8px;
+  background: var(--bg);
+}
+.phone .fkeys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.phone .fkeys button {
+  min-height: 44px;
+  text-align: left;
+}
+.phone-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+.phone-menu .clocks {
+  flex-wrap: wrap;
+}
+.phone-menu p {
+  margin: 10px 0;
+}
+.phone-menu .legal {
+  display: flex;
+  gap: 20px;
+}
+.phone-menu .legal a {
+  padding: 10px 0;
+}
+
+.phone .chart-box {
+  min-height: 170px;
+}
+.phone .chart-head {
+  gap: 2px 14px;
+}
+.phone .ohlc {
+  margin-left: 0;
+}
+.phone .area-gp .panel-body,
+.phone .area-view .panel-body:has(.compare) {
+  overflow: auto;
+}
+.phone .curve-chart {
+  flex: none;
+  height: 280px;
+}
+.phone .des {
+  grid-template-columns: 1fr;
+}
+.phone .ivol-grid {
+  grid-template-columns: 1fr;
+}
+.phone .kv > div {
+  padding: 4px 0;
+}
+
+/* Tableaux larges : ils défilent dans leur panneau, la première colonne reste en place. */
+.phone .scroll-x,
+.phone .curve-tables {
+  overflow-x: auto;
+}
+.phone .perf td:first-child,
+.phone .perf th:first-child,
+.phone .movers td:first-child,
+.phone .movers th:first-child,
+.phone .fxm th:first-child,
+.phone .ctable td:first-child,
+.phone .ctable th:first-child,
+.phone .chain .strike:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #0d0d0d;
+}
+.phone .movers th:first-child,
+.phone .chain th.strike:first-child {
+  z-index: 3;
+}
+.phone .movers thead th,
+.phone .chain thead th {
+  z-index: 2;
+}
+.phone .perf .sym {
+  max-width: 128px;
+}
+
+.phone .sides {
+  flex: none;
+  padding: 4px 6px;
+}
+.phone .cmp-item .dim {
+  display: none; /* le symbole suffit : la place va au graphique */
+}
+
+.phone .help table,
+.phone .help tbody,
+.phone .help tr,
+.phone .help td {
+  display: block;
+}
+.phone .help tr {
+  padding: 6px 0;
+  border-bottom: 1px solid #1a1a1a;
+}
+.phone .help td {
+  padding: 0 4px;
+  border: 0;
+}
+
+/* Téléphone à l'horizontale : la hauteur manque, tout l'écran des options défile. */
+@media (max-height: 500px) {
+  .phone .tabs button {
+    min-height: 38px;
+    flex-direction: row;
+    gap: 6px;
+  }
+  .phone .area-view .panel-body:has(.omon) {
+    display: block;
+    overflow: auto;
+  }
+  .phone .omon-table {
+    overflow-y: visible;
+  }
+}
