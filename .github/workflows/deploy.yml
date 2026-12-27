@@ -21,7 +21,7 @@ env:
   REGION: europe-west1
   DOMAIN: tradingdata.fr  # connected once by deploy/setup-domain.sh
   AUTH0_DOMAIN: tradingdatafr.eu.auth0.com
-  AUTH0_CLIENT_ID: ""  # shown by Auth0 in the application's settings, not a secret
+  AUTH0_CLIENT_ID: cDETQczsg5L4RDNExQH1jfmpUgWOyZa5  # shown by Auth0 in the application's settings, not a secret
 
 jobs:
   checks:
