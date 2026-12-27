@@ -1,7 +1,8 @@
 """Acceptation des conditions d'utilisation : qui a accepté quelle version, et quand.
 
-Demandée à la première connexion, puis à chaque nouvelle VERSION. Chaque acceptation est un document Firestore,
-users/COMPTE/terms/VERSION, jamais modifié ensuite : l'historique reste complet.
+Demandée à la première connexion, puis à chaque version majeure (terms_text.py) ; jamais tant que le texte est un projet.
+Chaque acceptation est un document Firestore, users/COMPTE/terms/MAJEURE, jamais modifié ensuite. Il contient la version
+exacte et l'empreinte de la page acceptée, à comparer avec celles de la release GitHub.
 """
 
 from __future__ import annotations
@@ -16,10 +17,8 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 import auth
+from terms_text import Document
 
-# Version en vigueur, affichée en haut des pages terms.*.html, par exemple « 1.0 ». Vide tant que le texte est un
-# projet : rien n'est alors demandé. La changer redemande l'accord de tout le monde ; pas pour une faute de frappe.
-VERSION = ""
 PATH = "/auth/terms"
 
 METADATA = "http://metadata.google.internal/computeMetadata/v1"
@@ -33,8 +32,8 @@ class StoreError(Exception):
 
 
 class Store(Protocol):
-    async def accepted(self, user: str, version: str) -> bool: ...
-    async def accept(self, user: str, version: str, lang: str) -> None: ...
+    async def accepted(self, user: str, major: str) -> bool: ...
+    async def accept(self, user: str, document: Document, lang: str) -> None: ...
 
 
 class Firestore:
@@ -63,17 +62,18 @@ class Firestore:
         # Encodé deux fois : le nom du document garde « %2F », car il ne peut pas contenir de « / ».
         return f"users/{quote(quote(user, safe='|'), safe='')}/terms"
 
-    async def accepted(self, user: str, version: str) -> bool:
-        response = await self.request("GET", f"{self.folder(user)}/{quote(version, safe='')}")
+    async def accepted(self, user: str, major: str) -> bool:
+        response = await self.request("GET", f"{self.folder(user)}/{major}")
         # 404 aussi quand la base n'existe pas : accept() échoue alors, et rien n'est tenu pour accepté.
         if response.status_code not in (200, 404):
             raise StoreError(f"HTTP {response.status_code}")
         return response.status_code == 200
 
-    async def accept(self, user: str, version: str, lang: str) -> None:
+    async def accept(self, user: str, document: Document, lang: str) -> None:
         now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-        response = await self.request("POST", self.folder(user), params={"documentId": version}, json={"fields": {
-            "version": {"stringValue": version}, "accepted_at": {"timestampValue": now}, "lang": {"stringValue": lang}}})
+        response = await self.request("POST", self.folder(user), params={"documentId": document.major}, json={"fields": {
+            "version": {"stringValue": document.version}, "accepted_at": {"timestampValue": now},
+            "lang": {"stringValue": lang}, "sha256": {"stringValue": document.sha256(lang)}}})
         # 409 : déjà accepté, par exemple dans un autre onglet. La première date est gardée.
         if response.status_code not in (200, 409):
             raise StoreError(f"HTTP {response.status_code}")
@@ -148,13 +148,14 @@ def page(lang: str, version: str, notice: str = "", status: int = 200) -> HTMLRe
 
 
 class Terms:
-    def __init__(self, version: str, store: Store) -> None:
-        self.version = version
+    def __init__(self, document: Document, store: Store) -> None:
+        self.document = document
+        self.version = document.version
         self.store = store
 
     def pending(self, session: dict) -> bool:
-        """Vrai si cette session n'a pas encore l'accord de son compte pour la version en vigueur."""
-        return session.get("terms") != self.version
+        """Vrai si cette session n'a pas encore l'accord de son compte pour la version majeure en vigueur."""
+        return session.get("terms") != self.document.major
 
     async def respond(self, request: Request, lang: str) -> Response:
         """Réponse à PATH pour une personne connectée : la page, ou l'enregistrement de son accord."""
@@ -168,11 +169,11 @@ class Terms:
                     return page(lang, self.version, "changed", 409)
                 if form.get("accept") != ["yes"]:
                     return page(lang, self.version, "unchecked", 400)
-                await self.store.accept(user, self.version, lang)
-            elif self.pending(request.session) and not await self.store.accepted(user, self.version):
+                await self.store.accept(user, self.document, lang)
+            elif self.pending(request.session) and not await self.store.accepted(user, self.document.major):
                 return page(lang, self.version)
         except StoreError as exc:
             log.error("Acceptation des conditions : Firestore a échoué (%s)", exc)
             return page(lang, self.version, "failed", 503)
-        request.session["terms"] = self.version
+        request.session["terms"] = self.document.major
         return RedirectResponse("/", 303)

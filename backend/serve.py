@@ -27,6 +27,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import app as api
 import auth
 import terms
+import terms_text
 from errors import detail
 
 DIST = Path(os.environ.get("OPENTERM_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
@@ -255,8 +256,18 @@ def protect(site: ASGIApp, auth0: auth.Auth0 | None, conditions: terms.Terms | N
     return BasicAuth(site, user=USER, password=PASSWORD)
 
 
+DOCUMENT = terms_text.load(DIST)
+
+
+async def terms_page(request: Request) -> HTMLResponse:
+    lang = request.url.path.split(".")[1]
+    return HTMLResponse(DOCUMENT.page(lang), headers={"Cache-Control": "no-cache"})
+
+
+for language in auth.LANGUAGES:  # avant l'interface, qui servirait ces fichiers sans leur version
+    api.app.add_route(f"/terms.{language}.html", terms_page)
 api.app.mount("/", Interface(directory=DIST, html=True), name="interface")
 api.app.add_middleware(GZipMiddleware, minimum_size=1000)
 # PublicAddress à l'extérieur : on change d'adresse avant de demander la connexion.
-CONDITIONS = terms.Terms(terms.VERSION, terms.Firestore()) if terms.VERSION else None
+CONDITIONS = terms.Terms(DOCUMENT, terms.Firestore()) if DOCUMENT.version else None
 app = PublicAddress(protect(api.app, auth.Auth0(*AUTH0) if all(AUTH0) else None, CONDITIONS), DOMAIN)
