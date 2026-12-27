@@ -25,6 +25,7 @@ import { YieldCurve } from './components/screens/YieldCurve'
 import { clock } from './format'
 import { leavePage, useClock, usePage, usePolling } from './hooks'
 import { sourceName, t, useLang } from './i18n'
+import { applyPreferences } from './preferences'
 import { PHONE, TOUCH, useMedia } from './media'
 import { addStudy, loadSettings, saveSettings, DEFAULT_SETTINGS, type ChartSettings } from './ta/settings'
 import type { Tool } from './ta/drawings'
@@ -85,9 +86,14 @@ export default function App() {
   const now = useClock()
   const { data: me } = usePolling(api.me, 0, [])
   const page = usePage()
+  const accounts = !!me?.user
   const profile = page === 'profile' ? me?.user : null
 
   useEffect(() => localStorage.setItem(WL_KEY, JSON.stringify(watchlist)), [watchlist])
+
+  useEffect(() => {
+    if (me?.user) applyPreferences(me.user)
+  }, [me])
 
   const { data: quote } = usePolling(() => api.quotes([symbol]), 15_000, [symbol])
 
@@ -442,7 +448,7 @@ export default function App() {
               onReset={resetLayout}
             />}
             {clocks}
-            <LanguageMenu />
+            {me && !accounts && <LanguageMenu />}
           </>
         )}
         <span className={`src ${src === MOCK ? 'mock' : 'live'}`} title={t('app.data_source')}>
@@ -486,9 +492,7 @@ export default function App() {
       {phone && phoneMenu && (
         <div className="phone-menu">
           <div className="fkeys" onClick={() => setPhoneMenu(false)}>{functionButtons}</div>
-          <div className="phone-settings">
-            <LanguageMenu />
-          </div>
+          {me && !accounts && <div className="phone-settings"><LanguageMenu /></div>}
           {clocks}
           <p className="dim">{t('phone.hint')}</p>
           <p className="dim">{t('app.disclaimer')}</p>

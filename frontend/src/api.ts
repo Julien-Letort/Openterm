@@ -1,4 +1,5 @@
 import { ApiError, httpError } from './errors'
+import type { Lang } from './i18n'
 
 /** Le serveur renvoie des codes (source, groupes, erreurs…) : leurs textes sont dans locales/. */
 export const MOCK = 'MOCK'
@@ -74,10 +75,10 @@ export interface Sourced<T> {
 
 const unreachable = () => new ApiError({ code: import.meta.env.DEV ? 'unreachable_dev' : 'unreachable' })
 
-async function get<T>(path: string): Promise<T> {
+async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(path)
+    res = await fetch(path, init)
   } catch {
     throw unreachable()
   }
@@ -89,8 +90,10 @@ async function get<T>(path: string): Promise<T> {
     if (error.detail.code === 'signed_out') location.reload() // session terminée : le serveur montre la page d'accueil
     throw error
   }
-  return res.json()
+  return res
 }
+
+const get = async <T>(path: string): Promise<T> => (await request(path)).json()
 
 const q = encodeURIComponent
 
@@ -99,10 +102,20 @@ export interface Account {
   email: string
   name: string | null
   picture: string | null
+  /** Choix gardés avec le compte ; null quand la base de données ne répond pas. */
+  preferences: Preferences | null
+}
+
+export interface Preferences {
+  lang: Lang | null
 }
 
 export const api = {
   me: () => get<{ user: Account | null }>('/api/me'),
+  savePreferences: (changes: Partial<Preferences>) =>
+    request('/api/me/preferences', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+    }),
   quotes: (symbols: string[]) => get<Sourced<Quote[]>>(`/api/quotes?symbols=${q(symbols.join(','))}`),
   markets: () => get<{ source: string; groups: MarketGroup[] }>('/api/markets'),
   history: (symbol: string, period: string, interval: string, warmup: number) =>

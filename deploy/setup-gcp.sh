@@ -46,7 +46,7 @@ if [ -n "$trusted" ] && [[ "$trusted" != *"/$WORKFLOW@"* ]]; then
 fi
 
 step "Enabling the services"
-gc services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
+gc services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com firestore.googleapis.com \
   iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com cloudresourcemanager.googleapis.com
 NUMBER="$(gc projects describe "$PROJECT" --format='value(projectNumber)')"
 
@@ -76,6 +76,12 @@ cat > "$POLICY" <<'JSON'
 JSON
 gc artifacts repositories set-cleanup-policies openterm --location "$REGION" --policy "$POLICY" --no-dry-run >/dev/null
 
+# Never replaced nor deleted by this script. The location cannot be changed later.
+step "Database: Firestore, for each person's preferences"
+gc firestore databases describe --database="(default)" >/dev/null 2>&1 ||
+  retry gc firestore databases create --database="(default)" --location "$REGION" --type=firestore-native \
+    --delete-protection
+
 step "Service accounts: one runs the app, the other deploys it"
 for name in openterm openterm-deploy; do
   gc iam service-accounts describe "${name}@${PROJECT}.iam.gserviceaccount.com" >/dev/null 2>&1 ||
@@ -85,6 +91,8 @@ done
 step "Permissions"
 retry gc secrets add-iam-policy-binding "$SECRET" \
   --role roles/secretmanager.secretAccessor --member "serviceAccount:$APP"
+retry gc projects add-iam-policy-binding "$PROJECT" \
+  --role roles/datastore.user --member "serviceAccount:$APP" --condition=None
 retry gc artifacts repositories add-iam-policy-binding openterm --location "$REGION" \
   --role roles/artifactregistry.writer --member "serviceAccount:$DEPLOYER"
 retry gc projects add-iam-policy-binding "$PROJECT" \

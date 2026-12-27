@@ -28,7 +28,7 @@ export type Lang = keyof typeof LANGUAGES
 export const CATALOGS: Record<Lang, Record<Key, string>> = { fr, en, es }
 
 const STORAGE = 'openterm.lang'
-const isLang = (v: unknown): v is Lang => typeof v === 'string' && Object.hasOwn(LANGUAGES, v)
+export const isLang = (v: unknown): v is Lang => typeof v === 'string' && Object.hasOwn(LANGUAGES, v)
 
 /** Langue enregistrée, sinon la première langue du navigateur que l'on connaît, sinon l'anglais. */
 export function pickLang(saved: string | null, browser: readonly string[]): Lang {
@@ -36,7 +36,8 @@ export function pickLang(saved: string | null, browser: readonly string[]): Lang
   return browser.map((l) => l.slice(0, 2).toLowerCase()).find(isLang) ?? 'en'
 }
 
-function savedLang(): string | null {
+/** Langue choisie sur cet appareil ; null si on suit celle du navigateur. */
+export function savedLang(): string | null {
   try {
     return localStorage.getItem(STORAGE)
   } catch {

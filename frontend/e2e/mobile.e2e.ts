@@ -198,8 +198,8 @@ test('les options gardent un tableau lisible', async ({ page }) => {
 
 test.describe('profil', () => {
   const PICTURE = 'https://lh3.googleusercontent.com/a/ada=s96-c'
-  const ADA = { email: 'ada@example.com', name: null, picture: null }
-  const signedInAs = async (page: Page, user: { email: string; name: string | null; picture: string | null }) => {
+  const ADA = { email: 'ada@example.com', name: null, picture: null, preferences: { lang: 'fr' } }
+  const signedInAs = async (page: Page, user: object) => {
     await page.route('**/api/me', (route) => route.fulfill({ json: { user } }))
     await page.reload()
   }
@@ -215,7 +215,7 @@ test.describe('profil', () => {
   test('le bouton est en haut à droite, avec la photo de Google', async ({ page }) => {
     await page.route(PICTURE, (route) => route.fulfill({
       contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"/>' }))
-    await signedInAs(page, { email: `${'ada.'.repeat(20)}lovelace@example.com`, name: 'Ada Lovelace', picture: PICTURE })
+    await signedInAs(page, { email: `${'ada.'.repeat(20)}lovelace@example.com`, name: 'Ada Lovelace', picture: PICTURE, preferences: null })
     await expect(button(page).locator('img')).toHaveAttribute('src', PICTURE)
     const { width } = page.viewportSize()!
     const at = (await button(page).boundingBox())!
@@ -239,12 +239,16 @@ test.describe('profil', () => {
   test('la barre du haut tient sur un très petit téléphone', async ({ page }) => {
     test.skip(test.info().project.name !== 'phone', 'téléphone')
     await page.setViewportSize({ width: 320, height: 568 })
-    await page.evaluate(() => localStorage.setItem('openterm.lang', 'es')) // l'étiquette la plus longue
-    await signedInAs(page, ADA)
+    await signedInAs(page, { ...ADA, preferences: { lang: 'es' } }) // l'étiquette la plus longue
     await page.locator('.account-btn').tap()
     await expect(page.locator('.account-menu')).toBeVisible()
     await expectFits(page)
     expect((await page.locator('.cmdbar input').boundingBox())!.width).toBeGreaterThan(60)
+    // Les trois langues tiennent sur une ligne du profil.
+    await page.locator('.account-menu a').first().tap()
+    const rows = await page.locator('.page .langs button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))
+    expect(rows).toHaveLength(3)
+    expect(new Set(rows).size).toBe(1)
   })
 
   test("le menu se ferme sans changer d'écran", async ({ page }) => {
@@ -304,6 +308,57 @@ test.describe('profil', () => {
     await expect(page).toHaveURL(/\/auth\/logout$/)
   })
 
+  test('la langue se choisit dans le profil et suit le compte', async ({ page }) => {
+    const sent: unknown[] = []
+    let status = 204
+    await page.route('**/api/me/preferences', (route) => {
+      sent.push(route.request().method(), route.request().postDataJSON())
+      return route.fulfill(status === 204 ? { status } : { status, json: { detail: { code: 'preferences_not_saved' } } })
+    })
+    await signedInAs(page, ADA)
+    await expect(button(page)).toBeVisible()
+    await expect(page.locator('.langs')).toHaveCount(0)
+    if (isPhone()) {
+      await page.locator('.tabs button').last().tap()
+      await expect(page.locator('.phone-menu')).toBeVisible()
+      await expect(page.locator('.langs')).toHaveCount(0)
+    }
+    await openProfile(page)
+    await page.getByRole('button', { name: 'English' }).click()
+    await expect(page.getByRole('heading', { name: 'Preferences' })).toBeVisible()
+    await expect(page.getByRole('status')).toBeEmpty()
+    await expectFits(page)
+    expect(sent).toEqual(['PATCH', { lang: 'en' }])
+
+    status = 503
+    await page.getByRole('button', { name: 'Español' }).click()
+    await expect(page.getByRole('heading', { name: 'Preferencias' })).toBeVisible()
+    await expect(page.getByRole('status')).toContainText('solo en este dispositivo')
+  })
+
+  test("le compte décide de la langue, ou reçoit celle de l'appareil", async ({ page }) => {
+    const sent: unknown[] = []
+    await page.route('**/api/me/preferences', (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    })
+    const shown = (lang: string) => expect(page.locator('html')).toHaveAttribute('lang', lang)
+    await signedInAs(page, { ...ADA, preferences: { lang: null } }) // rien de choisi nulle part
+    await expect(page.locator('.account-btn')).toBeVisible()
+    expect(sent).toEqual([])
+
+    await page.evaluate(() => localStorage.setItem('openterm.lang', 'es'))
+    await signedInAs(page, { ...ADA, preferences: { lang: null } })
+    await expect.poll(() => sent).toEqual([{ lang: 'es' }])
+    await shown('es')
+    await signedInAs(page, { ...ADA, preferences: { lang: 'en' } })
+    await shown('en')
+    await signedInAs(page, { ...ADA, preferences: null }) // base de données en panne
+    await expect(page.locator('.account-btn')).toBeVisible()
+    await shown('en')
+    expect(sent).toHaveLength(1)
+  })
+
   test("n'apparaît pas sans comptes", async ({ page }) => {
     await page.goto('/#profile')
     const me = page.waitForResponse('**/api/me')
@@ -312,6 +367,9 @@ test.describe('profil', () => {
     await expect(page.locator('.big').first()).toBeVisible()
     await expect(button(page)).toHaveCount(0)
     await expect(title(page)).toHaveCount(0)
+    if (isPhone()) await page.locator('.tabs button').last().tap()
+    await page.locator('.langs button', { hasText: 'EN' }).click() // la langue reste à sa place
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   })
 })
 
