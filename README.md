@@ -175,7 +175,7 @@ address. It has no account, so it does not check the live data.
 ### Previews
 
 Each pull request gets its own temporary copy of the app (`.github/workflows/preview.yml`). Its
-link is at the top of the pull request's description, with details in a comment. Every push updates
+`run.app` link is in a comment on the pull request, about two minutes after it opens. Every push updates
 the preview, and closing the pull request removes it.
 
 - Data is simulated. Add the `live-data` label to the pull request to use live data.
@@ -189,8 +189,8 @@ use their own Auth0 application, so that code from a pull request never sees the
    Application**, for example "tradingdata.fr previews". **Never add these addresses to the production application.**
    `ojdlsfb4wa` is specific to the dev project: it is in the `run.app` address of any preview.
    - Allowed Callback URLs:
-     `https://*.dev.tradingdata.fr/auth/callback, https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/auth/callback`
-   - Allowed Logout URLs: `https://*.dev.tradingdata.fr/, https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/`
+     `https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/auth/callback`
+   - Allowed Logout URLs: `https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/`
 2. Create a Google Cloud project, link billing, then run the same script with `preview`. It asks for the Client Secret of
    that second application:
 
@@ -202,12 +202,14 @@ use their own Auth0 application, so that code from a pull request never sees the
 
 ### Custom domain
 
-Production answers at `tradingdata.fr`, and pull request N at `prN.dev.tradingdata.fr`, through Cloud Run's
+Production answers at `tradingdata.fr`, through Cloud Run's
 [domain mappings](https://docs.cloud.google.com/run/docs/mapping-custom-domains). Google still calls them a preview and
-warns about their latency. Until the steps below are done, everything keeps working on the `run.app` addresses. Each
-service turns its `run.app` address off after its own domain has answered over HTTPS.
+warns about their latency. Until the steps below are done, production keeps working on its `run.app` address, which is
+turned off after the domain has answered over HTTPS. Previews stay on `run.app`: each would need its own certificate,
+which takes about 17 minutes.
 
-**Production**, once. In Cloud Shell, with your own Google account:
+To set it up, once: in Cloud Shell, with a Google account that has the "Cloud Run Admin" role on the project. Use the
+same account in Search Console, because Google ties the ownership of a domain to the account that verified it:
 
 ```bash
 bash deploy/setup-domain.sh YOUR_PROJECT_ID tradingdata.fr
@@ -217,18 +219,6 @@ The first time, it opens Search Console: add the TXT record it gives you at the 
 names → DNS zone), then run it again. It prints the DNS records to add. Replace the A, AAAA and CNAME records that
 OVHcloud created for `tradingdata.fr` and `www`, and any TXT record on `www`. **Leave the MX and TXT records of
 `tradingdata.fr`**, which email needs. When https://tradingdata.fr answers, run the "Deploy" workflow again.
-
-**Previews**, once:
-
-1. In [Search Console](https://search.google.com/search-console), add `dev.tradingdata.fr` as a separate "Domain"
-   property, and verify it with a TXT record on `dev`.
-2. In that property only, under Settings → Users and permissions, add
-   `openterm-deploy@YOUR_DEV_PROJECT_ID.iam.gserviceaccount.com` as an owner. **Never add it to `tradingdata.fr`**: code
-   from a pull request could then take over the production address.
-3. At the DNS host, add the record `*.dev` `CNAME` `ghs.googlehosted.com.`
-
-A new preview starts on its `run.app` address, and moves to its own when the certificate is ready: usually within 15
-minutes, sometimes 24 hours. After 40 minutes the workflow stops waiting, and the next push tries again.
 
 **To undo it**, turn the `run.app` address back on, remove the `DOMAIN` line and its uses from the workflow so that the
 next deployment does not turn it off again, then delete the mapping and its DNS records:
