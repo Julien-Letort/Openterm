@@ -28,6 +28,8 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 |---|---|
 | `AAPL` | Load a security (chart, profile, news) |
 | `AAPL GP 6M` | Chart over 1D 5D 1M 3M 6M YTD 1Y 5Y MAX |
+| `AAPL STDY` · `STDY SMA 50 200 RSI` | Chart indicators: menu · add some (`STDY RESET` goes back to the 20-period average) |
+| `STDY TREND` | Draw on the chart: `TREND`, `HLINE`, `CHANNEL`, `RECT`, `FIB`, `TEXT` or `MEASURE` |
 | `MC.PA DES` | Company profile (`.PA` Paris, `.DE` Frankfurt, `.AS` Amsterdam, `.L` London) |
 | `TSLA N` / `TOP` | News for the security / general news |
 | `ADD NVDA` / `DEL NVDA` | Watchlist (saved in the browser) |
@@ -49,6 +51,22 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 
 French and Spanish names work too, whatever the language shown: `MOST HAUSSES` or `MOST SUBIDAS`, `DEVISES` or
 `DIVISAS`, `LYT GRAPHIQUE` or `LYT GRÁFICO`, `AIDE` or `AYUDA`…
+
+## Technical analysis
+
+The bar above the chart sets the candle interval, the chart type (candlesticks, bars, line, area, Heikin-Ashi), the
+scale (linear, logarithmic, or % since the start of the period), the indicators and the drawing tools.
+
+- **Indicators:** simple and exponential moving averages, Bollinger Bands, VWAP, RSI, MACD, stochastic, ATR. They always
+  use the real prices, even on a Heikin-Ashi chart. VWAP needs 5 or 30 min candles and volume. The chart loads
+  earlier candles, so that indicators are complete from the first visible one when the source has the history.
+- **Drawings:** click each point, or drag. Click a drawing to select it, drag it or its points, change its colour, or
+  press `Del`. `Esc` cancels. They are attached to dates and prices, for each security. They need a mouse.
+- Indicators and drawings are kept in the browser.
+
+The calculations are in `frontend/src/ta/indicators.ts` and tested against values computed with pandas. To add an
+indicator: a function there, a line in `STUDIES` (`settings.ts`), its curves and its call in `study.ts`, its name in
+`STUDY_NAMES` (`commands.ts`), and its texts `study.NAME` and `study.NAME.short` in the language files.
 
 ## Data
 
@@ -79,10 +97,29 @@ add `name.SYMBOL` to the language files.
 
 yfinance is not an official API: keep it to personal use.
 
+## Homepage
+
+With accounts, a visitor who is not signed in sees a page that presents the product, with "Create an account" and "Sign in"; people
+who are signed in go straight to the terminal. With a shared password there is no homepage, only the password prompt.
+
+`frontend/public/home.{fr,en,es}.html` are the three versions: change them together. `/` shows the one that matches the browser's
+language, and French to search engines. They load `home.css` and the screenshots `home-*.webp`, all listed in `PUBLIC`
+(`backend/serve.py`).
+
+The screenshots show simulated data, because Yahoo's terms may not allow publishing its own. To retake them after a change to the
+interface, start the container with `TERMINAL_DATA=mock` (see [Settings](#settings-and-limitations)), then, with
+[Playwright](https://playwright.dev) installed:
+
+```bash
+node docs/home-screens.mjs http://localhost:8080 THE_PASSWORD
+```
+
+If their size changes, update `width` and `height` in the three pages.
+
 ## Terms of use
 
 `frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
-when sign-in is cancelled. They, the privacy policy, their style sheets, the logo and the icons are the only files readable
+when sign-in is cancelled. They, the privacy policy, the homepage, their style sheets and images, the logo and the icons are the only files readable
 without signing in (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
 They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
@@ -101,8 +138,10 @@ Everything is kept in the browser.
   opens every screen, the language and the account. Layouts are not used there, and the one saved for the computer is
   left as it is.
 - **Tablet:** the same grid as on a computer, with larger buttons.
-- **Touch:** tap a chart to read a value, and press and hold an item to see the details that a mouse shows on hover.
+- **Touch:** tap a chart to read a value, tap each point to draw on it, and press and hold an item to see the details that a mouse shows on hover.
   "COMPARE" compares the current security with the first ones in the watchlist.
+
+![Phone views](docs/mobile/phone-1.webp)
 
 The limits are in `frontend/src/media.ts` and the styles in `frontend/src/mobile.css`. To check every screen at phone, tablet and
 computer sizes with simulated data (the Python packages must be installed; the first line is needed once):
@@ -188,13 +227,13 @@ Once, in the [Auth0 dashboard](https://manage.auth0.com):
 4. Put the application's Client ID in `AUTH0_CLIENT_ID` in `.github/workflows/deploy.yml` (it is not a secret). Give
    its Client Secret to `deploy/setup-gcp.sh`, which stores it in Secret Manager. Never put it in the repository.
 
-After each deployment, `deploy/check.sh` checks that access is refused without an account and that Auth0 accepts the
+After each deployment, `deploy/check.sh` checks that the homepage is public, that the API is refused without an account and that Auth0 accepts the
 address. It has no account, so it does not check the live data.
 
 ### Previews
 
 Each pull request gets its own temporary copy of the app (`.github/workflows/preview.yml`). Its
-link is at the top of the pull request's description, with details in a comment. Every push updates
+`run.app` link is in a comment on the pull request, about two minutes after it opens. Every push updates
 the preview, and closing the pull request removes it.
 
 - Data is simulated. Add the `live-data` label to the pull request to use live data.
@@ -208,8 +247,8 @@ use their own Auth0 application, so that code from a pull request never sees the
    Application**, for example "tradingdata.fr previews". **Never add these addresses to the production application.**
    `ojdlsfb4wa` is specific to the dev project: it is in the `run.app` address of any preview.
    - Allowed Callback URLs:
-     `https://*.dev.tradingdata.fr/auth/callback, https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/auth/callback`
-   - Allowed Logout URLs: `https://*.dev.tradingdata.fr/, https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/`
+     `https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/auth/callback`
+   - Allowed Logout URLs: `https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/`
 2. Create a Google Cloud project, link billing, then run the same script with `preview`. It asks for the Client Secret of
    that second application:
 
@@ -221,12 +260,14 @@ use their own Auth0 application, so that code from a pull request never sees the
 
 ### Custom domain
 
-Production answers at `tradingdata.fr`, and pull request N at `prN.dev.tradingdata.fr`, through Cloud Run's
+Production answers at `tradingdata.fr`, through Cloud Run's
 [domain mappings](https://docs.cloud.google.com/run/docs/mapping-custom-domains). Google still calls them a preview and
-warns about their latency. Until the steps below are done, everything keeps working on the `run.app` addresses. Each
-service turns its `run.app` address off after its own domain has answered over HTTPS.
+warns about their latency. Until the steps below are done, production keeps working on its `run.app` address, which is
+turned off after the domain has answered over HTTPS. Previews stay on `run.app`: each would need its own certificate,
+which takes about 17 minutes.
 
-**Production**, once. In Cloud Shell, with your own Google account:
+To set it up, once: in Cloud Shell, with a Google account that has the "Cloud Run Admin" role on the project. Use the
+same account in Search Console, because Google ties the ownership of a domain to the account that verified it:
 
 ```bash
 bash deploy/setup-domain.sh YOUR_PROJECT_ID tradingdata.fr
@@ -236,18 +277,6 @@ The first time, it opens Search Console: add the TXT record it gives you at the 
 names → DNS zone), then run it again. It prints the DNS records to add. Replace the A, AAAA and CNAME records that
 OVHcloud created for `tradingdata.fr` and `www`, and any TXT record on `www`. **Leave the MX and TXT records of
 `tradingdata.fr`**, which email needs. When https://tradingdata.fr answers, run the "Deploy" workflow again.
-
-**Previews**, once:
-
-1. In [Search Console](https://search.google.com/search-console), add `dev.tradingdata.fr` as a separate "Domain"
-   property, and verify it with a TXT record on `dev`.
-2. In that property only, under Settings → Users and permissions, add
-   `openterm-deploy@YOUR_DEV_PROJECT_ID.iam.gserviceaccount.com` as an owner. **Never add it to `tradingdata.fr`**: code
-   from a pull request could then take over the production address.
-3. At the DNS host, add the record `*.dev` `CNAME` `ghs.googlehosted.com.`
-
-A new preview starts on its `run.app` address, and moves to its own when the certificate is ready: usually within 15
-minutes, sometimes 24 hours. After 40 minutes the workflow stops waiting, and the next push tries again.
 
 **To undo it**, turn the `run.app` address back on, remove the `DOMAIN` line and its uses from the workflow so that the
 next deployment does not turn it off again, then delete the mapping and its DNS records:
@@ -313,9 +342,10 @@ with the output of `pip freeze`.
 All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
 `no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
 
-To add a language, copy `en.json`, `frontend/public/terms.en.html` and `frontend/public/privacy.html`, translate them, add
-the new pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new privacy page from the other versions,
-and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
+To add a language, copy `en.json`, `frontend/public/home.en.html`, `terms.en.html` and `privacy.html`, translate them, add
+the new terms and privacy pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new pages from the other
+versions, retake the [homepage's screenshots](#homepage) after adding the language to `docs/home-screens.mjs`,
+and add it to `LANGUAGES` (`backend/auth.py`), `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
 tests fail if a translation is missing.
 
 ## Tests
@@ -342,7 +372,7 @@ it. [`coordinator/README.md`](coordinator/README.md) explains how to start, paus
 ## Architecture
 
 ```
-backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/profile /api/news /api/me
+backend/app.py          FastAPI: /api/quotes /api/markets /api/history?warmup= /api/profile /api/news /api/me
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
@@ -352,7 +382,8 @@ deploy/check.sh         checks after each deployment
 deploy/domain.sh        custom addresses, used by the workflows
 deploy/preview-link.sh  shows a preview's address on its pull request
 coordinator/            rules and instructions of the Claude coordinator
-frontend/public/         terms and privacy policy in each language, readable without signing in
+docs/home-screens.mjs   retakes the homepage's screenshots
+frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
 backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
@@ -362,6 +393,7 @@ frontend/src/App.tsx    page layout, command routing, function keys
 frontend/src/commands.ts command line parser
 frontend/src/components/ one component per panel (Markets, Chart, Watchlist, Description, News)
 frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
+frontend/src/ta/        technical analysis: calculations, settings, drawings
 frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
 

@@ -1,0 +1,136 @@
+<!doctype html>
+<!--
+  Page d'accueil publique, montrée à « / » à qui n'est pas connecté (HOME dans backend/serve.py). Les versions
+  fr, en et es doivent dire la même chose : modifier les trois ensemble. Images : docs/home-screens.mjs.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>tradingdata.fr · A market terminal in your browser</title>
+    <meta name="description" content="Charts, watchlist, news, comparisons, options, volatility, yield curves and economic indicators, together on one screen." />
+    <link rel="canonical" href="https://tradingdata.fr/home.en.html" />
+    <link rel="alternate" hreflang="fr" href="https://tradingdata.fr/" />
+    <link rel="alternate" hreflang="en" href="https://tradingdata.fr/home.en.html" />
+    <link rel="alternate" hreflang="es" href="https://tradingdata.fr/home.es.html" />
+    <link rel="stylesheet" href="/home.css" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tradingdata.fr/home.en.html" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="tradingdata.fr · A market terminal in your browser" />
+    <meta property="og:description" content="Charts, watchlist, news, comparisons, options, volatility, yield curves and economic indicators, together on one screen." />
+    <meta property="og:image" content="https://tradingdata.fr/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header>
+      <img class="brand" src="/logo.svg" alt="tradingdata.fr" />
+      <nav aria-label="Language">
+        <a href="/home.fr.html" lang="fr" hreflang="fr">FR</a>
+        <a href="/home.en.html" lang="en" hreflang="en" aria-current="page">EN</a>
+        <a href="/home.es.html" lang="es" hreflang="es">ES</a>
+      </nav>
+      <a class="sign-in" href="/auth/login?lang=en">Sign in</a>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>A market terminal in your browser</h1>
+        <p>tradingdata.fr puts prices, charts, news, options, rates and the economy on one screen. Type a command or click: every screen opens in the same window, with nothing to install.</p>
+        <div class="actions">
+          <a class="button" href="/auth/login?lang=en&amp;signup=1">Create an account</a>
+          <a href="/auth/login?lang=en">Sign in</a>
+        </div>
+      </div>
+      <figure>
+        <img src="/home-terminal.en.webp" width="1600" height="900" fetchpriority="high"
+          alt="The terminal: world markets on the left, a candlestick chart of LVMH and the company profile in the centre, watchlist and news on the right." />
+        <figcaption>The main screen: markets, chart, company profile, watchlist and news. Every image on this page shows simulated data.</figcaption>
+      </figure>
+
+      <h2>One command, one screen</h2>
+      <p class="note">Most of these screens also open with the mouse or the function keys.</p>
+      <div class="screens">
+        <figure>
+          <figcaption>
+            <kbd>AAPL MSFT 7203.T ^FCHI COMP 1Y</kbd>
+            <h3>Compare securities</h3>
+            <p>Up to 6 stocks or indices on one chart, in percent since the start of the period.</p>
+          </figcaption>
+          <img src="/home-compare.en.webp" width="1494" height="994" loading="lazy"
+            alt="Chart comparing the one-year performance of Apple, Microsoft, Toyota and the CAC 40." />
+        </figure>
+        <figure>
+          <figcaption>
+            <kbd>AAPL OMON</kbd>
+            <h3>Options and volatility</h3>
+            <p>Chain by expiry, volume, open interest, implied volatility and expected move, for US securities. Historical volatility for every security.</p>
+          </figcaption>
+          <img src="/home-options.en.webp" width="1434" height="918" loading="lazy"
+            alt="Apple option chain: calls on the left, puts on the right, strike prices in the centre." />
+        </figure>
+        <figure>
+          <figcaption>
+            <kbd>YCRV</kbd>
+            <h3>Yield curves</h3>
+            <p>United States and euro area, compared with one month and one year ago, with the changes and the slope.</p>
+          </figcaption>
+          <img src="/home-curve.en.webp" width="1334" height="994" loading="lazy"
+            alt="US yield curve today, one month ago and one year ago, with the table of rates by maturity." />
+        </figure>
+        <figure>
+          <figcaption>
+            <kbd>ECO</kbd>
+            <h3>Economic indicators</h3>
+            <p>Inflation, unemployment, GDP and policy rates for the United States, the euro area and France.</p>
+          </figcaption>
+          <img src="/home-economy.en.webp" width="1334" height="890" loading="lazy"
+            alt="Fed and ECB policy rates, then charts of US inflation." />
+        </figure>
+      </div>
+
+      <h2>And also</h2>
+      <dl class="more">
+        <div>
+          <dt>Charts</dt>
+          <dd>Candlesticks, volume, technical indicators and drawing tools, from one day to the full history.</dd>
+        </div>
+        <div>
+          <dt>Watchlist</dt>
+          <dd>Your securities and their changes, always on screen.</dd>
+        </div>
+        <div>
+          <dt>News</dt>
+          <dd>The general feed, and one for each security.</dd>
+        </div>
+        <div>
+          <dt>Every asset class</dt>
+          <dd>Equities, currencies, commodities and crypto-assets.</dd>
+        </div>
+        <div>
+          <dt>Most active stocks</dt>
+          <dd>Biggest gainers, losers and volumes in the United States.</dd>
+        </div>
+        <div>
+          <dt>Your own layout</dt>
+          <dd>Move and resize the panels, then save.</dd>
+        </div>
+      </dl>
+
+      <div class="join">
+        <h2>Open your terminal</h2>
+        <p>All you need is an email address and a password.</p>
+        <div class="actions">
+          <a class="button" href="/auth/login?lang=en&amp;signup=1">Create an account</a>
+          <a href="/auth/login?lang=en">Sign in</a>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <a href="/terms.en.html">Terms of use</a>
+      <a href="/privacy.html">Privacy policy</a>
+      <p>Delayed data, for information only. tradingdata.fr does not give investment advice and cannot place orders.</p>
+    </footer>
+  </body>
+</html>

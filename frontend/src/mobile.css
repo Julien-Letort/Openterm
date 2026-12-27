@@ -39,7 +39,10 @@
 
   /* iOS agrandit la page quand on entre dans un champ de moins de 16 px. */
   .cmdbar input,
-  .lyt-save input {
+  .lyt-save input,
+  .chart-tools select,
+  .study-row input[type='number'],
+  .draw-bar input[type='text'] {
     font-size: 16px;
   }
 
@@ -90,6 +93,41 @@
     min-width: 36px;
     min-height: 36px;
     padding: 0 8px;
+  }
+
+  .chart-tools button,
+  .chart-tools select,
+  .draw-bar button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .chart-tools svg {
+    margin: auto;
+  }
+  .chart-tools input[type='color'],
+  .draw-bar input[type='color'] {
+    width: 36px;
+    height: 32px;
+  }
+  .study-row input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+  .draw-bar input[type='text'] {
+    width: 160px;
+  }
+  /* Le menu des indicateurs prend la largeur du panneau, qui peut être plus étroit que lui. */
+  .chart-tools {
+    position: relative;
+  }
+  .studies {
+    position: static;
+  }
+  .study-menu {
+    right: 0;
+    width: auto;
+    max-width: 400px;
+    max-height: 320px;
   }
 
   .qtable .qrow td {
@@ -330,6 +368,22 @@
 .phone .area-gp .panel-body,
 .phone .area-view .panel-body:has(.compare) {
   overflow: auto;
+}
+/* Outils du graphique sur une seule ligne qui défile ; le menu des indicateurs couvre le panneau. */
+.phone .chart-tools {
+  flex: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.phone .chart-tools > *,
+.phone .chart-tools > .group > button {
+  flex: none;
+}
+.phone .study-menu {
+  position: fixed;
+  inset: 45px 0 51px;
+  max-width: none;
+  max-height: none;
 }
 .phone .curve-chart {
   flex: none;

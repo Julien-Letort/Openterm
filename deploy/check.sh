@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks a deployed service: access refused without an account, and Auth0 shows its sign-in page for this address.
+# Checks a deployed service: homepage public, API refused without an account, and Auth0 shows its sign-in page for this address.
 #
 #     deploy/check.sh SERVICE [DOMAIN]        (run by the deploy workflows)
 #
@@ -16,7 +16,7 @@ SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
 # curl also checks the certificate. No answer there is normal until the DNS and the certificate are ready.
 custom=false
 if [ -n "$DOMAIN" ]; then
-  code="$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --max-time 60 "https://$DOMAIN/" || true)"
+  code="$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --max-time 60 "https://$DOMAIN/api/status" || true)"
   if [ "$code" = 401 ]; then custom=true; else echo "::warning::https://$DOMAIN is not ready (HTTP $code)"; fi
 fi
 if [ "$custom" = true ]; then
@@ -25,13 +25,17 @@ else
   url="$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format 'value(status.url)')"
 fi
 
-for path in / /api/status; do
+while read -r path expected; do
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$url$path" || true)"
-  if [ "$code" != 401 ]; then
-    echo "::error::Expected 401 on $path without an account, got $code"
+  if [ "$code" != "$expected" ]; then
+    echo "::error::Expected $expected on $path without an account, got $code"
     exit 1
   fi
-done
+done <<'PATHS'
+/ 200
+/api/status 401
+/index.html 401
+PATHS
 # Auth0 answers with an error page if the client ID or the callback address is not in its settings.
 answer="$(curl -sL -c "$TMP/cookies" -b "$TMP/cookies" -o /dev/null -w '%{http_code} %{url_effective}' \
   --max-time 60 "$url/auth/login" || true)"

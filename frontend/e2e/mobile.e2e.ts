@@ -105,6 +105,26 @@ test.describe('écrans tactiles', () => {
     await expect(ohlc).not.toHaveText(last!)
   })
 
+  test('le menu des indicateurs et les dessins marchent au doigt', async ({ page }) => {
+    await page.locator('.studies > button').tap()
+    const rows = page.locator('.study-row')
+    const before = await rows.count()
+    await page.locator('.study-menu .lyt-item').first().tap()
+    await expect(rows).toHaveCount(before + 1)
+    await expectFits(page)
+    const menu = (await page.locator('.study-menu').boundingBox())!
+    const box = (await panel(page, 'GP').boundingBox())!
+    expect(menu.x + menu.width).toBeLessThanOrEqual(box.x + box.width + 1)
+    await page.locator('.studies > button').dispatchEvent('click')
+    await expect(rows).toHaveCount(0)
+
+    await page.locator('.chart-tools > .group').last().locator('button').first().tap() // ligne de tendance
+    await page.locator('.chart-box').tap({ position: { x: 60, y: 60 } })
+    await page.locator('.chart-box').tap({ position: { x: 160, y: 90 } })
+    await expect(page.locator('.draw-bar')).toBeVisible()
+    await expectFits(page)
+  })
+
   test("l'appui long montre l'infobulle sans déclencher l'élément", async ({ page }) => {
     await openScreen(page, 'F6')
     await loaded(page, 'EQ')
