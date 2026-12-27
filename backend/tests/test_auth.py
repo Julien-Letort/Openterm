@@ -165,7 +165,7 @@ def test_signing_in_and_out(client, auth0):
     asked = start(client, auth0, "?lang=es")
     assert asked["redirect_uri"] == "https://tradingdata.fr/auth/callback"
     assert asked["response_type"] == "code" and asked["code_challenge_method"] == "S256"
-    assert asked["ui_locales"] == "es"
+    assert asked["ui_locales"] == "es es-419"
 
     response = finish(client, auth0)
     assert (response.status_code, response.headers["location"]) == (302, "/")

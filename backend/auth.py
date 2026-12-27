@@ -24,6 +24,8 @@ COOKIE = "__Host-session"
 # Après ce délai, on repasse par Auth0 : un compte supprimé ou bloqué garde donc l'accès au plus une semaine.
 SESSION_SECONDS = 7 * 24 * 3600
 LANGUAGES = ("fr", "en", "es")
+# Auth0 a deux espagnols et ne passe pas de l'un à l'autre : on demande « es », sinon celui d'Amérique latine.
+UI_LOCALES = {"es": "es es-419"}
 
 log = logging.getLogger("uvicorn.error")
 
@@ -81,7 +83,7 @@ class Auth0:
             return RedirectResponse("/", 302)
         request.session.clear()  # une seule connexion en cours : le cookie reste petit
         lang = request.query_params.get("lang")
-        extra = {"ui_locales": lang} if lang in LANGUAGES else {}
+        extra = {"ui_locales": UI_LOCALES.get(lang, lang)} if lang in LANGUAGES else {}
         if request.query_params.get("signup"):
             extra["screen_hint"] = "signup"  # Auth0 ouvre la création de compte plutôt que la connexion
         return await self.client.authorize_redirect(request, base_url(request) + CALLBACK, **extra)
