@@ -21,6 +21,17 @@ export interface Candle {
   volume: number
 }
 
+export interface History {
+  source: string
+  symbol: string
+  /** Bougies de la période, précédées de celles qui servent à calculer les indicateurs. */
+  candles: Candle[]
+  /** Première bougie de la période. */
+  start: Candle['time'] | null
+  /** Première bougie de chaque séance, pour les bougies de moins d'un jour. */
+  sessions: Candle['time'][]
+}
+
 export interface Profile {
   symbol: string
   name: string
@@ -87,9 +98,9 @@ export const api = {
   me: () => get<{ user: { email: string } | null }>('/api/me'),
   quotes: (symbols: string[]) => get<Sourced<Quote[]>>(`/api/quotes?symbols=${q(symbols.join(','))}`),
   markets: () => get<{ source: string; groups: MarketGroup[] }>('/api/markets'),
-  history: (symbol: string, period: string, interval: string) =>
-    get<{ source: string; candles: Candle[] }>(
-      `/api/history?symbol=${q(symbol)}&period=${q(period)}&interval=${q(interval)}`,
+  history: (symbol: string, period: string, interval: string, warmup: number) =>
+    get<History>(
+      `/api/history?symbol=${q(symbol)}&period=${q(period)}&interval=${q(interval)}&warmup=${warmup}`,
     ),
   profile: (symbol: string) => get<Sourced<Profile>>(`/api/profile?symbol=${q(symbol)}`),
   news: (symbol?: string) => get<Sourced<NewsItem[]>>(`/api/news${symbol ? `?symbol=${q(symbol)}` : ''}`),

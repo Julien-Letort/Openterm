@@ -14,6 +14,8 @@ const rows = (): [string, string][] => [
   ['ECO · ECO EU · ECO FR', t('help.eco')],
   ['AAPL OMON · OMON', t('help.options')],
   ['AAPL IVOL', t('help.ivol')],
+  [t('help.study.command'), t('help.study')],
+  [t('help.draw.command'), t('help.draw')],
   [t('help.movers.command'), t('help.movers')],
   [t('help.layout.command'), t('help.layout')],
   [t('help.layout_save.command'), t('help.layout_save')],

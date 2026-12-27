@@ -22,6 +22,8 @@ import { YieldCurve } from './components/screens/YieldCurve'
 import { clock } from './format'
 import { useClock, usePolling } from './hooks'
 import { sourceName, t, useLang } from './i18n'
+import { addStudy, loadSettings, saveSettings, DEFAULT_SETTINGS, type ChartSettings } from './ta/settings'
+import type { Tool } from './ta/drawings'
 import {
   PRESETS,
   findLayout,
@@ -67,6 +69,9 @@ export default function App() {
   const [layoutMenu, setLayoutMenu] = useState(false)
   const [watchlist, setWatchlist] = useState<string[]>(loadWatchlist)
   const [help, setHelp] = useState(false)
+  const [chart, setChart] = useState<ChartSettings>(loadSettings)
+  const [studyMenu, setStudyMenu] = useState(false)
+  const [tool, setTool] = useState<Tool | null>(null)
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const [source, setSource] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -93,6 +98,7 @@ export default function App() {
   }, [])
 
   useEffect(() => saveLayout(layout), [layout])
+  useEffect(() => saveSettings(chart), [chart])
 
   const layoutName = (name: string) => (isPreset(name) ? t(`preset.${name}`) : name)
   const loadNamed = (typed: string) => {
@@ -171,6 +177,19 @@ export default function App() {
         setView(cmd.view === 'options' ? { kind: 'options', symbol: sym } : { kind: 'ivol', symbol: sym })
         break
       }
+      case 'study':
+        if (cmd.symbol) select(cmd.symbol)
+        else setView({ kind: 'security' })
+        setChart((c) => ({
+          ...c,
+          studies: cmd.add.reduce(
+            (list, s) => addStudy(list, s.kind, s.params),
+            cmd.reset ? DEFAULT_SETTINGS.studies : c.studies,
+          ),
+        }))
+        setTool(cmd.tool ?? null)
+        setStudyMenu(!cmd.tool && !cmd.reset && cmd.add.length === 0)
+        break
       case 'layout':
         if (cmd.action === 'menu') setLayoutMenu(true)
         else if (cmd.action === 'load') loadNamed(cmd.name!)
@@ -289,7 +308,8 @@ export default function App() {
       break
     default:
       mainPanel = (
-        <Chart symbol={symbol} period={period} quote={q} active={mainActive} onPeriod={setPeriod} onFocus={focusMain} />
+        <Chart symbol={symbol} period={period} quote={q} active={mainActive} onPeriod={setPeriod} onFocus={focusMain}
+          settings={chart} onSettings={setChart} menu={studyMenu} onMenu={setStudyMenu} tool={tool} onTool={setTool} />
       )
   }
   const src = source || quote?.source || ''
