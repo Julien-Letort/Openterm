@@ -137,7 +137,8 @@ therefore reach the Auth0 secret.
 
 ### Accounts
 
-In production each person signs in with their own [Auth0](https://auth0.com) account, and no shared password works.
+In production each person signs in with their own [Auth0](https://auth0.com) account, by email address and password or
+with Google, and no shared password works.
 Auth0 keeps the passwords, confirms email addresses and sends password reset links. The server checks its answer, then
 keeps the person signed in for 7 days with a cookie (`backend/auth.py`). An account blocked in Auth0 can therefore keep
 its access for up to 7 days; changing the Client Secret signs everyone out.
@@ -153,14 +154,38 @@ Once, in the [Auth0 dashboard](https://manage.auth0.com):
 3. Before opening to the public:
    - Branding → Email Provider: connect your own. Auth0's built-in one is only meant for tests and sends few messages,
      and nobody can enter without the confirmation email.
-   - In the application's Connections tab, turn off `google-oauth2`: it uses Auth0's test keys, and the privacy policy
-     does not describe Google sign-in.
+   - Set up [Google sign-in](#google-sign-in). Until then, turn off `google-oauth2` in the application's Connections
+     tab: by default it uses Auth0's test keys, which are not meant for production.
    - Settle the data source: yfinance is not an official API and is reserved for personal use (see above).
 4. Put the application's Client ID in `AUTH0_CLIENT_ID` in `.github/workflows/deploy.yml` (it is not a secret). Give
    its Client Secret to `deploy/setup-gcp.sh`, which stores it in Secret Manager. Never put it in the repository.
 
 After each deployment, `deploy/check.sh` checks that access is refused without an account and that Auth0 accepts the
 address. It has no account, so it does not check the live data.
+
+#### Google sign-in
+
+The server needs no setting: it accepts any Auth0 account whose email address is confirmed. Once:
+
+1. In the [Google Auth Platform](https://console.cloud.google.com/auth/overview) of the production project:
+   - Branding: name `tradingdata.fr`, home page `https://tradingdata.fr/`, privacy policy
+     `https://tradingdata.fr/privacy.html`, terms `https://tradingdata.fr/terms.en.html`, authorized domains
+     `tradingdata.fr` and `auth0.com`. Leave the logo empty for now (see below).
+   - Data Access: only `openid`, `userinfo.email` and `userinfo.profile`.
+   - Audience: External, then **Publish app**. In testing mode, only the listed test users can sign in.
+   - Clients → Create client → **Web application**, with the authorized redirect URI
+     `https://tradingdatafr.eu.auth0.com/login/callback`.
+2. In Auth0, Authentication → Social → `google-oauth2`: enter that client's ID and secret, and request only the email
+   address and basic profile. The secret stays in Auth0, never in the repository. Then turn the connection on in the
+   application's Connections tab.
+3. In a private window, sign in with Google, sign out, and sign in again. Auth0's page must no longer warn about
+   development keys.
+
+To show the name and logo on its page, Google must first verify the brand. It asks for a home page that describes the
+app without signing in, and for proof that you own every domain used. `auth0.com` is not yours, so this probably also
+takes a custom domain in Auth0; the redirect URI then changes to that domain.
+
+Someone who uses both a password and Google with the same address has two separate Auth0 accounts.
 
 ### Previews
 
