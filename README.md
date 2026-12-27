@@ -1,4 +1,4 @@
-# OpenTerm — financial terminal
+# tradingdata.fr — financial terminal
 
 An interface inspired by professional market terminals: dense panels on a black background,
 a command line, candlestick charts, a watchlist, company profiles and news.
@@ -135,7 +135,7 @@ To set it up, once, with a Google Cloud project that has billing:
    gcloud secrets versions access latest --secret openterm-password --project YOUR_PROJECT_ID
    ```
 
-The workflow turns off Google sign-in for this service (`--no-invoker-iam-check`): OpenTerm itself
+The workflow turns off Google sign-in for this service (`--no-invoker-iam-check`): the app itself
 asks for the password, and refuses to start without one. It also limits the service to one instance,
 which caps spending and keeps a single cache. Anyone who can push to this repository can deploy, and
 therefore reach the password.

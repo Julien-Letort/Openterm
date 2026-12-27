@@ -84,7 +84,7 @@ class BasicAuth:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and not self.allowed(scope):
             denied = HTMLResponse(SIGN_IN, status_code=401, headers={
-                "WWW-Authenticate": 'Basic realm="OpenTerm", charset="UTF-8"',
+                "WWW-Authenticate": 'Basic realm="tradingdata.fr", charset="UTF-8"',
                 "Cache-Control": "no-store",
             })
             await denied(scope, receive, send)
