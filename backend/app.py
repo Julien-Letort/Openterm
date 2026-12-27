@@ -536,8 +536,10 @@ def status() -> dict:
 def me(request: Request) -> dict:
     """Personne connectée ; null quand il n'y a pas de comptes (en local, ou avec le mot de passe commun)."""
     user = request.scope.get("session", {}).get("user")
-    # Le nom manque si Auth0 n'en donne pas, ou si la session date d'avant son ajout.
-    return {"user": {"email": user["email"], "name": user.get("name")} if user else None}
+    if not user:
+        return {"user": None}
+    # Nom et photo manquent si Auth0 n'en donne pas, ou si la session date d'avant leur ajout.
+    return {"user": {"email": user["email"], "name": user.get("name"), "picture": user.get("picture")}}
 
 
 @app.get("/api/quotes")

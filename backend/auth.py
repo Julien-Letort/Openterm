@@ -10,7 +10,7 @@ import hashlib
 import hmac
 import logging
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from starlette.middleware.sessions import SessionMiddleware
@@ -25,6 +25,7 @@ COOKIE = "__Host-session"
 SESSION_SECONDS = 7 * 24 * 3600
 LANGUAGES = ("fr", "en", "es")
 NAME_CHARS = 100  # le nom vient du compte : une limite garde le cookie petit
+PICTURE_CHARS = 500
 # Auth0 a deux espagnols et ne passe pas de l'un à l'autre : on demande « es », sinon celui d'Amérique latine.
 UI_LOCALES = {"es": "es es-419"}
 
@@ -44,6 +45,19 @@ def display_name(claims: dict[str, Any]) -> str | None:
     name = claims.get("name")
     name = name.strip()[:NAME_CHARS] if isinstance(name, str) else ""
     return name if name and name.lower() != claims["email"].lower() else None
+
+
+def google_picture(claims: dict[str, Any]) -> str | None:
+    """Photo du profil Google. Pour les autres comptes, Auth0 propose une image de Gravatar : on n'y fait pas appel."""
+    url = claims.get("picture")
+    if not isinstance(url, str) or len(url) > PICTURE_CHARS:
+        return None
+    try:
+        parts = urlsplit(url)
+        safe = parts.scheme == "https" and (parts.hostname or "").endswith(".googleusercontent.com")
+    except ValueError:
+        return None
+    return url if safe else None
 
 
 def base_url(request: Request) -> str:
@@ -108,6 +122,8 @@ class Auth0:
         user = {"id": claims["sub"], "email": claims["email"]}
         if name := display_name(claims):
             user["name"] = name
+        if picture := google_picture(claims):
+            user["picture"] = picture
         request.session["user"] = user
         return RedirectResponse("/", 302)
 

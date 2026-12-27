@@ -174,7 +174,7 @@ def test_signing_in_and_out(client, auth0):
     assert all(flag in cookie.lower() for flag in ("httponly", "secure", "samesite=lax", "path=/;"))
 
     assert client.get("/").status_code == 200
-    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": None}}
+    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": None, "picture": None}}
     assert client.get("/api/quotes?symbols=AAPL").status_code == 200
     assert client.get("/auth/login").headers["location"] == "/"
 
@@ -192,7 +192,20 @@ def test_signing_in_and_out(client, auth0):
 def test_profile_name(client, auth0, claim, name):
     auth0.claims = {"name": claim}
     assert sign_in(client, auth0).status_code == 302
-    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": name}}
+    assert client.get("/api/me").json()["user"]["name"] == name
+
+
+@pytest.mark.parametrize("claim, kept", [
+    ("https://lh3.googleusercontent.com/a/abc=s96-c", True),
+    ("https://s.gravatar.com/avatar/abc?d=x", False), ("https://googleusercontent.com.example.com/a", False),
+    ("https://example.com/.googleusercontent.com", False), ("http://lh3.googleusercontent.com/a", False),
+    ("javascript:alert(1)", False), ("https://[", False), (None, False), (42, False),
+    ("https://lh3.googleusercontent.com/" + "x" * auth.PICTURE_CHARS, False),
+])
+def test_profile_picture_only_comes_from_google(client, auth0, claim, kept):
+    auth0.claims = {"picture": claim}
+    assert sign_in(client, auth0).status_code == 302
+    assert client.get("/api/me").json()["user"]["picture"] == (claim if kept else None)
 
 
 def test_address_behind_cloud_run(client, auth0):

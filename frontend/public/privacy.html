@@ -106,8 +106,8 @@
 
     <p>
       One cookie, <code>__Host-session</code>, keeps you signed in. It contains your email address, your
-      name if provided and your account identifier, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own
-      cookies, which are necessary for signing in and for its security. If you choose Google, its sign-in page also
+      name if provided, the address of your Google profile picture if you sign in with Google and your account
+      identifier, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own cookies, which are necessary for signing in and for its security. If you choose Google, its sign-in page also
       sets its own.
     </p>
 
@@ -119,7 +119,8 @@
       <li>
         Google, only if you choose to sign in with it: it learns that you are signing in to tradingdata.fr, and
         handles that information under <a
-        href="https://policies.google.com/privacy" rel="noreferrer">its own privacy policy</a>.
+        href="https://policies.google.com/privacy" rel="noreferrer">its own privacy policy</a>. Your browser also loads your
+        profile picture from its servers: Google then receives your IP address.
       </li>
       <li>Our email provider, for the messages you send us.</li>
     </ul>

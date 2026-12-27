@@ -94,10 +94,11 @@ async function get<T>(path: string): Promise<T> {
 
 const q = encodeURIComponent
 
-/** Personne connectée. Le nom manque quand Auth0 n'en donne pas. */
+/** Personne connectée. Le nom manque quand Auth0 n'en donne pas ; la photo vient seulement de Google. */
 export interface Account {
   email: string
   name: string | null
+  picture: string | null
 }
 
 export const api = {

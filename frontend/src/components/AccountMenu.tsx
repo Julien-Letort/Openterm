@@ -1,56 +1,53 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Account } from '../api'
-import { usePolling } from '../hooks'
+import type { Account } from '../api'
 import { t } from '../i18n'
+import { Avatar } from './Avatar'
 
-/** Bouton du profil, dans la barre du haut ; rien quand le serveur n'a pas de comptes. */
-export function AccountMenu() {
-  const { data } = usePolling(api.me, 0, [])
+/** Bouton rond en haut à droite, et son menu : ouvrir le profil, se déconnecter. */
+export function AccountMenu({ user, onProfile }: { user: Account; onProfile: () => void }) {
   const [open, setOpen] = useState(false)
-  if (!data?.user) return null
-  return (
-    <>
-      <button className="account" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        {t('account.profile')}
-      </button>
-      {open && <Profile user={data.user} onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
-function Profile({ user, onClose }: { user: Account; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const dialog = ref.current
-    dialog?.showModal()
-    return () => dialog?.close() // rend le focus au bouton
-  }, [])
+    if (!open) return
+    menu.current?.focus() // Safari ne donne pas le focus au bouton cliqué, et Échap passerait à côté
+    const close = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    window.addEventListener('pointerdown', close)
+    return () => window.removeEventListener('pointerdown', close)
+  }, [open])
 
   return (
-    <dialog
-      ref={ref}
-      className="help profile"
-      aria-labelledby="profile-title"
-      onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()} // le fond, pas le contenu
-      onKeyDown={(e) => e.key === 'Escape' && e.stopPropagation()} // sinon l'écran ouvert se ferme aussi
+    <div
+      className="account"
+      ref={root}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !open) return
+        e.stopPropagation() // sinon l'écran ouvert se ferme aussi
+        setOpen(false)
+        button.current?.focus()
+      }}
     >
-      <header>
-        <span id="profile-title">{t('account.profile')}</span>
-        <button aria-label={t('account.close')} onClick={onClose}>×</button>
-      </header>
-      <dl>
-        {user.name && (
-          <>
-            <dt>{t('account.name')}</dt>
-            <dd>{user.name}</dd>
-          </>
-        )}
-        <dt>{t('account.email')}</dt>
-        <dd>{user.email}</dd>
-      </dl>
-      <a className="sign-out" href="/auth/logout">{t('account.sign_out')}</a>
-    </dialog>
+      <button ref={button} className={`account-btn ${open ? 'on' : ''}`} aria-label={t('account.section')}
+        title={t('account.section')} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Avatar picture={user.picture} />
+      </button>
+      {open && (
+        <div className="account-menu" ref={menu} role="group" aria-label={t('account.section')} tabIndex={-1}>
+          <p>
+            {user.name && <b>{user.name}</b>}
+            <span className="dim">{user.email}</span>
+          </p>
+          <a href="#profile" onClick={() => {
+            setOpen(false)
+            onProfile()
+          }}>
+            {t('account.profile')}
+          </a>
+          <a href="/auth/logout">{t('account.sign_out')}</a>
+        </div>
+      )}
+    </div>
   )
 }

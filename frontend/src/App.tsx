@@ -14,6 +14,7 @@ import { Workspace } from './components/Workspace'
 import { Markets } from './components/Markets'
 import { News } from './components/News'
 import { Watchlist } from './components/Watchlist'
+import { Profile } from './components/Profile'
 import { AssetScreen } from './components/screens/AssetScreen'
 import { Compare } from './components/screens/Compare'
 import { MacroScreen } from './components/screens/MacroScreen'
@@ -22,7 +23,7 @@ import { OptionsMonitor } from './components/screens/OptionsMonitor'
 import { VolScreen } from './components/screens/VolScreen'
 import { YieldCurve } from './components/screens/YieldCurve'
 import { clock } from './format'
-import { useClock, usePolling } from './hooks'
+import { leavePage, useClock, usePage, usePolling } from './hooks'
 import { sourceName, t, useLang } from './i18n'
 import { PHONE, TOUCH, useMedia } from './media'
 import { addStudy, loadSettings, saveSettings, DEFAULT_SETTINGS, type ChartSettings } from './ta/settings'
@@ -82,6 +83,9 @@ export default function App() {
   const [source, setSource] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const now = useClock()
+  const { data: me } = usePolling(api.me, 0, [])
+  const page = usePage()
+  const profile = page === 'profile' ? me?.user : null
 
   useEffect(() => localStorage.setItem(WL_KEY, JSON.stringify(watchlist)), [watchlist])
 
@@ -155,6 +159,7 @@ export default function App() {
 
   const run = (raw: string) => {
     const cmd = parse(raw)
+    if (cmd.kind !== 'error') leavePage()
     setPhoneMenu(false)
     switch (cmd.kind) {
       case 'help':
@@ -245,11 +250,13 @@ export default function App() {
       }
       if (fkeys[e.key]) {
         e.preventDefault()
+        if (e.key !== 'F1') leavePage()
         fkeys[e.key]()
         return
       }
       if (e.key === 'Escape') {
         setHelp(false)
+        if (leavePage()) return // l'écran d'avant reste ouvert
         setPhoneMenu(false)
         // Échap avec une ligne de commande vide : retour à la vue du titre.
         if (!input.current?.value) {
@@ -413,7 +420,7 @@ export default function App() {
   const src = source || quote?.source || ''
 
   return (
-    <div className={`app ${phone ? 'phone' : ''}`}>
+    <div className={`app ${phone ? 'phone' : ''} ${profile ? 'on-page' : ''}`}>
       <div className="topbar">
         <picture className="brand">
           <source media="(max-width: 1000px)" srcSet="/favicon.svg" />
@@ -422,7 +429,7 @@ export default function App() {
         <CommandBar ref={input} message={message} onSubmit={run} />
         {!phone && (
           <>
-            <LayoutMenu
+            {!profile && <LayoutMenu
               state={layout}
               nameOf={layoutName}
               open={layoutMenu}
@@ -433,15 +440,15 @@ export default function App() {
               onToggle={togglePanel}
               onLock={toggleLock}
               onReset={resetLayout}
-            />
+            />}
             {clocks}
             <LanguageMenu />
-            <AccountMenu />
           </>
         )}
         <span className={`src ${src === MOCK ? 'mock' : 'live'}`} title={t('app.data_source')}>
           {src ? sourceName(src) : '…'}
         </span>
+        {me?.user && <AccountMenu user={me.user} onProfile={() => setPhoneMenu(false)} />}
       </div>
 
       {phone ? (
@@ -481,7 +488,6 @@ export default function App() {
           <div className="fkeys" onClick={() => setPhoneMenu(false)}>{functionButtons}</div>
           <div className="phone-settings">
             <LanguageMenu />
-            <AccountMenu />
           </div>
           {clocks}
           <p className="dim">{t('phone.hint')}</p>
@@ -490,6 +496,7 @@ export default function App() {
         </div>
       )}
 
+      {profile && <Profile user={profile} />}
       {help && <Help onClose={() => setHelp(false)} />}
       <TouchTips />
     </div>

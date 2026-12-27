@@ -96,13 +96,61 @@ a:hover {
 }
 
 .account {
-  padding: 0;
-  color: var(--dim);
-  text-transform: uppercase;
-  white-space: nowrap;
+  position: relative;
+  flex: none;
 }
-.account:hover {
-  color: var(--text);
+.account-btn {
+  display: block;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--dim);
+  border: 1px solid #555;
+  border-radius: 50%;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar svg {
+  width: 66%;
+  height: 66%;
+}
+.account-btn:hover .avatar,
+.account-btn.on .avatar {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+.account-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  background: #0b0b0b;
+  border: 1px solid var(--amber);
+  outline: 0;
+}
+.account-menu p {
+  display: grid;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.account-menu a {
+  display: block;
+  padding: 6px 12px;
+  color: var(--amber);
+  border-top: 1px solid var(--line);
 }
 
 .src {
@@ -584,6 +632,76 @@ a:hover {
   color: #555;
 }
 
+/* ---------------------------------------------------------------- pages (profil) */
+
+/* La page couvre les panneaux, qui restent chargés : on les retrouve tels quels. */
+.app {
+  position: relative;
+}
+.app.on-page > :not(.topbar, .page, .overlay) {
+  visibility: hidden;
+}
+.page {
+  position: absolute; /* hors de la grille, mais à la taille de ses lignes 2 et 3 */
+  inset: 0;
+  grid-area: 2 / 1 / 4 / 2;
+  overflow: auto;
+  background: var(--bg);
+}
+.page-body {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+.page header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 20px 0;
+}
+.page header .avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+.page h1 {
+  margin: 0;
+  font-size: 20px;
+  outline: 0;
+}
+.page section {
+  padding: 14px 16px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.page section + section {
+  margin-top: 16px;
+}
+.page h2 {
+  margin: 0 0 12px;
+  color: var(--amber);
+  font-size: 13px;
+}
+.page dl {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) 1fr;
+  gap: 8px 16px;
+  margin: 0 0 16px;
+}
+.page dt {
+  color: var(--dim);
+}
+.page dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.page-action {
+  display: inline-block;
+  padding: 5px 12px;
+  color: var(--amber);
+  border: 1px solid #444;
+}
+
 /* ---------------------------------------------------------------- aide */
 
 .overlay {
@@ -618,33 +736,6 @@ a:hover {
 }
 .help p {
   margin: 0 8px 8px;
-}
-
-.profile {
-  width: 360px;
-  min-width: 0;
-  padding: 0;
-  color: var(--text);
-}
-.profile::backdrop {
-  background: rgba(0, 0, 0, 0.7);
-}
-.profile dl {
-  margin: 12px;
-}
-.profile dt {
-  color: var(--dim);
-}
-.profile dd {
-  margin: 0 0 10px;
-  overflow-wrap: anywhere;
-}
-.profile .sign-out {
-  display: inline-block;
-  margin: 0 12px 12px;
-  padding: 4px 10px;
-  color: var(--amber);
-  border: 1px solid #444;
 }
 
 .mock-tag {
