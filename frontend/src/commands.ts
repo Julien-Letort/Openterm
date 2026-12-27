@@ -18,11 +18,15 @@
  *   VOL             → indices de volatilité (VIX…)
  *   MOST [GAINERS|LOSERS] → valeurs les plus échangées, plus fortes hausses ou baisses (US)
  *   LYT [nom]       → dispositions des panneaux (LYT SAVE nom · LYT DEL nom · LYT RESET)
+ *   AAPL STDY       → indicateurs du graphique (STDY SMA 50 200 RSI · STDY TREND · STDY RESET)
  *   HELP            → aide
  *
  * Les alias français, anglais et espagnols marchent toujours, quelle que soit la langue affichée.
  */
 import type { Message } from './i18n'
+import type { StudyKind } from './ta/settings'
+import { paramsOf } from './ta/settings'
+import type { Tool } from './ta/drawings'
 
 export type Panel = 'GP' | 'DES' | 'N' | 'MKT' | 'W' | 'V'
 
@@ -73,11 +77,45 @@ export const PERIODS = {
 
 export type PeriodKey = keyof typeof PERIODS
 
+/** Durées de bougie proposées pour chaque période : celles que la source fournit, sans excès de bougies. */
+export const INTERVALS = {
+  '1D': ['5m', '30m'],
+  '5D': ['5m', '30m'],
+  '1M': ['5m', '30m', '1d'],
+  '3M': ['1d', '1wk'],
+  '6M': ['1d', '1wk'],
+  YTD: ['1d', '1wk'],
+  '1Y': ['1d', '1wk', '1mo'],
+  '5Y': ['1d', '1wk', '1mo'],
+  MAX: ['1wk', '1mo'],
+} as const satisfies Record<PeriodKey, readonly string[]>
+export type Interval = (typeof INTERVALS)[PeriodKey][number]
+
+// Après STDY, les mots désignent des indicateurs ou des outils. Seuls, certains sont aussi des titres (RSI…).
+const STUDY_NAMES: Record<string, StudyKind> = {
+  SMA: 'sma', MA: 'sma', MM: 'sma', MMS: 'sma',
+  EMA: 'ema', MME: 'ema',
+  BOLL: 'bollinger', BB: 'bollinger', BOLLINGER: 'bollinger',
+  VWAP: 'vwap', RSI: 'rsi', MACD: 'macd', ATR: 'atr',
+  STO: 'stochastic', STOCH: 'stochastic', ESTOC: 'stochastic',
+}
+const TOOL_NAMES: Record<string, Tool> = {
+  TREND: 'trend', TENDANCE: 'trend', TENDENCIA: 'trend',
+  HLINE: 'hline', HORIZONTALE: 'hline', HORIZONTAL: 'hline',
+  CHANNEL: 'channel', CANAL: 'channel',
+  RECT: 'rect', RECTANGLE: 'rect', 'RECTÁNGULO': 'rect', RECTANGULO: 'rect',
+  FIB: 'fib', FIBO: 'fib', FIBONACCI: 'fib',
+  TEXT: 'text', TEXTE: 'text', TEXTO: 'text', NOTE: 'text', NOTA: 'text',
+  MEASURE: 'measure', MESURE: 'measure', MEDIR: 'measure',
+}
+const STUDY_COMMANDS = new Set(['STDY', 'STUDY', 'ETUDE', 'ÉTUDE', 'ESTUDIO'])
+
 export type Command =
   | { kind: 'load'; symbol?: string; panel?: Panel; period?: PeriodKey }
   | { kind: 'compare'; symbols: string[]; period?: PeriodKey }
   | { kind: 'view'; view: View }
   | { kind: 'symbolView'; view: 'options' | 'ivol'; symbol?: string }
+  | { kind: 'study'; symbol?: string; add: { kind: StudyKind; params: number[] }[]; tool?: Tool; reset: boolean }
   | { kind: 'layout'; action: 'menu' | 'load' | 'save' | 'del' | 'reset' | 'lock'; name?: string }
   | { kind: 'add'; symbols: string[] }
   | { kind: 'del'; symbols: string[] }
@@ -92,6 +130,27 @@ const NOISE = new Set(['GO', 'EQUITY', 'INDEX', 'CURNCY', 'COMDTY', 'US', '<GO>'
 const error = (key: Message['key'], params?: Message['params']): Command => ({ kind: 'error', message: { key, params } })
 
 const SYMBOL = /^[\^A-Z0-9.=\-]{1,15}$/
+
+/** « STDY SMA 50 200 MACD 12 26 9 » : un nom, puis ses réglages. */
+function parseStudies(symbol: string | undefined, words: string[]): Command {
+  const cmd: Extract<Command, { kind: 'study' }> = { kind: 'study', symbol, add: [], reset: false }
+  for (let i = 0; i < words.length; ) {
+    const word = words[i++]
+    const numbers: number[] = []
+    while (i < words.length && /^\d+([.,]\d+)?$/.test(words[i])) numbers.push(Number(words[i++].replace(',', '.')))
+    if (Object.hasOwn(STUDY_NAMES, word)) {
+      const kind = STUDY_NAMES[word]
+      const count = paramsOf(kind).length
+      if (numbers.length > count && count !== 1) return error('command.study_params', { study: word, max: count })
+      // Un seul réglage : chaque nombre ajoute un indicateur (SMA 50 200).
+      if (count === 1 && numbers.length > 1) cmd.add.push(...numbers.map((n) => ({ kind, params: [n] })))
+      else cmd.add.push({ kind, params: numbers })
+    } else if (numbers.length === 0 && word === 'RESET') cmd.reset = true
+    else if (numbers.length === 0 && Object.hasOwn(TOOL_NAMES, word)) cmd.tool = TOOL_NAMES[word]
+    else return error('command.study_unknown', { study: word })
+  }
+  return cmd
+}
 
 export function parse(input: string): Command {
   const tokens = input.trim().toUpperCase().split(/\s+/).filter(Boolean)
@@ -113,6 +172,14 @@ export function parse(input: string): Command {
     const others = tokens.filter((t) => t !== fn && !NOISE.has(t))
     if (others.length > 1) return error('command.one_symbol', { fn })
     return { kind: 'symbolView', view: fn === 'OMON' || fn === 'OPT' ? 'options' : 'ivol', symbol: others[0] }
+  }
+  // « AAPL STDY RSI », ou « STDY RSI » pour le titre affiché.
+  const study = tokens.findIndex((t) => STUDY_COMMANDS.has(t))
+  if (study === 0 || (study > 0 && head !== 'LYT' && head !== 'LAYOUT' && head !== 'DISPO')) {
+    const others = tokens.slice(0, study).filter((t) => !NOISE.has(t))
+    if (others.length > 1) return error('command.one_symbol', { fn: tokens[study] })
+    if (others[0] && !SYMBOL.test(others[0])) return error('command.invalid_symbol', { symbol: others[0] })
+    return parseStudies(others[0], tokens.slice(study + 1))
   }
   if (head === 'LYT' || head === 'LAYOUT' || head === 'DISPO') {
     const [sub, ...name] = rest

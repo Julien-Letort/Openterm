@@ -368,9 +368,6 @@ a:hover {
   color: var(--text);
   font-weight: 500;
 }
-.ohlc .ma {
-  color: var(--blue);
-}
 .chart-box {
   flex: 1;
   min-height: 0;
@@ -394,6 +391,139 @@ a:hover {
 .periods button.on {
   background: var(--amber);
   color: #000;
+}
+
+/* analyse technique : barre d'outils, valeurs et menu des indicateurs */
+.chart-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 0 8px 4px;
+}
+.chart-tools .group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.chart-tools button {
+  padding: 1px 5px;
+  color: var(--dim);
+}
+.chart-tools button:hover:not(:disabled) {
+  color: var(--text);
+}
+.chart-tools button.on {
+  background: var(--amber);
+  color: #000;
+}
+.chart-tools select {
+  font: inherit;
+  color: var(--text);
+  background: #0b0b0b;
+  border: 1px solid #444;
+}
+.chart-tools svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+.studies {
+  position: relative;
+}
+.studies > button {
+  border: 1px solid #444;
+}
+.study-menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 60;
+  width: 400px;
+  max-height: 60vh;
+  overflow: auto;
+  background: #0b0b0b;
+  border: 1px solid var(--amber);
+  padding: 4px 0 6px;
+}
+.study-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+}
+.study-row b {
+  min-width: 44px;
+  color: var(--text);
+}
+.study-row.off b {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+.study-row input[type='number'] {
+  width: 52px;
+  background: #000;
+  border: 1px solid #444;
+  color: #fff;
+  font: inherit;
+  padding: 1px 4px;
+}
+.study-row input[type='checkbox'] {
+  accent-color: var(--amber);
+}
+.chart-tools input[type='color'],
+.draw-bar input[type='color'] {
+  width: 20px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid #444;
+  background: none;
+}
+.study-row > :last-child {
+  margin-left: auto;
+}
+.chart-tools .study-menu .lyt-item {
+  padding: 3px 10px;
+}
+.study-menu .lyt-item b {
+  min-width: 44px;
+}
+.study-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  padding: 0 8px 3px;
+}
+.chart-box.grab,
+.chart-box.grab * {
+  cursor: move !important;
+}
+.chart-box.drawing,
+.chart-box.drawing * {
+  cursor: crosshair !important;
+}
+.draw-bar {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  background: #0b0b0b;
+  border: 1px solid var(--amber);
+}
+.draw-bar input[type='text'] {
+  width: 220px;
+  background: #000;
+  border: 1px solid #444;
+  color: #fff;
+  font: inherit;
+  padding: 1px 4px;
 }
 
 /* ---------------------------------------------------------------- description */
