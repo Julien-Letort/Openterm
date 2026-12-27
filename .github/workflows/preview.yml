@@ -19,7 +19,7 @@ env:
   DOMAIN: pr${{ github.event.number }}.dev.tradingdata.fr
   # The previews' own Auth0 application, never the production one: code from a pull request can read its secret.
   AUTH0_DOMAIN: tradingdatafr.eu.auth0.com
-  AUTH0_CLIENT_ID: ""  # shown by Auth0 in the application's settings, not a secret
+  AUTH0_CLIENT_ID: uZtttA5VltM89wbVCHqTa3pxRsJwYk8E  # shown by Auth0 in the application's settings, not a secret
 
 jobs:
   preview:
