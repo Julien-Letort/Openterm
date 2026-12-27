@@ -28,6 +28,8 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 |---|---|
 | `AAPL` | Load a security (chart, profile, news) |
 | `AAPL GP 6M` | Chart over 1D 5D 1M 3M 6M YTD 1Y 5Y MAX |
+| `AAPL STDY` · `STDY SMA 50 200 RSI` | Chart indicators: menu · add some (`STDY RESET` goes back to the 20-period average) |
+| `STDY TREND` | Draw on the chart: `TREND`, `HLINE`, `CHANNEL`, `RECT`, `FIB`, `TEXT` or `MEASURE` |
 | `MC.PA DES` | Company profile (`.PA` Paris, `.DE` Frankfurt, `.AS` Amsterdam, `.L` London) |
 | `TSLA N` / `TOP` | News for the security / general news |
 | `ADD NVDA` / `DEL NVDA` | Watchlist (saved in the browser) |
@@ -49,6 +51,22 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 
 French and Spanish names work too, whatever the language shown: `MOST HAUSSES` or `MOST SUBIDAS`, `DEVISES` or
 `DIVISAS`, `LYT GRAPHIQUE` or `LYT GRÁFICO`, `AIDE` or `AYUDA`…
+
+## Technical analysis
+
+The bar above the chart sets the candle interval, the chart type (candlesticks, bars, line, area, Heikin-Ashi), the
+scale (linear, logarithmic, or % since the start of the period), the indicators and the drawing tools.
+
+- **Indicators:** simple and exponential moving averages, Bollinger Bands, VWAP, RSI, MACD, stochastic, ATR. They always
+  use the real prices, even on a Heikin-Ashi chart. VWAP needs 5 or 30 min candles and volume. The chart loads
+  earlier candles, so that indicators are complete from the first visible one when the source has the history.
+- **Drawings:** click each point, or drag. Click a drawing to select it, drag it or its points, change its colour, or
+  press `Del`. `Esc` cancels. They are attached to dates and prices, for each security. They need a mouse.
+- Indicators and drawings are kept in the browser.
+
+The calculations are in `frontend/src/ta/indicators.ts` and tested against values computed with pandas. To add an
+indicator: a function there, a line in `STUDIES` (`settings.ts`), its curves and its call in `study.ts`, its name in
+`STUDY_NAMES` (`commands.ts`), and its texts `study.NAME` and `study.NAME.short` in the language files.
 
 ## Data
 
@@ -313,7 +331,7 @@ it. [`coordinator/README.md`](coordinator/README.md) explains how to start, paus
 ## Architecture
 
 ```
-backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/profile /api/news /api/me
+backend/app.py          FastAPI: /api/quotes /api/markets /api/history?warmup= /api/profile /api/news /api/me
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
@@ -333,6 +351,7 @@ frontend/src/App.tsx    page layout, command routing, function keys
 frontend/src/commands.ts command line parser
 frontend/src/components/ one component per panel (Markets, Chart, Watchlist, Description, News)
 frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
+frontend/src/ta/        technical analysis: calculations, settings, drawings
 frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
 
