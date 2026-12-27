@@ -188,7 +188,8 @@ Production answers at `tradingdata.fr`, and pull request N at `prN.dev.tradingda
 warns about their latency. Until the steps below are done, everything keeps working on the `run.app` addresses. Each
 service turns its `run.app` address off after its own domain has answered over HTTPS.
 
-**Production**, once. In Cloud Shell, with your own Google account:
+**Production**, once. In Cloud Shell, with a Google account that has the "Cloud Run Admin" role on the project. Use the
+same account in Search Console, because Google ties the ownership of a domain to the account that verified it:
 
 ```bash
 bash deploy/setup-domain.sh YOUR_PROJECT_ID tradingdata.fr
@@ -201,12 +202,48 @@ OVHcloud created for `tradingdata.fr` and `www`, and any TXT record on `www`. **
 
 **Previews**, once:
 
-1. In [Search Console](https://search.google.com/search-console), add `dev.tradingdata.fr` as a separate "Domain"
-   property, and verify it with a TXT record on `dev`.
-2. In that property only, under Settings → Users and permissions, add
-   `openterm-deploy@YOUR_DEV_PROJECT_ID.iam.gserviceaccount.com` as an owner. **Never add it to `tradingdata.fr`**: code
-   from a pull request could then take over the production address.
-3. At the DNS host, add the record `*.dev` `CNAME` `ghs.googlehosted.com.`
+The dev deployment account must own `dev.tradingdata.fr`. Search Console refuses new service accounts ("email not
+found"), so the account verifies the domain itself. **Never make it an owner of `tradingdata.fr`**: code from a pull
+request could then take over the production address.
+
+1. In Cloud Shell, as an owner of the dev project, allow yourself to act as that account:
+
+   ```bash
+   P=YOUR_DEV_PROJECT_ID
+   SA=openterm-deploy@$P.iam.gserviceaccount.com
+   gcloud services enable siteverification.googleapis.com iamcredentials.googleapis.com --project $P
+   gcloud iam service-accounts add-iam-policy-binding $SA --project $P --condition=None \
+     --member="user:$(gcloud config get account)" --role=roles/iam.serviceAccountTokenCreator
+   ```
+
+2. Two minutes later, ask for the verification code:
+
+   ```bash
+   T=$(gcloud auth print-access-token --impersonate-service-account=$SA --scopes=https://www.googleapis.com/auth/siteverification)
+   curl -s https://www.googleapis.com/siteVerification/v1/token \
+     -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+     -d '{"site":{"type":"INET_DOMAIN","identifier":"dev.tradingdata.fr"},"verificationMethod":"DNS_TXT"}'
+   ```
+
+3. At the DNS host, add two records, and keep them: `dev` `TXT` with that code, and `*.dev` `CNAME`
+   `ghs.googlehosted.com.`
+
+4. When the records are visible, complete the verification. The answer lists the account under `owners`:
+
+   ```bash
+   curl -s "https://www.googleapis.com/siteVerification/v1/webResource?verificationMethod=DNS_TXT" \
+     -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+     -d '{"site":{"type":"INET_DOMAIN","identifier":"dev.tradingdata.fr"}}'
+   ```
+
+   If the answer is a 401 error, the access key in `$T` has expired: run its line from step 2 again.
+
+5. Remove your temporary access:
+
+   ```bash
+   gcloud iam service-accounts remove-iam-policy-binding $SA --project $P --condition=None \
+     --member="user:$(gcloud config get account)" --role=roles/iam.serviceAccountTokenCreator
+   ```
 
 A new preview starts on its `run.app` address, and moves to its own when the certificate is ready: usually within 15
 minutes, sometimes 24 hours. After 40 minutes the workflow stops waiting, and the next push tries again.
