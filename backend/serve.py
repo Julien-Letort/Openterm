@@ -3,6 +3,7 @@
     uvicorn serve:app        (depuis backend/, après « npm run build » dans frontend/)
 
 Avec les variables AUTH0_*, chacun se connecte avec son compte (auth.py) et aucun mot de passe commun n'est accepté.
+Qui n'est pas connecté voit alors la page d'accueil, qui présente le produit.
 Sans elles (conteneur à la maison), le même mot de passe est demandé à tous.
 
 En local, start.py lance directement app.py, sans mot de passe et sur 127.0.0.1 uniquement.
@@ -42,9 +43,13 @@ PUBLIC = frozenset({
     "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
     "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
     "/logo.svg", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/share.png",
-    "/manifest.webmanifest",
+    "/manifest.webmanifest", "/home.css",
+    *(f"/home-{image}.{lang}.webp" for image in ("terminal", "compare", "options", "curve", "economy")
+      for lang in auth.LANGUAGES),
 })
-# Affiché à qui n'est pas connecté : page d'accueil avec Auth0, sinon quand on annule la fenêtre du navigateur.
+# Page d'accueil dans chaque langue. Publique seulement avec Auth0 : sans comptes, elle n'aurait rien à proposer.
+HOME = {f"/home.{lang}.html": lang for lang in auth.LANGUAGES}
+# Affiché quand la connexion n'aboutit pas, à une adresse réservée, ou quand on annule la fenêtre du navigateur.
 SIGN_IN = """<!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
@@ -95,6 +100,21 @@ def sign_in_page(accounts: bool, status: int = 401, notice: str = "") -> HTMLRes
     return HTMLResponse(page, status_code=status, headers={"Cache-Control": "no-store"})
 
 
+def visitor_language(accepted: str) -> str:
+    """Première langue du navigateur que l'on connaît, sinon l'anglais, comme pickLang() dans l'interface.
+    Les moteurs de recherche n'en indiquent pas : ils lisent la version française."""
+    if not accepted.strip():
+        return "fr"
+    asked = (item.strip()[:2].lower() for item in accepted.split(","))
+    return next((lang for lang in asked if lang in auth.LANGUAGES), "en")
+
+
+def home_page(lang: str) -> HTMLResponse:
+    page = (DIST / f"home.{lang}.html").read_text(encoding="utf-8")
+    # « / » dépend de la langue et de la connexion : à redemander à chaque visite.
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache", "Vary": "Accept-Language, Cookie"})
+
+
 if any(AUTH0) and not all(AUTH0):
     raise RuntimeError("AUTH0_DOMAIN, AUTH0_CLIENT_ID et AUTH0_CLIENT_SECRET vont ensemble : il en manque.")
 if not all(AUTH0) and not PASSWORD:
@@ -133,7 +153,8 @@ class BasicAuth:
 
 
 class Accounts:
-    """Exige un compte personnel pour les mêmes requêtes. Lit la session posée par Auth0.sessions()."""
+    """Exige un compte personnel pour les mêmes requêtes, page d'accueil exceptée. Lit la session posée par
+    Auth0.sessions()."""
 
     def __init__(self, app: ASGIApp, auth0: auth.Auth0) -> None:
         self.app = app
@@ -150,7 +171,13 @@ class Accounts:
                 return sign_in_page(accounts=True, status=403, notice=error.reason)
             response.headers["Cache-Control"] = "no-store"
             return response
-        if scope["session"].get("user"):
+        signed_in = bool(scope["session"].get("user"))
+        if scope["method"] in ("GET", "HEAD"):
+            if scope["path"] in HOME:
+                return RedirectResponse("/", 302) if signed_in else home_page(HOME[scope["path"]])
+            if scope["path"] == "/" and not signed_in:
+                return home_page(visitor_language(Request(scope).headers.get("accept-language", "")))
+        if signed_in:
             return None
         if scope["path"].startswith("/api/"):
             return JSONResponse({"detail": detail("signed_out")}, 401, {"Cache-Control": "no-store"})

@@ -75,7 +75,7 @@ async function get<T>(path: string): Promise<T> {
     // Sans réponse JSON, l'erreur vient du relais (Vite ou l'hébergeur) : le serveur Python ne répond pas.
     if (!body && [500, 502, 503, 504].includes(res.status)) throw unreachable()
     const error = httpError(res.status, body)
-    if (error.detail.code === 'signed_out') location.reload() // session terminée : le serveur montre la page de connexion
+    if (error.detail.code === 'signed_out') location.reload() // session terminée : le serveur montre la page d'accueil
     throw error
   }
   return res.json()

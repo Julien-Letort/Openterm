@@ -1,0 +1,196 @@
+/* Page d'accueil publique (home.*.html), lisible sans être connecté : ne charger que des fichiers de PUBLIC (backend/serve.py). */
+:root {
+  color-scheme: dark;
+  --amber: #ffa028;
+  --line: #2a2a2a;
+  --dim: #9a9a9a;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #000;
+  color: #e6e6e6;
+  font: 15px/1.6 'JetBrains Mono', 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+a {
+  color: #4aa8ff;
+}
+a:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+header,
+main,
+footer {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.brand {
+  display: block;
+  height: 20px;
+}
+header nav {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+header nav a {
+  padding: 8px;
+  color: var(--dim);
+  text-decoration: none;
+}
+header nav a:hover,
+header nav [aria-current] {
+  color: var(--amber);
+}
+header .sign-in {
+  margin-left: 8px;
+  padding-right: 0;
+  color: #e6e6e6;
+}
+.intro {
+  padding: 56px 0 40px;
+}
+h1 {
+  max-width: 24ch;
+  margin: 0 0 16px;
+  font-size: clamp(26px, 4.6vw, 46px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.intro p {
+  max-width: 68ch;
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 28px;
+}
+.button {
+  padding: 12px 20px;
+  background: var(--amber);
+  color: #000;
+  font-weight: 700;
+  text-decoration: none;
+}
+.button:hover {
+  background: #ffb85c;
+}
+figure {
+  margin: 0;
+}
+img {
+  max-width: 100%;
+}
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+}
+figcaption,
+.note {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+h2 {
+  margin: 72px 0 8px;
+  font-size: 22px;
+  line-height: 1.3;
+}
+h3 {
+  margin: 4px 0;
+  color: #e6e6e6;
+  font-size: 16px;
+}
+.screens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 32px;
+  margin-top: 28px;
+}
+.screens figcaption {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.screens p,
+.more dd {
+  margin: 0;
+}
+/* La commande qui ouvre l'écran, comme dans la ligne de commande du terminal. */
+kbd {
+  color: var(--amber);
+  font: inherit;
+}
+kbd::before {
+  content: '> ';
+}
+.more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 32px;
+  margin: 24px 0 0;
+}
+.more dt {
+  color: var(--amber);
+}
+.more dd {
+  color: #c4c4c4;
+  font-size: 14px;
+}
+.join {
+  margin-top: 72px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.join h2 {
+  margin-top: 32px;
+}
+.join p {
+  margin: 0;
+}
+footer {
+  margin-top: 72px;
+  padding-top: 20px;
+  padding-bottom: 40px;
+  color: var(--dim);
+  font-size: 13px;
+}
+footer a {
+  margin-right: 16px;
+}
+@media (max-width: 760px) {
+  .intro {
+    padding: 32px 0 28px;
+  }
+  .screens,
+  .more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  h2,
+  .join {
+    margin-top: 56px;
+  }
+}
+/* Le même lien suit juste en dessous, à côté de « Créer un compte ». */
+@media (max-width: 480px) {
+  header .sign-in {
+    display: none;
+  }
+}

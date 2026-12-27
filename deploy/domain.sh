@@ -27,9 +27,9 @@ case "${1:-}" in
     if exists "$2"; then mappings delete --domain "$2"; fi
     ;;
   wait)
-    # 401 is the sign-in page. curl also checks the certificate.
+    # The API answers 401 without an account. curl also checks the certificate.
     for _ in $(seq 80); do
-      code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$2/" || true)"
+      code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$2/api/status" || true)"
       if [ "$code" = 401 ]; then echo "https://$2 is ready."; exit 0; fi
       sleep "${WAIT_SECONDS:-30}"
     done
