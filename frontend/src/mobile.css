@@ -62,7 +62,14 @@
   .clocks {
     order: 1; /* sur la seconde ligne quand tout ne tient pas */
   }
-  .account,
+  .account-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .page-action,
+  .account-menu a {
+    padding: 10px 12px;
+  }
   .lyt-btn {
     display: flex;
     align-items: center;
@@ -248,6 +255,10 @@
 
 /* ---------------------------------------------------------------- téléphone */
 
+/* La barre du haut rétrécit avec l'écran, au lieu d'élargir la page. */
+.phone {
+  grid-template-columns: minmax(0, 1fr);
+}
 .phone .topbar {
   flex-wrap: nowrap;
   gap: 8px;

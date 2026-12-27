@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 /** Charge une ressource, la recharge toutes les `everyMs` ms (0 = jamais) et quand `deps` change. */
 export function usePolling<T>(load: () => Promise<T>, everyMs: number, deps: unknown[]) {
@@ -57,4 +57,23 @@ export function useClock(): Date {
     return () => clearInterval(id)
   }, [])
   return now
+}
+
+/** Page ouverte à la place des panneaux, d'après l'adresse : le bouton « précédent » et l'actualisation marchent. */
+export function usePage(): string {
+  return useSyncExternalStore(
+    (changed) => {
+      window.addEventListener('hashchange', changed)
+      return () => window.removeEventListener('hashchange', changed)
+    },
+    () => location.hash.slice(1),
+  )
+}
+
+/** Retour aux panneaux. Vrai si une page était ouverte. */
+export function leavePage(): boolean {
+  if (!location.hash) return false
+  history.pushState(null, '', location.pathname + location.search)
+  window.dispatchEvent(new HashChangeEvent('hashchange')) // pushState ne prévient pas
+  return true
 }
