@@ -16,7 +16,6 @@ env:
   PROJECT_NUMBER: "4696742069"  # printed by deploy/setup-gcp.sh
   REGION: europe-west1
   SERVICE: openterm-pr-${{ github.event.number }}
-  DOMAIN: pr${{ github.event.number }}.dev.tradingdata.fr
   # The previews' own Auth0 application, never the production one: code from a pull request can read its secret.
   AUTH0_DOMAIN: tradingdatafr.eu.auth0.com
   AUTH0_CLIENT_ID: uZtttA5VltM89wbVCHqTa3pxRsJwYk8E  # shown by Auth0 in the application's settings, not a secret
@@ -30,8 +29,6 @@ jobs:
       (!endsWith(github.event.action, 'labeled') || github.event.label.name == 'live-data')
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    outputs:
-      waiting: ${{ github.event.pull_request.state == 'open' && steps.map.outcome == 'success' && steps.check.outputs.custom != 'true' }}
     # One at a time per pull request, so that closing it always has the last word.
     concurrency:
       group: preview-${{ github.event.number }}
@@ -59,8 +56,6 @@ jobs:
           service_account: openterm-deploy@${{ env.PROJECT }}.iam.gserviceaccount.com
 
       - uses: google-github-actions/setup-gcloud@v3
-        with:
-          install_components: beta  # for the domain mappings
 
       - name: Build and push the image
         if: github.event.pull_request.state == 'open'
@@ -80,29 +75,17 @@ jobs:
             --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
             --set-secrets AUTH0_CLIENT_SECRET=auth0-client-secret:latest \
             --set-env-vars "TERMINAL_DATA=$DATA,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID" \
-            --no-invoker-iam-check --max-instances 1 --memory 1Gi
+            --no-invoker-iam-check --default-url --max-instances 1 --memory 1Gi
           echo "DATA=$DATA" >> "$GITHUB_ENV"
-
-      # Without its own address, the preview still works on run.app: a refusal must not stop it.
-      - name: Give the preview its own address
-        id: map
-        if: github.event.pull_request.state == 'open'
-        continue-on-error: true
-        run: deploy/domain.sh map "$SERVICE" "$DOMAIN"
 
       - name: Check the preview
         id: check
         if: github.event.pull_request.state == 'open'
-        run: deploy/check.sh "$SERVICE" "$DOMAIN"
-
-      - name: Turn off the run.app address, once the preview has its own
-        if: steps.check.outputs.custom == 'true'
-        run: deploy/domain.sh only-custom "$SERVICE"
+        run: deploy/check.sh "$SERVICE"
 
       - name: Remove the preview
         if: github.event.pull_request.state == 'closed'
         run: |
-          deploy/domain.sh unmap "$DOMAIN" || echo "::warning::Could not remove the address $DOMAIN: remove it by hand."
           found="$(gcloud run services list --project "$PROJECT" --region "$REGION" \
             --filter "metadata.name=$SERVICE" --format 'value(metadata.name)')"
           if [ -n "$found" ]; then
@@ -116,70 +99,4 @@ jobs:
           STATE: ${{ github.event.pull_request.state }}
           COMMIT: ${{ github.event.pull_request.head.sha }}
           URL: ${{ steps.check.outputs.url }}
-          NOTE: >-
-            ${{ steps.map.outcome == 'success' && steps.check.outputs.custom != 'true' &&
-            format('This address is temporary. It becomes https://{0} once the certificate is ready, usually within 15 minutes.', env.DOMAIN) || '' }}
-        run: deploy/preview-link.sh
-
-  # A new address waits for its certificate. This job is separate, so that the next push does not wait too.
-  domain:
-    needs: preview
-    if: needs.preview.outputs.waiting == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 55
-    concurrency:
-      group: preview-domain-${{ github.event.number }}
-      cancel-in-progress: true
-    permissions:
-      contents: read
-      id-token: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Wait for the certificate
-        id: wait
-        run: |
-          if deploy/domain.sh wait "$DOMAIN"; then echo "ready=true" >> "$GITHUB_OUTPUT"
-          else echo "::warning::https://$DOMAIN is not ready yet: the next push tries again."; fi
-
-      # Meanwhile, the pull request may have been closed or updated: that run then takes care of the address.
-      - name: Check that this is still the latest commit
-        id: latest
-        if: steps.wait.outputs.ready == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PULL: repos/${{ github.repository }}/pulls/${{ github.event.number }}
-          COMMIT: ${{ github.event.pull_request.head.sha }}
-        run: |
-          now="$(gh api "$PULL" --jq '.state + " " + .head.sha')"
-          if [ "$now" = "open $COMMIT" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
-
-      - uses: google-github-actions/auth@v3
-        if: steps.latest.outputs.yes == 'true'
-        with:
-          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/openterm
-          service_account: openterm-deploy@${{ env.PROJECT }}.iam.gserviceaccount.com
-
-      - uses: google-github-actions/setup-gcloud@v3
-        if: steps.latest.outputs.yes == 'true'
-
-      - name: Check the preview at its own address
-        id: check
-        if: steps.latest.outputs.yes == 'true'
-        run: deploy/check.sh "$SERVICE" "$DOMAIN"
-
-      - name: Turn off the run.app address
-        if: steps.check.outputs.custom == 'true'
-        run: deploy/domain.sh only-custom "$SERVICE"
-
-      - name: Show the final link on the pull request
-        if: steps.check.outputs.custom == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.number }}
-          STATE: open
-          COMMIT: ${{ github.event.pull_request.head.sha }}
-          URL: ${{ steps.check.outputs.url }}
-          DATA: ${{ contains(github.event.pull_request.labels.*.name, 'live-data') && 'live' || 'mock' }}
         run: deploy/preview-link.sh
