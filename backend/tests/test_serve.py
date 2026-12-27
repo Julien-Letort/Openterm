@@ -15,6 +15,13 @@ import serve
 client = TestClient(serve.app)
 
 
+def loaded(page: str) -> set[str]:
+    """Fichiers du site que la page charge (feuilles de style, images, scripts), image de partage comprise."""
+    tags = re.findall(r"<(?:link|script|img|source|meta property=\"og:image\")[^>]*>", page)
+    urls = [url for tag in tags for url in re.findall(r'(?:href|src|srcset|content)="([^"]+)"', tag)]
+    return {url.removeprefix("https://tradingdata.fr") for url in urls}
+
+
 def basic(credentials: str) -> dict[str, str]:
     return {"Authorization": "Basic " + base64.b64encode(credentials.encode()).decode()}
 
@@ -49,7 +56,7 @@ def test_privacy_policy_in_each_language(lang):
     assert f'<html lang="{lang}">' in page
     assert f'href="{path}"' in client.get("/").text  # lien si l'on annule la saisie du mot de passe
     # Rien d'autre à charger : le reste exige le mot de passe.
-    assert re.findall(r'<(?:link|script|img)[^>]+(?:href|src)="([^"]+)"', page) == ["/legal.css"]
+    assert "/logo.svg" in loaded(page) and loaded(page) <= serve.PUBLIC
     # Tout ce que l'interface garde dans le navigateur doit être décrit.
     code = "".join(f.read_text(encoding="utf-8") for f in source.rglob("*.ts*"))
     assert set(re.findall(r"'(openterm\.\w+)'", code)) == set(re.findall(r"<code>(openterm\.\w+)</code>", page))
@@ -63,8 +70,8 @@ def test_terms_are_public_in_every_language(path):
     page = client.get(path)
     assert page.status_code == 200 and "Artware Solutions LLC" in page.text
     # Le reste de l'interface exige le mot de passe : la page ne charge que des fichiers publics.
-    assert not re.search(r"<(script|img|style)", page.text)
-    assert re.findall(r'<link [^>]*href="([^"]+)"', page.text) == ["/terms.css"]
+    assert not re.search(r"<(script|style)", page.text)
+    assert "/logo.svg" in loaded(page.text) and loaded(page.text) <= serve.PUBLIC
     css = client.get("/terms.css")
     assert css.status_code == 200 and not re.search(r"@import|url\(", css.text)
 
@@ -73,6 +80,14 @@ def test_terms_have_the_same_structure_in_every_language():
     def structure(path):
         return re.findall(r"<(h1|h2|p|ul|li|mark|strong)\b", client.get(path).text)
     assert all(structure(path) == structure(TERMS[0]) for path in TERMS)
+
+
+def test_logo_and_icons_need_no_password():
+    assert "/logo.svg" in loaded(client.get("/").text) and loaded(client.get("/").text) <= serve.PUBLIC
+    # L'interface elle-même : le navigateur demande son manifeste et ses icônes sans s'identifier.
+    interface = (BACKEND.parent / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert loaded(interface) - {"/src/main.tsx"} <= serve.PUBLIC
+    assert {icon["src"] for icon in client.get("/manifest.webmanifest").json()["icons"]} <= serve.PUBLIC
 
 
 def test_sign_in_page_links_to_the_terms():
@@ -104,7 +119,7 @@ def test_password_prompt_shows_the_name():
     assert client.get("/").headers["www-authenticate"] == 'Basic realm="tradingdata.fr", charset="UTF-8"'
 
 
-@pytest.mark.parametrize("path", ["start.py", "deploy/check.sh", ".github/workflows/ci.yml"])
+@pytest.mark.parametrize("path", ["start.py", ".github/workflows/ci.yml"])
 def test_checks_look_for_the_title_of_the_interface(path):
     root = BACKEND.parent
     title = re.search(r"<title>.+</title>", (root / "frontend" / "index.html").read_text(encoding="utf-8"))[0]

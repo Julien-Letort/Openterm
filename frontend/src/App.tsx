@@ -297,7 +297,10 @@ export default function App() {
   return (
     <div className="app">
       <div className="topbar">
-        <span className="brand">tradingdata.fr</span>
+        <picture className="brand">
+          <source media="(max-width: 1000px)" srcSet="/favicon.svg" />
+          <img src="/logo.svg" alt="tradingdata.fr" />
+        </picture>
         <CommandBar ref={input} message={message} onSubmit={run} />
         <LayoutMenu
           state={layout}

@@ -14,7 +14,8 @@ sys.path.insert(0, str(BACKEND))
 dist = Path(tempfile.mkdtemp())
 (dist / "assets").mkdir()
 (dist / "index.html").write_text("<title>tradingdata.fr</title>", encoding="utf-8")
-for pattern in ("terms.*", "confidentialite.html", "privacy.html", "privacidad.html", "legal.css"):
+for pattern in ("terms.*", "confidentialite.html", "privacy.html", "privacidad.html", "legal.css",
+                "logo.svg", "favicon.svg", "*.png", "manifest.webmanifest"):
     for file in (BACKEND.parent / "frontend" / "public").glob(pattern):
         shutil.copy(file, dist)
 (dist / "assets" / "index-abc.js").write_text("// js", encoding="utf-8")
