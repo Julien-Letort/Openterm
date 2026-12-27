@@ -97,10 +97,29 @@ add `name.SYMBOL` to the language files.
 
 yfinance is not an official API: keep it to personal use.
 
+## Homepage
+
+With accounts, a visitor who is not signed in sees a page that presents the product, with "Create an account" and "Sign in"; people
+who are signed in go straight to the terminal. With a shared password there is no homepage, only the password prompt.
+
+`frontend/public/home.{fr,en,es}.html` are the three versions: change them together. `/` shows the one that matches the browser's
+language, and French to search engines. They load `home.css` and the screenshots `home-*.webp`, all listed in `PUBLIC`
+(`backend/serve.py`).
+
+The screenshots show simulated data, because Yahoo's terms may not allow publishing its own. To retake them after a change to the
+interface, start the container with `TERMINAL_DATA=mock` (see [Settings](#settings-and-limitations)), then, with
+[Playwright](https://playwright.dev) installed:
+
+```bash
+node docs/home-screens.mjs http://localhost:8080 THE_PASSWORD
+```
+
+If their size changes, update `width` and `height` in the three pages.
+
 ## Terms of use
 
 `frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
-when sign-in is cancelled. They, the privacy policy, their style sheets, the logo and the icons are the only files readable
+when sign-in is cancelled. They, the privacy policy, the homepage, their style sheets and images, the logo and the icons are the only files readable
 without signing in (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
 They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
@@ -187,7 +206,7 @@ Once, in the [Auth0 dashboard](https://manage.auth0.com):
 4. Put the application's Client ID in `AUTH0_CLIENT_ID` in `.github/workflows/deploy.yml` (it is not a secret). Give
    its Client Secret to `deploy/setup-gcp.sh`, which stores it in Secret Manager. Never put it in the repository.
 
-After each deployment, `deploy/check.sh` checks that access is refused without an account and that Auth0 accepts the
+After each deployment, `deploy/check.sh` checks that the homepage is public, that the API is refused without an account and that Auth0 accepts the
 address. It has no account, so it does not check the live data.
 
 ### Previews
@@ -302,9 +321,10 @@ with the output of `pip freeze`.
 All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
 `no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
 
-To add a language, copy `en.json`, `frontend/public/terms.en.html` and `frontend/public/privacy.html`, translate them, add
-the new pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new privacy page from the other versions,
-and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
+To add a language, copy `en.json`, `frontend/public/home.en.html`, `terms.en.html` and `privacy.html`, translate them, add
+the new terms and privacy pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new pages from the other
+versions, retake the [homepage's screenshots](#homepage) after adding the language to `docs/home-screens.mjs`,
+and add it to `LANGUAGES` (`backend/auth.py`), `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
 tests fail if a translation is missing.
 
 ## Tests
@@ -341,7 +361,8 @@ deploy/check.sh         checks after each deployment
 deploy/domain.sh        custom addresses, used by the workflows
 deploy/preview-link.sh  shows a preview's address on its pull request
 coordinator/            rules and instructions of the Claude coordinator
-frontend/public/         terms and privacy policy in each language, readable without signing in
+docs/home-screens.mjs   retakes the homepage's screenshots
+frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
 backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve

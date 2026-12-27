@@ -82,6 +82,8 @@ class Auth0:
         request.session.clear()  # une seule connexion en cours : le cookie reste petit
         lang = request.query_params.get("lang")
         extra = {"ui_locales": lang} if lang in LANGUAGES else {}
+        if request.query_params.get("signup"):
+            extra["screen_hint"] = "signup"  # Auth0 ouvre la création de compte plutôt que la connexion
         return await self.client.authorize_redirect(request, base_url(request) + CALLBACK, **extra)
 
     async def callback(self, request: Request) -> Response:
