@@ -297,7 +297,7 @@ def test_starts_with_accounts_and_no_password():
     check = "import serve, sys; sys.exit(type(serve.app.app).__name__ != 'SessionMiddleware')"
     result = subprocess.run([sys.executable, "-c", check], cwd=BACKEND, capture_output=True, env={
         **os.environ, "OPENTERM_PASSWORD": "", "AUTH0_DOMAIN": "essai.eu.auth0.com", "AUTH0_CLIENT_ID": "client",
-        "AUTH0_CLIENT_SECRET": "secret\n"})
+        "AUTH0_CLIENT_SECRET": "secret\n", "FIRESTORE_PROJECT": "essai"})
     assert result.returncode == 0, result.stderr
 
 
