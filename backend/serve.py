@@ -26,6 +26,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import app as api
 import auth
+import preferences
+import terms
+import terms_text
 from errors import detail
 
 DIST = Path(os.environ.get("OPENTERM_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
@@ -155,11 +158,12 @@ class BasicAuth:
 
 class Accounts:
     """Exige un compte personnel pour les mêmes requêtes, page d'accueil exceptée. Lit la session posée par
-    Auth0.sessions()."""
+    Auth0.sessions(). Avec `conditions`, exige aussi l'accord aux conditions d'utilisation."""
 
-    def __init__(self, app: ASGIApp, auth0: auth.Auth0) -> None:
+    def __init__(self, app: ASGIApp, auth0: auth.Auth0, conditions: terms.Terms | None = None) -> None:
         self.app = app
         self.auth0 = auth0
+        self.conditions = conditions
 
     async def refusal(self, scope: Scope, receive: Receive) -> Response | None:
         """Réponse à donner à la place du site ; None si l'accès est permis."""
@@ -178,6 +182,18 @@ class Accounts:
                 return RedirectResponse("/", 302) if signed_in else home_page(HOME[scope["path"]])
             if scope["path"] == "/" and not signed_in:
                 return home_page(visitor_language(Request(scope).headers.get("accept-language", "")))
+        if signed_in and self.conditions:
+            if scope["path"] == terms.PATH and scope["method"] in ("GET", "POST"):
+                request = Request(scope, receive)
+                response = await self.conditions.respond(
+                    request, visitor_language(request.headers.get("accept-language", "")))
+                response.headers["Cache-Control"] = "no-store"
+                return response
+            if self.conditions.pending(scope["session"]):
+                if not scope["path"].startswith("/api/") and scope["method"] in ("GET", "HEAD"):
+                    return RedirectResponse(terms.PATH, 302, {"Cache-Control": "no-store"})
+                # Comme une session terminée : l'interface se recharge, et la page des conditions s'affiche.
+                signed_in = False
         if signed_in:
             return None
         if scope["path"].startswith("/api/"):
@@ -235,13 +251,28 @@ class Interface(StaticFiles):
         return response
 
 
-def protect(site: ASGIApp, auth0: auth.Auth0 | None) -> ASGIApp:
+def protect(site: ASGIApp, auth0: auth.Auth0 | None, conditions: terms.Terms | None = None) -> ASGIApp:
     if auth0:
-        return auth0.sessions(Accounts(site, auth0))
+        return auth0.sessions(Accounts(site, auth0, conditions))
     return BasicAuth(site, user=USER, password=PASSWORD)
 
 
+DOCUMENT = terms_text.load(DIST)
+
+
+async def terms_page(request: Request) -> HTMLResponse:
+    lang = request.url.path.split(".")[1]
+    return HTMLResponse(DOCUMENT.page(lang), headers={"Cache-Control": "no-cache"})
+
+
+for language in auth.LANGUAGES:  # avant l'interface, qui servirait ces fichiers sans leur version
+    api.app.add_route(f"/terms.{language}.html", terms_page)
 api.app.mount("/", Interface(directory=DIST, html=True), name="interface")
 api.app.add_middleware(GZipMiddleware, minimum_size=1000)
 # PublicAddress à l'extérieur : on change d'adresse avant de demander la connexion.
-app = PublicAddress(protect(api.app, auth.Auth0(*AUTH0) if all(AUTH0) else None), DOMAIN)
+CONDITIONS = None
+if all(AUTH0) and DOCUMENT.version:
+    if not preferences.store:
+        raise RuntimeError("FIRESTORE_PROJECT est vide : impossible d'enregistrer l'accord aux conditions d'utilisation.")
+    CONDITIONS = terms.Terms(DOCUMENT, terms.Firestore(preferences.store))
+app = PublicAddress(protect(api.app, auth.Auth0(*AUTH0) if all(AUTH0) else None, CONDITIONS), DOMAIN)

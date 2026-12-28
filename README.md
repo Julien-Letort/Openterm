@@ -122,8 +122,38 @@ If their size changes, update `width` and `height` in the three pages.
 when sign-in is cancelled. They, the privacy policy, the homepage, their style sheets and images, the logo and the icons are the only files readable
 without signing in (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
-They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
-text before other people use the app.
+`terms.json`, next to them, holds the version, its effective date and a summary of the changes. The server puts the version and
+date in the pages. While the version is empty, the pages show a "draft" notice and nobody is asked to accept anything.
+
+**Acceptance.** Once the terms have a version, everyone must accept them after signing in (`backend/terms.py`). Firestore keeps
+each acceptance: account identifier, version, date, language and SHA-256 of the page.
+
+To publish the first version:
+
+1. Have a lawyer review the text.
+2. Run `deploy/setup-gcp.sh` again for production **and** for previews (see [Deploy](#deploy-to-google-cloud-run)): it creates
+   the database and gives the app access to it. Without it, nobody could get past the acceptance page.
+3. Fill in `terms.json`, for example:
+
+   ```json
+   {
+     "version": "1.0",
+     "effective": "2027-01-31",
+     "changes": "First version."
+   }
+   ```
+
+After that, every change to the three pages needs a new version in `terms.json`:
+
+- **Major** (1.2 → 2.0): the change affects people's rights or obligations, such as liability, permitted use, price, governing law or
+  operator. Everyone is asked again on their next visit. If in doubt, choose this one.
+- **Minor** (1.2 → 1.3): a typo, clearer wording, a new contact address. Nobody is asked.
+
+The tests fail if the text changes without a new version. After the deployment, `deploy.yml` creates a GitHub release such as `terms-2.0`
+with the three pages as published. To check what someone accepted, compare the SHA-256 of their acceptance with the one in the release.
+
+To see who accepted, open Firestore in the Google Cloud console: `users` → account identifier → `terms`. To delete an account, see
+[Preferences](#preferences).
 
 ## Panels
 
@@ -228,8 +258,8 @@ without accounts, the choice stays in the top bar and is only kept in the browse
   share the dev project's database, separate from production.
 - **If the database does not answer**, the site still works: choices stay in the browser, and the profile page says so.
 - **To add a preference**, follow the note at the top of `backend/preferences.py`, and update the privacy policy.
-- **To delete an account**, delete the user in Auth0 *and* the document with the same ID, in the Google Cloud console
-  (Firestore → `(default)` → `users`).
+- **To delete an account**, delete the user in Auth0 *and* their data in the Google Cloud console (Firestore → `(default)` →
+  `users` → the document with the same ID): first its `terms` collection, then the document itself. Deleting only the document leaves `terms` behind.
 
 Once, in the [Auth0 dashboard](https://manage.auth0.com):
 
@@ -437,6 +467,8 @@ docs/home-screens.mjs   retakes the homepage's screenshots
 frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
 backend/preferences.py  preferences saved with each account, in Firestore
+backend/terms.py        acceptance of the terms of use, kept in Firestore
+backend/terms_text.py   version and text of the terms, checks and GitHub release
 backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache

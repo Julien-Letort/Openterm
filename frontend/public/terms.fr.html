@@ -2,8 +2,8 @@
 <!--
   Page publique, servie sans connexion (PUBLIC dans backend/serve.py). Les versions fr, en et es
   doivent dire la même chose : modifier les trois ensemble.
-  Avant publication : compléter les passages <mark>, faire relire le texte par un juriste, fixer la
-  version et la date, puis retirer l'encadré « draft ».
+  Le serveur y met la version et la date de terms.json, et retire l'encadré « draft » dès qu'une version est fixée.
+  Tout changement de ces pages demande ensuite une nouvelle version : voir « Terms of use » dans le README.
 -->
 <html lang="fr">
   <head>
@@ -28,13 +28,15 @@
       </nav>
     </header>
     <main>
+      <!-- draft -->
       <p class="draft">
         <strong>Projet.</strong> Ce texte n'a pas été relu par un juriste, et les passages
         <mark>surlignés</mark> restent à compléter.
       </p>
+      <!-- /draft -->
 
       <h1>Conditions d'utilisation</h1>
-      <p class="dim">Version : <mark>à fixer</mark> · En vigueur depuis le : <mark>à fixer</mark></p>
+      <p class="dim">Version : @version@ · En vigueur depuis le : @effective@</p>
       <p>
         Ces conditions s'appliquent à l'utilisation de tradingdata.fr (le « service »). En utilisant le service, vous les
         acceptez. Si vous ne les acceptez pas, n'utilisez pas le service.
@@ -139,7 +141,7 @@
 
       <h2>9. Modification des conditions</h2>
       <p>
-        Ces conditions peuvent évoluer. La version et la date en vigueur figurent en haut de cette page.
+        Ces conditions peuvent évoluer. La version et la date en vigueur figurent en haut de cette page. Si un changement touche à vos droits ou à vos obligations, votre accord vous est redemandé avant de continuer.
       </p>
 
       <h2>10. Droit applicable et juridiction</h2>

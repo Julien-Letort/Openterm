@@ -3,6 +3,7 @@
 Un document par personne : users/{identifiant Auth0} = {"preferences": {"lang": "fr"}, "updated": date}. Ni adresse
 e-mail ni nom : ils restent chez Auth0. FIRESTORE_PROJECT désigne le projet Google Cloud ; sans lui, ou si la base ne
 répond pas, l'application marche quand même et les choix restent dans le navigateur.
+L'accord aux conditions d'utilisation est à part, dans users/{identifiant}/terms : voir terms.py.
 
 Pour ajouter une préférence : un champ facultatif dans Preferences, et son équivalent dans frontend/src/api.ts.
 """
@@ -39,20 +40,20 @@ class Store:
         return firestore.Client(project=self.project).collection("users")
 
     @cached_property
-    def _limits(self) -> dict[str, Any]:
+    def limits(self) -> dict[str, Any]:
         from google.api_core import exceptions, retry
 
         # Un seul délai pour l'ensemble des essais : celui par défaut est d'une minute.
         again = retry.Retry(retry.if_exception_type(exceptions.ServiceUnavailable), initial=0.1, timeout=SECONDS)
         return {"retry": again, "timeout": SECONDS}
 
-    def _document(self, user_id: str) -> Any:
+    def document(self, user_id: str) -> Any:
         return self._users.document(quote(user_id, safe="|"))  # « / » est interdit dans un identifiant
 
     def read(self, user_id: str) -> Preferences | None:
         """Choix enregistrés, vides s'il n'y en a pas ; None si la base ne répond pas."""
         try:
-            saved = (self._document(user_id).get(**self._limits).to_dict() or {}).get("preferences") or {}
+            saved = (self.document(user_id).get(**self.limits).to_dict() or {}).get("preferences") or {}
         except Exception as exc:
             log.warning("Préférences illisibles : %s", type(exc).__name__)
             return None
@@ -66,9 +67,9 @@ class Store:
         try:
             from google.cloud.firestore import SERVER_TIMESTAMP
 
-            self._document(user_id).set(
+            self.document(user_id).set(
                 {"preferences": changes.model_dump(exclude_unset=True), "updated": SERVER_TIMESTAMP},
-                merge=True, **self._limits)
+                merge=True, **self.limits)
         except Exception as exc:
             log.warning("Préférences non enregistrées : %s", type(exc).__name__)
             return False
