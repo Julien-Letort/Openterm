@@ -207,6 +207,12 @@ places.
   host, browser storage or log retention.
 - If you deploy your own copy, replace the publisher and the contact address, and check that the text matches your setup.
 
+## Legal notice
+
+French law (LCEN, article 1-1) requires the site to name its publisher, publication director and host. The notice is in
+`frontend/public/`: `mentions-legales.html`, `legal-notice.html` and `aviso-legal.html`. Change the three together. A test fails while a
+passage is still marked with `<mark>`, so an incomplete notice cannot be deployed. If you deploy your own copy, replace these details with yours.
+
 ## Deploy to Google Cloud Run
 
 The `Dockerfile` puts the interface and the API in a single container, open only to people with an
@@ -423,8 +429,8 @@ with the output of `pip freeze`.
 All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
 `no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
 
-To add a language, copy `en.json`, `frontend/public/home.en.html`, `terms.en.html` and `privacy.html`, translate them, add
-the new terms and privacy pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new pages from the other
+To add a language, copy `en.json`, `frontend/public/home.en.html`, `terms.en.html`, `privacy.html` and `legal-notice.html`, translate them, add
+the new terms, privacy and legal notice pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new pages from the other
 versions, retake the [homepage's screenshots](#homepage) after adding the language to `docs/home-screens.mjs`,
 and add it to `LANGUAGES` (`backend/auth.py`), `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
 tests fail if a translation is missing.
