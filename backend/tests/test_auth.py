@@ -174,7 +174,8 @@ def test_signing_in_and_out(client, auth0):
     assert all(flag in cookie.lower() for flag in ("httponly", "secure", "samesite=lax", "path=/;"))
 
     assert client.get("/").status_code == 200
-    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": None, "picture": None}}
+    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": None, "picture": None,
+                                                      "preferences": None}}
     assert client.get("/api/quotes?symbols=AAPL").status_code == 200
     assert client.get("/auth/login").headers["location"] == "/"
 

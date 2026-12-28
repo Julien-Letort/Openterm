@@ -152,8 +152,8 @@ After that, every change to the three pages needs a new version in `terms.json`:
 The tests fail if the text changes without a new version. After the deployment, `deploy.yml` creates a GitHub release such as `terms-2.0`
 with the three pages as published. To check what someone accepted, compare the SHA-256 of their acceptance with the one in the release.
 
-To see who accepted, open Firestore in the Google Cloud console: `users` → account identifier → `terms`. When you delete an account in Auth0,
-delete its documents there too.
+To see who accepted, open Firestore in the Google Cloud console: `users` → account identifier → `terms`. To delete an account, see
+[Preferences](#preferences).
 
 ## Panels
 
@@ -165,7 +165,7 @@ Everything is kept in the browser.
 ## Phones and tablets
 
 - **Phone** (window up to 700 px wide, or a phone held sideways): one panel at a time, with tabs at the bottom. "MENU"
-  opens every screen and the language. Layouts are not used there, and the one saved for the computer is
+  opens every screen. Layouts are not used there, and the one saved for the computer is
   left as it is.
 - **Tablet:** the same grid as on a computer, with larger buttons.
 - **Touch:** tap a chart to read a value, tap each point to draw on it, and press and hold an item to see the details that a mouse shows on hover.
@@ -219,7 +219,7 @@ GitHub Actions deploys the app on every push to `main` that changes it
 To set it up, once, with a Google Cloud project that has billing:
 
 1. In [Cloud Shell](https://shell.cloud.google.com), from a clone of this repository, create the
-   service accounts, their permissions and the secret. The script asks for the Client Secret of the Auth0
+   service accounts, their permissions, the database and the secret. The script asks for the Client Secret of the Auth0
    application: see [Accounts](#accounts).
 
    ```bash
@@ -247,6 +247,19 @@ its access for up to 7 days; changing the Client Secret signs everyone out.
 The round button at the top right, on a computer and on a phone, leads to the profile page (`/#profile`) and to "Sign out". It
 shows the person's Google picture, loaded from Google by the browser, or an icon for other accounts. The page is
 `frontend/src/components/Profile.tsx`: add one `section` for each group of settings.
+
+### Preferences
+
+Each person's language is saved with their account and follows them between devices. They change it on the profile page;
+without accounts, the choice stays in the top bar and is only kept in the browser.
+
+- **Storage:** Firestore, in the same Google Cloud project as the app, with one document per person: `users/{Auth0 user ID}`.
+  It holds the preferences and a date, no name or email address. `deploy/setup-gcp.sh` creates the database and gives the app access. Previews
+  share the dev project's database, separate from production.
+- **If the database does not answer**, the site still works: choices stay in the browser, and the profile page says so.
+- **To add a preference**, follow the note at the top of `backend/preferences.py`, and update the privacy policy.
+- **To delete an account**, delete the user in Auth0 *and* their data in the Google Cloud console (Firestore → `(default)` →
+  `users` → the document with the same ID): first its `terms` collection, then the document itself. Deleting only the document leaves `terms` behind.
 
 Once, in the [Auth0 dashboard](https://manage.auth0.com):
 
@@ -383,6 +396,7 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 | `OPENTERM_PASSWORD` | Shared password, required without Auth0 (at home) |
 | `OPENTERM_USER` | Username (`openterm` by default) |
 | `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
+| `FIRESTORE_PROJECT` | Google Cloud project whose Firestore database keeps the preferences. Without it, they stay in the browser |
 | `TERMINAL_DATA` | `live` by default in the container: shows an error rather than simulated prices |
 
 **Limitations.** Yahoo sometimes blocks hosting providers' addresses: the panels then show
@@ -452,6 +466,7 @@ coordinator/            rules and instructions of the Claude coordinator
 docs/home-screens.mjs   retakes the homepage's screenshots
 frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
+backend/preferences.py  preferences saved with each account, in Firestore
 backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/terms_text.py   version and text of the terms, checks and GitHub release
 backend/serve.py        deployment: access control, API and built interface on a single port

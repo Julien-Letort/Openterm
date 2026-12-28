@@ -69,7 +69,7 @@ jobs:
           gcloud run deploy openterm --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
             --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
             --set-secrets AUTH0_CLIENT_SECRET=auth0-client-secret:latest \
-            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID" \
+            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID,FIRESTORE_PROJECT=$PROJECT" \
             --no-invoker-iam-check --max-instances 1 --memory 1Gi
 
       - name: Check the sign-in

@@ -59,9 +59,6 @@
     min-width: 52px;
     min-height: 36px;
   }
-  .clocks {
-    order: 1; /* sur la seconde ligne quand tout ne tient pas */
-  }
   .account-btn {
     width: 36px;
     height: 36px;
@@ -245,6 +242,14 @@
   }
 }
 
+/* Tout ne tient pas sur une ligne : les horloges passent dessous, le bouton du profil reste en haut à droite. */
+@media (pointer: coarse) and (max-width: 1100px) {
+  .topbar > .clocks {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
 /* Tablette en portrait : le panneau principal est étroit. */
 @media (pointer: coarse) and (orientation: portrait) {
   .ivol-grid,
@@ -416,6 +421,14 @@
 }
 .phone .kv > div {
   padding: 4px 0;
+}
+
+.phone .page dl {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.phone .page dd:not(:last-child) {
+  margin-bottom: 8px;
 }
 
 /* Tableaux larges : ils défilent dans leur panneau, la première colonne reste en place. */

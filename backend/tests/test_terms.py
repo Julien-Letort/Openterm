@@ -1,11 +1,15 @@
 """Version et acceptation des conditions d'utilisation, avec un faux Auth0 et une fausse base."""
 
-import asyncio
 import dataclasses
 import hashlib
 import json
+import os
 import re
+import shutil
+import socket
 import subprocess
+import sys
+import uuid
 
 import httpx2
 import pytest
@@ -13,10 +17,12 @@ from conftest import BACKEND
 from starlette.testclient import TestClient
 from test_auth import TERMINAL, FakeAuth0, sign_in
 from test_locales import LOCALES
+from test_preferences import emulator
 from test_serve import loaded
 
 import app as api
 import auth
+import preferences
 import serve
 import terms
 import terms_text
@@ -30,14 +36,17 @@ def document(version, **sources):
 
 class Memory:
     def __init__(self):
-        self.saved, self.down = {}, False
+        self.saved, self.down, self.lang = {}, False, None
 
-    async def accepted(self, user, major):
+    def language(self, user):
+        return self.lang
+
+    def accepted(self, user, major):
         if self.down:
             raise terms.StoreError("HTTP 503")
         return (user, major) in self.saved
 
-    async def accept(self, user, text, lang):
+    def accept(self, user, text, lang):
         if self.down:
             raise terms.StoreError("HTTP 503")
         self.saved.setdefault((user, text.major), (text.version, lang))
@@ -264,54 +273,53 @@ def test_check_and_export_commands(tmp_path, monkeypatch):
         assert f"{digest}  terms.{lang}.html" in notes
 
 
-class FakeGoogle:
-    """Serveur de métadonnées et API REST de Firestore."""
-
-    def __init__(self):
-        self.documents, self.status = {}, None
-
-    def reply(self, request):
-        if request.url.host == "metadata.google.internal":
-            assert request.headers["metadata-flavor"] == "Google"
-            if request.url.path.endswith("/project-id"):
-                return httpx2.Response(200, text="projet")
-            return httpx2.Response(200, json={"access_token": "jeton", "expires_in": 3599})
-        assert request.headers["authorization"] == "Bearer jeton"
-        if self.status:
-            return httpx2.Response(self.status, json={})
-        path = request.url.raw_path.decode().partition("?")[0]
-        if request.method == "POST":
-            path += "/" + request.url.params["documentId"]
-            if path in self.documents:
-                return httpx2.Response(409, json={})
-            self.documents[path] = json.loads(request.content)["fields"]
-        return httpx2.Response(200 if path in self.documents else 404, json={})
+def test_page_opens_in_the_language_of_the_profile(auth0, store):
+    client = browser(auth0, store)
+    sign_in(client, auth0)
+    store.lang = "es"
+    assert '<html lang="es">' in client.get("/auth/terms", headers={"Accept-Language": "en"}).text
+    assert '<html lang="fr">' in client.get("/auth/terms?lang=fr").text
 
 
-def test_firestore():
-    google, text = FakeGoogle(), document("1.2")
-    store = terms.Firestore(httpx2.MockTransport(google.reply))
-    assert not asyncio.run(store.accepted("auth0|1", "1"))
-    asyncio.run(store.accept("auth0|1", text, "fr"))
-    assert asyncio.run(store.accepted("auth0|1", "1"))
-    assert not asyncio.run(store.accepted("auth0|1", "2")) and not asyncio.run(store.accepted("auth0|2", "1"))
+def test_refuses_to_start_without_a_place_to_save(tmp_path):
+    for file in serve.DIST.iterdir():
+        if file.is_file():
+            shutil.copy(file, tmp_path)
+    (tmp_path / "terms.json").write_text(json.dumps({"version": "1.0", "effective": "2027-01-31", "changes": "First."}))
+    settings = {**os.environ, "OPENTERM_DIST": str(tmp_path), "AUTH0_DOMAIN": "essai.eu.auth0.com",
+                "AUTH0_CLIENT_ID": "client", "AUTH0_CLIENT_SECRET": "secret", "PYTHONIOENCODING": "utf-8"}
+    for project, starts in (("", False), ("essai", True)):
+        result = subprocess.run([sys.executable, "-c", "import serve; assert serve.CONDITIONS"], cwd=BACKEND,
+                                capture_output=True, env={**settings, "FIRESTORE_PROJECT": project})
+        assert (result.returncode == 0) == starts, result.stderr
+        assert starts or b"FIRESTORE_PROJECT" in result.stderr
 
-    (path, fields), = google.documents.items()
-    assert path == "/v1/projects/projet/databases/(default)/documents/users/auth0%7C1/terms/1"
-    assert fields["version"] == {"stringValue": "1.2"} and fields["sha256"] == {"stringValue": text.sha256("fr")}
-    assert re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:.]+Z", fields["accepted_at"]["timestampValue"])
-    asyncio.run(store.accept("auth0|1", text, "es"))  # déjà accepté : la première acceptation reste
-    assert google.documents == {path: fields} and fields["lang"] == {"stringValue": "fr"}
 
-    # Un « / » dans un identifiant ne mène pas au document d'un autre compte.
-    asyncio.run(store.accept("x/terms/1.0", text, "fr"))
-    assert "/users/x%252Fterms%252F1.0/terms/1" in list(google.documents)[1]
-
-    for google.status in (403, 500):
-        with pytest.raises(terms.StoreError):
-            asyncio.run(store.accepted("auth0|1", "1"))
-        with pytest.raises(terms.StoreError):
-            asyncio.run(store.accept("auth0|1", text, "fr"))
-    google.status = 404  # base absente
+def test_an_unreachable_database_is_an_error(monkeypatch):
+    with socket.socket() as free:
+        free.bind(("localhost", 0))
+        monkeypatch.setenv("FIRESTORE_EMULATOR_HOST", f"localhost:{free.getsockname()[1]}")
+    store = terms.Firestore(preferences.Store("essai"))
+    assert store.language("auth0|1") is None
     with pytest.raises(terms.StoreError):
-        asyncio.run(store.accept("auth0|1", text, "fr"))
+        store.accepted("auth0|1", "1")
+    with pytest.raises(terms.StoreError):
+        store.accept("auth0|1", document("1.0"), "fr")
+
+
+@emulator
+def test_firestore():
+    choices, user = preferences.Store("essai"), f"google-oauth2|a/b.{uuid.uuid4()}"
+    store, text = terms.Firestore(choices), document("1.2")
+    assert not store.accepted(user, "1") and store.language(user) is None
+    store.accept(user, text, "fr")
+    store.accept(user, document("1.3"), "es")  # déjà accepté : la première acceptation reste
+    assert store.accepted(user, "1") and not store.accepted(user, "2") and not store.accepted(user + "x", "1")
+
+    # Les préférences et les acceptations de la même personne ne s'écrasent pas.
+    assert choices.write(user, preferences.Preferences(lang="en")) and store.language(user) == "en"
+    saved = choices.document(user).collection("terms").document("1").get().to_dict()
+    assert saved.pop("accepted_at") and saved == {"version": "1.2", "lang": "fr", "sha256": text.sha256("fr")}
+    store.accept(user, document("2.0"), "en")
+    assert choices.read(user) == preferences.Preferences(lang="en")
+    assert {entry.id for entry in choices.document(user).collection("terms").stream()} == {"1", "2"}

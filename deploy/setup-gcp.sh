@@ -46,9 +46,8 @@ if [ -n "$trusted" ] && [[ "$trusted" != *"/$WORKFLOW@"* ]]; then
 fi
 
 step "Enabling the services"
-gc services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
-  iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com cloudresourcemanager.googleapis.com \
-  firestore.googleapis.com
+gc services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com firestore.googleapis.com \
+  iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com cloudresourcemanager.googleapis.com
 NUMBER="$(gc projects describe "$PROJECT" --format='value(projectNumber)')"
 
 # Previews have their own Auth0 application: code from a pull request can read this secret.
@@ -77,10 +76,11 @@ cat > "$POLICY" <<'JSON'
 JSON
 gc artifacts repositories set-cleanup-policies openterm --location "$REGION" --policy "$POLICY" --no-dry-run >/dev/null
 
-# Who accepted which version of the terms (backend/terms.py). The location can never be changed.
-step "Database (Firestore)"
-gc firestore databases describe --database='(default)' >/dev/null 2>&1 ||
-  retry gc firestore databases create --location "$REGION" --delete-protection
+# Never replaced nor deleted by this script. The location cannot be changed later.
+step "Database: Firestore, for each person's preferences"
+gc firestore databases describe --database="(default)" >/dev/null 2>&1 ||
+  retry gc firestore databases create --database="(default)" --location "$REGION" --type=firestore-native \
+    --delete-protection
 
 step "Service accounts: one runs the app, the other deploys it"
 for name in openterm openterm-deploy; do
@@ -91,12 +91,12 @@ done
 step "Permissions"
 retry gc secrets add-iam-policy-binding "$SECRET" \
   --role roles/secretmanager.secretAccessor --member "serviceAccount:$APP"
+retry gc projects add-iam-policy-binding "$PROJECT" \
+  --role roles/datastore.user --member "serviceAccount:$APP" --condition=None
 retry gc artifacts repositories add-iam-policy-binding openterm --location "$REGION" \
   --role roles/artifactregistry.writer --member "serviceAccount:$DEPLOYER"
 retry gc projects add-iam-policy-binding "$PROJECT" \
   --role roles/run.admin --member "serviceAccount:$DEPLOYER" --condition=None
-retry gc projects add-iam-policy-binding "$PROJECT" \
-  --role roles/datastore.user --member "serviceAccount:$APP" --condition=None
 retry gc iam service-accounts add-iam-policy-binding "$APP" \
   --role roles/iam.serviceAccountUser --member "serviceAccount:$DEPLOYER"
 

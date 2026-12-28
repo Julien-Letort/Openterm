@@ -23,6 +23,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 
 import macro
 import options as opt
+import preferences
 import screens
 from errors import DataError, http_error, live_error
 
@@ -539,7 +540,20 @@ def me(request: Request) -> dict:
     if not user:
         return {"user": None}
     # Nom et photo manquent si Auth0 n'en donne pas, ou si la session date d'avant leur ajout.
-    return {"user": {"email": user["email"], "name": user.get("name"), "picture": user.get("picture")}}
+    # Préférences : null si la base ne répond pas, à ne pas confondre avec « rien d'enregistré ».
+    saved = preferences.store.read(user["id"]) if preferences.store else None
+    return {"user": {"email": user["email"], "name": user.get("name"), "picture": user.get("picture"),
+                     "preferences": saved and saved.model_dump()}}
+
+
+@app.patch("/api/me/preferences", status_code=204)
+def save_preferences(request: Request, changes: preferences.Preferences) -> None:
+    """Enregistre les choix de la personne connectée, et d'elle seule : son identifiant vient de sa session."""
+    user = request.scope.get("session", {}).get("user")
+    if not user:
+        raise http_error(401, "signed_out")
+    if not preferences.store or not preferences.store.write(user["id"], changes):
+        raise http_error(503, "preferences_not_saved")
 
 
 @app.get("/api/quotes")

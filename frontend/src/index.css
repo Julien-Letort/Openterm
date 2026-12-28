@@ -695,6 +695,23 @@ a:hover {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.page section:has(.langs) dl {
+  align-items: center;
+}
+.page .langs {
+  flex-wrap: wrap;
+}
+.page .langs button {
+  padding: 4px 10px;
+  border: 1px solid #444;
+}
+.page section > :last-child {
+  margin-bottom: 0;
+}
+.page-error {
+  margin: 0;
+  color: var(--down);
+}
 .page-action {
   display: inline-block;
   padding: 5px 12px;

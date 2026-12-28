@@ -26,6 +26,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import app as api
 import auth
+import preferences
 import terms
 import terms_text
 from errors import detail
@@ -269,5 +270,9 @@ for language in auth.LANGUAGES:  # avant l'interface, qui servirait ces fichiers
 api.app.mount("/", Interface(directory=DIST, html=True), name="interface")
 api.app.add_middleware(GZipMiddleware, minimum_size=1000)
 # PublicAddress à l'extérieur : on change d'adresse avant de demander la connexion.
-CONDITIONS = terms.Terms(DOCUMENT, terms.Firestore()) if DOCUMENT.version else None
+CONDITIONS = None
+if all(AUTH0) and DOCUMENT.version:
+    if not preferences.store:
+        raise RuntimeError("FIRESTORE_PROJECT est vide : impossible d'enregistrer l'accord aux conditions d'utilisation.")
+    CONDITIONS = terms.Terms(DOCUMENT, terms.Firestore(preferences.store))
 app = PublicAddress(protect(api.app, auth.Auth0(*AUTH0) if all(AUTH0) else None, CONDITIONS), DOMAIN)

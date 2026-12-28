@@ -8,21 +8,18 @@ exacte et l'empreinte de la page acceptée, à comparer avec celles de la releas
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
-from typing import Protocol
-from urllib.parse import parse_qs, quote
+from typing import Any, Protocol
+from urllib.parse import parse_qs
 
-import httpx2
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 import auth
+import preferences
 from terms_text import Document
 
 PATH = "/auth/terms"
-
-METADATA = "http://metadata.google.internal/computeMetadata/v1"
-FIRESTORE = "https://firestore.googleapis.com/v1"
 
 log = logging.getLogger("uvicorn.error")
 
@@ -32,51 +29,43 @@ class StoreError(Exception):
 
 
 class Store(Protocol):
-    async def accepted(self, user: str, major: str) -> bool: ...
-    async def accept(self, user: str, document: Document, lang: str) -> None: ...
+    def language(self, user: str) -> str | None: ...
+    def accepted(self, user: str, major: str) -> bool: ...
+    def accept(self, user: str, document: Document, lang: str) -> None: ...
 
 
 class Firestore:
-    """Base du projet Google Cloud où tourne le conteneur, avec les droits de son compte de service."""
+    """Même base et même dossier par personne que les préférences. Mais une panne n'est pas ignorée ici : sans réponse,
+    on ne sait pas si la personne a accepté."""
 
-    def __init__(self, transport: httpx2.AsyncBaseTransport | None = None) -> None:
-        self.transport = transport
+    def __init__(self, store: preferences.Store) -> None:
+        self.store = store
 
-    async def request(self, method: str, path: str, **kwargs) -> httpx2.Response:
+    def _acceptance(self, user: str, major: str) -> Any:
+        return self.store.document(user).collection("terms").document(major)
+
+    def language(self, user: str) -> str | None:
+        saved = self.store.read(user)
+        return saved.lang if saved else None
+
+    def accepted(self, user: str, major: str) -> bool:
         try:
-            async with httpx2.AsyncClient(transport=self.transport, timeout=10) as client:
-                google = {"Metadata-Flavor": "Google"}
-                project = await client.get(f"{METADATA}/project/project-id", headers=google)
-                # Le serveur de métadonnées garde le jeton en cache et le renouvelle.
-                token = await client.get(f"{METADATA}/instance/service-accounts/default/token", headers=google)
-                project.raise_for_status()
-                token.raise_for_status()
-                return await client.request(
-                    method, f"{FIRESTORE}/projects/{project.text}/databases/(default)/documents/{path}",
-                    headers={"Authorization": f"Bearer {token.json()['access_token']}"}, **kwargs)
-        except (httpx2.HTTPError, ValueError, KeyError) as exc:
+            return self._acceptance(user, major).get(**self.store.limits).exists
+        except Exception as exc:
             raise StoreError(type(exc).__name__) from exc
 
-    @staticmethod
-    def folder(user: str) -> str:
-        # Encodé deux fois : le nom du document garde « %2F », car il ne peut pas contenir de « / ».
-        return f"users/{quote(quote(user, safe='|'), safe='')}/terms"
+    def accept(self, user: str, document: Document, lang: str) -> None:
+        from google.api_core.exceptions import AlreadyExists
+        from google.cloud.firestore import SERVER_TIMESTAMP
 
-    async def accepted(self, user: str, major: str) -> bool:
-        response = await self.request("GET", f"{self.folder(user)}/{major}")
-        # 404 aussi quand la base n'existe pas : accept() échoue alors, et rien n'est tenu pour accepté.
-        if response.status_code not in (200, 404):
-            raise StoreError(f"HTTP {response.status_code}")
-        return response.status_code == 200
-
-    async def accept(self, user: str, document: Document, lang: str) -> None:
-        now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-        response = await self.request("POST", self.folder(user), params={"documentId": document.major}, json={"fields": {
-            "version": {"stringValue": document.version}, "accepted_at": {"timestampValue": now},
-            "lang": {"stringValue": lang}, "sha256": {"stringValue": document.sha256(lang)}}})
-        # 409 : déjà accepté, par exemple dans un autre onglet. La première date est gardée.
-        if response.status_code not in (200, 409):
-            raise StoreError(f"HTTP {response.status_code}")
+        try:
+            self._acceptance(user, document.major).create(
+                {"version": document.version, "accepted_at": SERVER_TIMESTAMP, "lang": lang,
+                 "sha256": document.sha256(lang)}, **self.store.limits)
+        except AlreadyExists:  # dans un autre onglet, par exemple : la première acceptation est gardée
+            pass
+        except Exception as exc:
+            raise StoreError(type(exc).__name__) from exc
 
 
 TEXTS = {
@@ -159,8 +148,10 @@ class Terms:
 
     async def respond(self, request: Request, lang: str) -> Response:
         """Réponse à PATH pour une personne connectée : la page, ou l'enregistrement de son accord."""
-        lang = request.query_params.get("lang") if request.query_params.get("lang") in auth.LANGUAGES else lang
         user = request.session["user"]["id"]
+        asked = request.query_params.get("lang")
+        # Langue choisie sur la page, sinon celle du profil, sinon celle du navigateur.
+        lang = asked if asked in auth.LANGUAGES else await run_in_threadpool(self.store.language, user) or lang
         try:
             if request.method == "POST":
                 # Le cookie SameSite=Lax n'accompagne pas un formulaire envoyé depuis un autre site.
@@ -169,8 +160,9 @@ class Terms:
                     return page(lang, self.version, "changed", 409)
                 if form.get("accept") != ["yes"]:
                     return page(lang, self.version, "unchecked", 400)
-                await self.store.accept(user, self.document, lang)
-            elif self.pending(request.session) and not await self.store.accepted(user, self.document.major):
+                await run_in_threadpool(self.store.accept, user, self.document, lang)
+            elif self.pending(request.session) and not await run_in_threadpool(
+                    self.store.accepted, user, self.document.major):
                 return page(lang, self.version)
         except StoreError as exc:
             log.error("Acceptation des conditions : Firestore a échoué (%s)", exc)
