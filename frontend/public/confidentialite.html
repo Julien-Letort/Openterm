@@ -75,6 +75,12 @@
             <td>30 jours</td>
           </tr>
           <tr>
+            <td>Préférences enregistrées avec votre compte : langue</td>
+            <td>Appliquer vos choix sur tous vos appareils</td>
+            <td>Exécution du contrat : les conditions d'utilisation (art. 6.1.b)</td>
+            <td>Jusqu'à la suppression du compte</td>
+          </tr>
+          <tr>
             <td>Messages que vous envoyez à l'adresse de contact</td>
             <td>Vous répondre</td>
             <td>Obligation légale pour l'exercice de vos droits (art. 6.1.c), intérêt légitime sinon (art. 6.1.f)</td>
@@ -96,11 +102,11 @@
       <li><code>openterm.chart</code> : le type, l'échelle et les indicateurs du graphique ;</li>
       <li><code>openterm.drawings</code> : vos dessins et vos notes sur les graphiques, par titre ;</li>
       <li><code>openterm.layout</code> : la disposition des panneaux et celles que vous avez enregistrées ;</li>
-      <li><code>openterm.lang</code> : la langue que vous avez choisie.</li>
+      <li><code>openterm.lang</code> : la langue que vous avez choisie, enregistrée aussi avec votre compte.</li>
     </ul>
     <p>
       Ces éléments restent sur votre appareil jusqu'à ce que vous les supprimiez, en effaçant les données de ce
-      site dans les réglages du navigateur. Ils ne sont pas enregistrés sur le serveur, mais les symboles suivis
+      site dans les réglages du navigateur. À part la langue, ils ne sont pas enregistrés sur le serveur, mais les symboles suivis
       lui sont transmis pour obtenir leurs cours. Ils servent uniquement à fournir les fonctions que vous
       utilisez : c'est pourquoi aucun bandeau de consentement n'est affiché.
     </p>
@@ -115,7 +121,7 @@
     <h2>4. Destinataires</h2>
     <ul>
       <li>Artware Solutions LLC, qui exploite le site.</li>
-      <li>Google Cloud, sous-traitant qui héberge le service et ses journaux.</li>
+      <li>Google Cloud, sous-traitant qui héberge le service, sa base de données et ses journaux.</li>
       <li>Auth0 (Okta, Inc.), sous-traitant qui gère les comptes et la connexion.</li>
       <li>
         Google, seulement si vous choisissez de vous connecter avec lui : il apprend que vous vous connectez à
@@ -134,7 +140,7 @@
 
     <h2>5. Hébergement et accès hors de l'Union européenne</h2>
     <p>
-      L'application fonctionne en Belgique (région <code>europe-west1</code> de Google Cloud). Les journaux sont
+      L'application et sa base de données sont en Belgique (région <code>europe-west1</code> de Google Cloud). Les journaux sont
       conservés par Google Cloud sans région fixe : ils peuvent donc être stockés hors de l'Union européenne.
       Google encadre ces transferts par sa certification au cadre de protection des données UE–États-Unis et par
       les <a href="https://cloud.google.com/terms/sccs" rel="noreferrer">clauses contractuelles types</a> de la

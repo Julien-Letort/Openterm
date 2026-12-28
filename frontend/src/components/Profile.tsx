@@ -1,13 +1,22 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../api'
+import { errorText } from '../errors'
 import { leavePage } from '../hooks'
-import { t } from '../i18n'
+import { t, type Lang } from '../i18n'
+import { chooseLang } from '../preferences'
 import { Avatar } from './Avatar'
+import { LanguageMenu } from './LanguageMenu'
 
 /** Page du profil (« #profile »), à la place des panneaux. Chaque groupe de réglages est une « section ». */
 export function Profile({ user }: { user: Account }) {
   const title = useRef<HTMLHeadingElement>(null)
+  const [error, setError] = useState<Error | null>(null)
   useEffect(() => title.current?.focus(), [])
+
+  const choose = (lang: Lang) => {
+    setError(null)
+    chooseLang(lang).catch(setError)
+  }
 
   return (
     <main className="page">
@@ -30,6 +39,14 @@ export function Profile({ user }: { user: Account }) {
             <dd>{user.email}</dd>
           </dl>
           <a className="page-action" href="/auth/logout">{t('account.sign_out')}</a>
+        </section>
+        <section>
+          <h2>{t('account.preferences')}</h2>
+          <dl>
+            <dt>{t('language.title')}</dt>
+            <dd><LanguageMenu full onChoose={choose} /></dd>
+          </dl>
+          <p role="status" className="page-error">{error && errorText(error)}</p>
         </section>
       </div>
     </main>
