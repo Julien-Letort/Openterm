@@ -359,6 +359,82 @@ test.describe('profil', () => {
     expect(sent).toHaveLength(1)
   })
 
+  test('la liste de suivi et les dispositions suivent le compte', async ({ page }) => {
+    const sent: unknown[] = []
+    let status = 204
+    await page.route('**/api/me/preferences', (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill(status === 204 ? { status } : { status, json: { detail: { code: 'preferences_not_saved' } } })
+    })
+    const items = [{ i: 'MAIN', x: 0, y: 0, w: 24, h: 24 }]
+    const stored = (key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key)
+    const list = () => stored('openterm.watchlist')
+    const command = async (text: string) => {
+      await page.locator('.cmdbar input').fill(text)
+      await page.locator('.cmdbar input').press('Enter')
+    }
+    const as = (watchlist: string[] | null, layouts: object[] | null) =>
+      signedInAs(page, { ...ADA, preferences: { lang: 'fr', watchlist, layouts } })
+
+    // Rien de choisi nulle part : rien à enregistrer.
+    await as(null, null)
+    await expect(button(page)).toBeVisible()
+    await expect.poll(() => stored('openterm.synced.watchlist')).toBe(1)
+    expect(sent).toEqual([])
+
+    // Le compte décide, et un changement est enregistré.
+    await as(['MC.PA', 'NVDA'], [{ name: 'MATIN', items }])
+    await expect.poll(list).toEqual(['MC.PA', 'NVDA'])
+    await expect.poll(async () => (await stored('openterm.layout')).saved).toEqual({ MATIN: items })
+    await command('ADD TSLA')
+    await expect.poll(() => sent).toEqual([{ watchlist: ['MC.PA', 'NVDA', 'TSLA'] }])
+    await expect.poll(() => stored('openterm.synced.watchlist')).toBe(1)
+
+    // Enregistrement impossible : un message le dit, et l'ouverture suivante réessaie.
+    status = 503
+    await command('ADD AIR.PA')
+    await expect(page.locator('.cmdbar')).toContainText('sur cet appareil seulement')
+    status = 204
+    await as(['MC.PA', 'SAP.DE', 'NVDA', 'TSLA'], [{ name: 'MATIN', items }])
+    await expect(button(page)).toBeVisible()
+    if (!isPhone()) {
+      sent.length = 0
+      await command('LYT SAVE SOIR')
+      await expect.poll(() => sent.length).toBe(1)
+      expect((sent[0] as { layouts: { name: string }[] }).layouts.map((l) => l.name)).toEqual(['MATIN', 'SOIR'])
+      await command('LYT DEL MATIN')
+      await expect.poll(() => sent.length).toBe(2)
+      expect((sent[1] as { layouts: { name: string }[] }).layouts.map((l) => l.name)).toEqual(['SOIR'])
+    }
+
+    // Une autre personne, sur le même appareil, ne reçoit pas la liste de la première.
+    sent.length = 0
+    await expect.poll(() => stored('openterm.synced.watchlist')).toBe(1)
+    await as(null, null)
+    await expect.poll(async () => (await list())[0]).toBe('AAPL')
+    expect((await stored('openterm.layout')).saved).toEqual({})
+    expect(sent).toEqual([])
+  })
+
+  test("un appareil déjà utilisé ajoute ses titres au compte", async ({ page }) => {
+    const sent: unknown[] = []
+    await page.route('**/api/me/preferences', (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    })
+    await page.evaluate(() => localStorage.setItem('openterm.watchlist', '["AAPL","OR.PA"]'))
+    await signedInAs(page, { ...ADA, preferences: { lang: 'fr', watchlist: ['MC.PA'], layouts: [] } })
+    await expect.poll(() => sent).toEqual([{ watchlist: ['MC.PA', 'OR.PA'] }])
+
+    // Base de données en panne : rien n'est envoyé, le compte ne peut pas être écrasé.
+    await signedInAs(page, { ...ADA, preferences: null })
+    await expect(button(page)).toBeVisible()
+    await page.locator('.cmdbar input').fill('ADD TSLA')
+    await page.locator('.cmdbar input').press('Enter')
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('openterm.synced.watchlist'))).toBeNull()
+    expect(sent).toHaveLength(1)
+  })
+
   test("n'apparaît pas sans comptes", async ({ page }) => {
     await page.goto('/#profile')
     const me = page.waitForResponse('**/api/me')
