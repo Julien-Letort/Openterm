@@ -147,6 +147,8 @@ After that, every change to the three pages needs a new version in `terms.json`:
 
 - **Major** (1.2 → 2.0): the change affects people's rights or obligations, such as liability, permitted use, price, governing law or
   operator. Everyone is asked again on their next visit. If in doubt, choose this one.
+  The terms promise 30 days' notice by email: the app does not send it, so email every account first (addresses are in Auth0 → User
+  Management → Users), and deploy the new version only on its effective date.
 - **Minor** (1.2 → 1.3): a typo, clearer wording, a new contact address. Nobody is asked.
 
 The tests fail if the text changes without a new version. After the deployment, `deploy.yml` creates a GitHub release such as `terms-2.0`
