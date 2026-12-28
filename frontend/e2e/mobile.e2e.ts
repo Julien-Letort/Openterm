@@ -246,8 +246,8 @@ test.describe('profil', () => {
     expect((await page.locator('.cmdbar input').boundingBox())!.width).toBeGreaterThan(60)
     // Les trois langues tiennent sur une ligne du profil.
     await page.locator('.account-menu a').first().tap()
+    await expect(page.locator('.page .langs button')).toHaveCount(3)
     const rows = await page.locator('.page .langs button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))
-    expect(rows).toHaveLength(3)
     expect(new Set(rows).size).toBe(1)
   })
 
