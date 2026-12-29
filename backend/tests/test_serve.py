@@ -62,6 +62,24 @@ def test_privacy_policy_in_each_language(lang):
     assert set(re.findall(r"'(openterm\.\w+)'", code)) == set(re.findall(r"<code>(openterm\.\w+)</code>", page))
 
 
+@pytest.mark.parametrize("lang", sorted(LOCALES))
+def test_legal_notice_in_each_language(lang):
+    path = LOCALES[lang]["notice.page"]
+    page = client.get(path).text
+    assert f'<html lang="{lang}">' in page and f'href="{path}"' in client.get("/").text
+    assert "/logo.svg" in loaded(page) and loaded(page) <= serve.PUBLIC
+    links = set(re.findall(r'href="(/[^"]+\.html)"', page))
+    others = {LOCALES[other]["notice.page"] for other in LOCALES if other != lang}
+    assert links == {f"/terms.{lang}.html", LOCALES[lang]["privacy.page"], *others}
+
+
+@pytest.mark.parametrize("lang", sorted(LOCALES))
+def test_legal_notice_is_complete(lang):
+    """Bloque le déploiement tant qu'il reste des informations obligatoires à compléter."""
+    missing = re.findall(r"<mark>(.*?)</mark>", client.get(LOCALES[lang]["notice.page"]).text)
+    assert not missing, f"À compléter dans {LOCALES[lang]['notice.page']} : {missing}"
+
+
 TERMS = [f"/terms.{lang}.html" for lang in sorted(LOCALES)]
 
 

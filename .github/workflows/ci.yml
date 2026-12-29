@@ -17,6 +17,14 @@ jobs:
           python-version: "3.13"
       - run: pip install -r backend/requirements-dev.txt
       - run: python -m pytest backend/tests coordinator
+      - name: Vérifier que les conditions d'utilisation changent de version avec leur texte
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ]; then  # vide si « Deploy » est lancé à la main
+            git fetch --quiet --depth=1 origin "$BEFORE"
+            python backend/terms_text.py check "$BEFORE"
+          fi
 
   interface:
     runs-on: ubuntu-latest

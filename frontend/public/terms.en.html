@@ -2,8 +2,8 @@
 <!--
   Page publique, servie sans connexion (PUBLIC dans backend/serve.py). Les versions fr, en et es
   doivent dire la même chose : modifier les trois ensemble.
-  Avant publication : compléter les passages <mark>, faire relire le texte par un juriste, fixer la
-  version et la date, puis retirer l'encadré « draft ».
+  Le serveur y met la version et la date de terms.json, et retire l'encadré « draft » dès qu'une version est fixée.
+  Tout changement de ces pages demande ensuite une nouvelle version : voir « Terms of use » dans le README.
 -->
 <html lang="en">
   <head>
@@ -28,14 +28,16 @@
       </nav>
     </header>
     <main>
+      <!-- draft -->
       <p class="draft">
         <strong>Draft.</strong> This text has not been reviewed by a lawyer, and the <mark>highlighted</mark> passages still have to be completed.
       </p>
+      <!-- /draft -->
 
       <h1>Terms of use</h1>
-      <p class="dim">Version: <mark>to be set</mark> · In force since: <mark>to be set</mark></p>
+      <p class="dim">Version: @version@ · In force since: @effective@</p>
       <p>
-        These terms apply to the use of tradingdata.fr (the “service”). By using the service, you accept them. If you do not accept them, do not use the service.
+        These terms apply to the use of tradingdata.fr (the “service”). You accept them by ticking the box shown after you sign in. Without this acceptance, you cannot access the service.
       </p>
 
       <h2>1. Operator and contact</h2>
@@ -79,6 +81,7 @@
       </p>
 
       <h2>5. Acceptable use</h2>
+      <p>The service is only for people aged 18 or over.</p>
       <p>
         The service is for personal, non-commercial use only. You agree not to:
       </p>
@@ -92,7 +95,7 @@
 
       <h2>6. Availability</h2>
       <p>
-        The service is provided as is, with no guarantee of availability. It may be changed, suspended or discontinued, and depends on external sources that may stop responding. The watchlist and layouts are stored in your browser: clearing the browser’s data deletes them.
+        The service is provided as is, with no guarantee of availability. It may be changed, suspended or discontinued, and depends on external sources that may stop responding. The watchlist and layouts are stored in your browser. The watchlist and the layouts you save are also kept with your account. Clearing the browser’s data deletes what is only stored there.
       </p>
 
       <h2>7. Liability</h2>
@@ -110,7 +113,10 @@
 
       <h2>9. Changes to these terms</h2>
       <p>
-        These terms may change. The version and date in force are shown at the top of this page.
+        These terms may change. The version and date in force are shown at the top of this page. If a change affects your rights or obligations, you are asked to accept the new version before continuing.
+      </p>
+      <p>
+        You are told about such a change by email at least 30 days before it takes effect. This period may be shorter if the law or the security of the service requires it. If you refuse the new version, you may stop using the service and have your account deleted.
       </p>
 
       <h2>10. Governing law and jurisdiction</h2>

@@ -128,7 +128,7 @@ def test_firestore():
     assert store.write(user, Preferences(lang="fr")) and store.write(user, Preferences(lang="en"))
     assert Store("essai").read(user) == Preferences(lang="en") and store.read(user + "x") == Preferences()
 
-    document = store._document(user)
+    document = store.document(user)
     assert set(document.get().to_dict()) == {"preferences", "updated"}
     # Une autre version a pu écrire d'autres choix : on les ignore, sans les effacer.
     document.set({"preferences": {"theme": "clair"}}, merge=True)

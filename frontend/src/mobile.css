@@ -374,7 +374,8 @@
 }
 .phone-menu .legal {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 0 20px;
 }
 .phone-menu .legal a {
   padding: 10px 0;
