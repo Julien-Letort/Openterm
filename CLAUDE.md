@@ -50,9 +50,11 @@ npm ci
 npm run lint
 npm test
 npm run build
+npm run test:e2e
 ```
 
-`npm run lint` already prints warnings on `main`: do not add new ones. CI also builds the container.
+`npm run lint` already prints warnings on `main`: do not add new ones. `npm run test:e2e` tests the built
+interface in a browser: build first, and run `npx playwright install chromium` once. CI also builds the container.
 
 ## Rules of the project
 
@@ -60,9 +62,14 @@ npm run build
   resources, `OPENTERM_*` variables, and the browser storage keys, whose renaming would lose people's saved data.
 - **Languages:** every displayed text exists in French, English and Spanish, in `frontend/src/locales/`. The server
   returns codes, not sentences.
-- **Terms and privacy policy:** change the three languages together, and the date of the privacy policy. Update it
-  when the app handles personal data differently.
-- **Data:** never show simulated data as if it were real. yfinance is reserved for personal use, so a licensed source
-  must be settled before opening to the public (#21).
+- **Legal pages** (terms, privacy policy, legal notice): change the three languages together.
+  - Terms: any change to the text needs a new version in `frontend/public/terms.json`. A major version asks everyone to
+    accept again, and the terms promise 30 days' notice by email. Read "Terms of use" in the README, and let your user
+    choose between major and minor.
+  - Privacy policy: update it, and its date, when the app handles personal data differently.
+- **Data:** never show simulated data as if it were real. yfinance is reserved for personal use, and the choice of
+  sources for a public service is still open (#21).
+- **One app with modules** (markets, portfolio, risk, tax…), under the name tradingdata.fr, not separate apps: they share
+  the same transactions, prices and exchange rates.
 - **No secrets** in the code, logs, issues or pull requests.
 - Add or update tests with each change in behaviour, and never weaken one to make it pass. Update the README too.
