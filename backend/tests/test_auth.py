@@ -16,7 +16,8 @@ from conftest import BACKEND
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 from starlette.testclient import TestClient
-from test_serve import GOOD
+from test_locales import LOCALES
+from test_serve import GOOD, loaded
 
 import app as api
 import auth
@@ -83,8 +84,9 @@ def sign_in(client, auth0):
 
 
 @pytest.mark.parametrize("path", [
-    "/", "/assets/index-abc.js", "/docs", "/openapi.json", "/inconnu", "/auth", "/auth/login/", "/auth/autre",
-    "/auth/login/../../index.html", "/auth/login%2F..%2F..%2Findex.html", "//auth/login", "/terms.fr.html/"])
+    "/index.html", "/assets/index-abc.js", "/docs", "/openapi.json", "/inconnu", "/auth", "/auth/login/", "/auth/autre",
+    "/auth/login/../../index.html", "/auth/login%2F..%2F..%2Findex.html", "//auth/login", "/terms.fr.html/",
+    "/home.fr.html/", "/home.fr.html/../index.html", "/home.fr.html%2F..%2Findex.html", "/home.de.html"])
 def test_pages_require_an_account(client, path):
     response = client.get(path)
     assert response.status_code == 401
@@ -106,11 +108,65 @@ def test_public_files_need_no_account(client, path):
     assert client.get(path).status_code == 200
 
 
+TERMINAL = "<title>tradingdata.fr</title>"
+
+
+@pytest.mark.parametrize("accepted, lang", [
+    ("", "fr"), ("fr-CA,fr;q=0.9,en;q=0.8", "fr"), ("de-DE, es;q=0.5", "es"), ("EN-us", "en"), ("de", "en"), ("*", "en"),
+])
+def test_visitors_see_the_homepage_in_their_language(client, accepted, lang):
+    response = client.get("/", headers={"Accept-Language": accepted})
+    assert response.status_code == 200 and client.head("/").status_code == 200
+    assert f'<html lang="{lang}">' in response.text and TERMINAL not in response.text
+    assert response.text == client.get(f"/home.{lang}.html").text
+    assert response.headers["cache-control"] == "no-cache" and "Accept-Language" in response.headers["vary"]
+    assert client.post("/").status_code == 401
+
+
+@pytest.mark.parametrize("lang", sorted(LOCALES))
+def test_homepage_content(client, lang):
+    page = client.get(f"/home.{lang}.html").text
+    # Un visiteur peut tout charger, et chaque lien mène à une page publique ou à la connexion.
+    assert "<script" not in page and "/home.css" in loaded(page)
+    files = {url for url in loaded(page) if not url.startswith("/home.") or url.endswith(".css")} - {"/"}
+    assert files <= serve.PUBLIC
+    links = set(re.findall(r'<a [^>]*href="([^"]+)"', page))
+    sign_in, sign_up = f"/auth/login?lang={lang}", f"/auth/login?lang={lang}&amp;signup=1"
+    assert links == {sign_in, sign_up, f"/terms.{lang}.html", LOCALES[lang]["privacy.page"],
+                     LOCALES[lang]["notice.page"], *serve.HOME}
+    images = re.findall(r"<img[^>]*>", page)
+    assert len(images) == 6 and all(re.search(r'alt="[^"]+"', image) for image in images)
+    assert all(f".{lang}.webp" in image for image in images if ".webp" in image)
+    for tag in ("<title>", 'name="description"', 'property="og:title"', 'property="og:description"', 'rel="canonical"'):
+        assert page.count(tag) == 1
+    css = client.get("/home.css")
+    assert css.status_code == 200 and not re.search(r"@import|url\(", css.text)
+
+
+def test_homepage_has_the_same_structure_in_every_language(client):
+    def structure(path):
+        return re.findall(r"<([a-z]\w*)", client.get(path).text)
+    assert len({tuple(structure(path)) for path in serve.HOME}) == 1
+
+
+def test_signed_in_users_go_straight_to_the_terminal(client, auth0):
+    sign_in(client, auth0)
+    assert TERMINAL in client.get("/").text
+    for path in serve.HOME:
+        response = client.get(path)
+        assert (response.status_code, response.headers["location"]) == (302, "/")
+
+
+def test_create_an_account_opens_the_sign_up_page(client, auth0):
+    assert start(client, auth0, "?lang=fr&signup=1")["screen_hint"] == "signup"
+    assert "screen_hint" not in start(client, auth0, "?lang=fr")
+
+
 def test_signing_in_and_out(client, auth0):
     asked = start(client, auth0, "?lang=es")
     assert asked["redirect_uri"] == "https://tradingdata.fr/auth/callback"
     assert asked["response_type"] == "code" and asked["code_challenge_method"] == "S256"
-    assert asked["ui_locales"] == "es"
+    assert asked["ui_locales"] == "es es-419"
 
     response = finish(client, auth0)
     assert (response.status_code, response.headers["location"]) == (302, "/")
@@ -119,7 +175,8 @@ def test_signing_in_and_out(client, auth0):
     assert all(flag in cookie.lower() for flag in ("httponly", "secure", "samesite=lax", "path=/;"))
 
     assert client.get("/").status_code == 200
-    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com"}}
+    assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": None, "picture": None,
+                                                      "preferences": None}}
     assert client.get("/api/quotes?symbols=AAPL").status_code == 200
     assert client.get("/auth/login").headers["location"] == "/"
 
@@ -128,6 +185,29 @@ def test_signing_in_and_out(client, auth0):
     assert f"{url.scheme}://{url.netloc}{url.path}" == f"{ISSUER}/v2/logout"
     assert parse_qs(url.query) == {"client_id": ["client"], "returnTo": ["https://tradingdata.fr/"]}
     assert client.get("/api/me").status_code == 401
+
+
+@pytest.mark.parametrize("claim, name", [
+    ("Ada Lovelace", "Ada Lovelace"), (" Zoë 李 ", "Zoë 李"), ("x" * 5000, "x" * auth.NAME_CHARS),
+    ("Ada@Example.com", None), ("  ", None), (None, None), (42, None),
+])
+def test_profile_name(client, auth0, claim, name):
+    auth0.claims = {"name": claim}
+    assert sign_in(client, auth0).status_code == 302
+    assert client.get("/api/me").json()["user"]["name"] == name
+
+
+@pytest.mark.parametrize("claim, kept", [
+    ("https://lh3.googleusercontent.com/a/abc=s96-c", True),
+    ("https://s.gravatar.com/avatar/abc?d=x", False), ("https://googleusercontent.com.example.com/a", False),
+    ("https://example.com/.googleusercontent.com", False), ("http://lh3.googleusercontent.com/a", False),
+    ("javascript:alert(1)", False), ("https://[", False), (None, False), (42, False),
+    ("https://lh3.googleusercontent.com/" + "x" * auth.PICTURE_CHARS, False),
+])
+def test_profile_picture_only_comes_from_google(client, auth0, claim, kept):
+    auth0.claims = {"picture": claim}
+    assert sign_in(client, auth0).status_code == 302
+    assert client.get("/api/me").json()["user"]["picture"] == (claim if kept else None)
 
 
 def test_address_behind_cloud_run(client, auth0):
@@ -201,7 +281,7 @@ def test_forged_or_expired_cookies_are_refused(client, auth0, monkeypatch):
 
 
 def test_the_shared_password_is_refused(client):
-    assert client.get("/", headers=GOOD).status_code == 401
+    assert client.get("/index.html", headers=GOOD).status_code == 401
     assert client.get("/api/me", headers=GOOD).status_code == 401
 
 
@@ -209,6 +289,7 @@ def test_without_auth0_there_are_no_accounts():
     client = TestClient(serve.app)
     assert client.get("/api/me", headers=GOOD).json() == {"user": None}
     assert client.get("/auth/login").status_code == 401
+    assert client.get("/home.fr.html").status_code == 401
     assert client.get("/auth/login", headers=GOOD).status_code == 404
 
 
@@ -216,7 +297,7 @@ def test_starts_with_accounts_and_no_password():
     check = "import serve, sys; sys.exit(type(serve.app.app).__name__ != 'SessionMiddleware')"
     result = subprocess.run([sys.executable, "-c", check], cwd=BACKEND, capture_output=True, env={
         **os.environ, "OPENTERM_PASSWORD": "", "AUTH0_DOMAIN": "essai.eu.auth0.com", "AUTH0_CLIENT_ID": "client",
-        "AUTH0_CLIENT_SECRET": "secret\n"})
+        "AUTH0_CLIENT_SECRET": "secret\n", "FIRESTORE_PROJECT": "essai"})
     assert result.returncode == 0, result.stderr
 
 

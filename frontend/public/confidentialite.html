@@ -15,7 +15,7 @@
   <body>
     <nav><a href="/"><img class="brand" src="/logo.svg" alt="tradingdata.fr" /></a> <a href="/privacy.html" hreflang="en" lang="en">English</a> <a href="/privacidad.html" hreflang="es" lang="es">Español</a></nav>
     <h1>Politique de confidentialité</h1>
-    <p class="dim">Dernière mise à jour : 27 décembre 2026</p>
+    <p class="dim">Dernière mise à jour : 28 décembre 2026</p>
 
     <p>
       tradingdata.fr (anciennement OpenTerm) n'a ni publicité, ni mesure d'audience. On y accède avec un
@@ -30,6 +30,12 @@
       150 Ludlow Street, 6F, New York, NY 10002, États-Unis<br />
       <a href="https://artwaresolutions.org/" rel="noreferrer">artwaresolutions.org</a><br />
       Contact : <a href="mailto:privacy@tradingdata.fr">privacy@tradingdata.fr</a>
+    </p>
+    <p>Représentant dans l'Union européenne (article 27 du RGPD), que vous pouvez aussi contacter au sujet de vos données :</p>
+    <p>
+      Julien Letort<br />
+      06230 Villefranche-sur-Mer, France<br />
+      Contact : <a href="mailto:contact@tradingdata.fr">contact@tradingdata.fr</a>
     </p>
 
     <h2>2. Données traitées sur le serveur et par e-mail</h2>
@@ -49,6 +55,22 @@
             <td>Jusqu'à la suppression du compte</td>
           </tr>
           <tr>
+            <td>
+              Si vous vous connectez avec Google : adresse e-mail, nom, photo de profil et identifiant de compte
+              Google, transmis par Google et conservés par Auth0. Nous ne recevons ni votre mot de passe Google, ni
+              l'accès à vos autres données Google
+            </td>
+            <td>Créer votre compte et vous connecter sans mot de passe distinct</td>
+            <td>Exécution du contrat : les conditions d'utilisation (art. 6.1.b)</td>
+            <td>Jusqu'à la suppression du compte</td>
+          </tr>
+          <tr>
+            <td>Acceptation des conditions d'utilisation : identifiant du compte, version et empreinte du texte, date et heure, langue</td>
+            <td>Prouver votre accord, le redemander quand les conditions changent</td>
+            <td>Intérêt légitime à prouver l'accord (art. 6.1.f)</td>
+            <td>Jusqu'à la suppression du compte</td>
+          </tr>
+          <tr>
             <td>Journal des connexions, tenu par Auth0 : adresse IP, date et heure, navigateur, résultat</td>
             <td>Protéger les comptes, repérer les accès abusifs</td>
             <td>Intérêt légitime à assurer la sécurité des comptes (art. 6.1.f)</td>
@@ -65,6 +87,12 @@
             <td>30 jours</td>
           </tr>
           <tr>
+            <td>Préférences enregistrées avec votre compte : langue</td>
+            <td>Appliquer vos choix sur tous vos appareils</td>
+            <td>Exécution du contrat : les conditions d'utilisation (art. 6.1.b)</td>
+            <td>Jusqu'à la suppression du compte</td>
+          </tr>
+          <tr>
             <td>Messages que vous envoyez à l'adresse de contact</td>
             <td>Vous répondre</td>
             <td>Obligation légale pour l'exercice de vos droits (art. 6.1.c), intérêt légitime sinon (art. 6.1.f)</td>
@@ -74,7 +102,8 @@
       </table>
     </div>
     <p>
-      L'adresse e-mail, le mot de passe et les données de connexion sont indispensables pour accéder au service.
+      Une adresse e-mail, les données de connexion et, au choix, un mot de passe ou un compte Google sont
+      indispensables pour accéder au service. La connexion avec Google est facultative.
       Aucune décision automatisée ni aucun profilage n'est effectué.
     </p>
 
@@ -82,27 +111,36 @@
     <p>Le site utilise le stockage local (<code>localStorage</code>) de votre navigateur :</p>
     <ul>
       <li><code>openterm.watchlist</code> : les symboles de votre liste de suivi ;</li>
+      <li><code>openterm.chart</code> : le type, l'échelle et les indicateurs du graphique ;</li>
+      <li><code>openterm.drawings</code> : vos dessins et vos notes sur les graphiques, par titre ;</li>
       <li><code>openterm.layout</code> : la disposition des panneaux et celles que vous avez enregistrées ;</li>
-      <li><code>openterm.lang</code> : la langue que vous avez choisie.</li>
+      <li><code>openterm.lang</code> : la langue que vous avez choisie, enregistrée aussi avec votre compte.</li>
     </ul>
     <p>
       Ces éléments restent sur votre appareil jusqu'à ce que vous les supprimiez, en effaçant les données de ce
-      site dans les réglages du navigateur. Ils ne sont pas enregistrés sur le serveur, mais les symboles suivis
+      site dans les réglages du navigateur. À part la langue, ils ne sont pas enregistrés sur le serveur, mais les symboles suivis
       lui sont transmis pour obtenir leurs cours. Ils servent uniquement à fournir les fonctions que vous
       utilisez : c'est pourquoi aucun bandeau de consentement n'est affiché.
     </p>
 
     <p>
-      Un cookie, <code>__Host-session</code>, vous garde connecté. Il contient votre adresse e-mail et
-      l'identifiant de votre compte, et expire après 7 jours ou à la déconnexion. La page de connexion d'Auth0
-      dépose ses propres cookies, nécessaires à la connexion et à sa sécurité.
+      Un cookie, <code>__Host-session</code>, vous garde connecté. Il contient votre adresse e-mail,
+      votre nom s'il est fourni, l'adresse de votre photo de profil Google si vous vous connectez avec Google,
+      l'identifiant de votre compte et la version des conditions acceptée, et expire après 7 jours ou à la déconnexion. La page de connexion d'Auth0 dépose ses propres cookies, nécessaires à la connexion et à sa sécurité. Si vous choisissez Google, sa page de
+      connexion dépose aussi les siens.
     </p>
 
     <h2>4. Destinataires</h2>
     <ul>
       <li>Artware Solutions LLC, qui exploite le site.</li>
-      <li>Google Cloud, sous-traitant qui héberge le service et ses journaux.</li>
+      <li>Google Cloud, sous-traitant qui héberge le service, sa base de données et ses journaux.</li>
       <li>Auth0 (Okta, Inc.), sous-traitant qui gère les comptes et la connexion.</li>
+      <li>
+        Google, seulement si vous choisissez de vous connecter avec lui : il apprend que vous vous connectez à
+        tradingdata.fr et traite cette information selon <a
+        href="https://policies.google.com/privacy" rel="noreferrer">sa propre politique de confidentialité</a>.
+        Votre navigateur charge aussi votre photo de profil depuis ses serveurs : Google reçoit alors votre adresse IP.
+      </li>
       <li>Notre prestataire de messagerie, pour les messages que vous nous envoyez.</li>
     </ul>
     <p>
@@ -114,7 +152,7 @@
 
     <h2>5. Hébergement et accès hors de l'Union européenne</h2>
     <p>
-      L'application fonctionne en Belgique (région <code>europe-west1</code> de Google Cloud). Les journaux sont
+      L'application et sa base de données sont en Belgique (région <code>europe-west1</code> de Google Cloud). Les journaux sont
       conservés par Google Cloud sans région fixe : ils peuvent donc être stockés hors de l'Union européenne.
       Google encadre ces transferts par sa certification au cadre de protection des données UE–États-Unis et par
       les <a href="https://cloud.google.com/terms/sccs" rel="noreferrer">clauses contractuelles types</a> de la

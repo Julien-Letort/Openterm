@@ -62,6 +62,24 @@ def test_privacy_policy_in_each_language(lang):
     assert set(re.findall(r"'(openterm\.\w+)'", code)) == set(re.findall(r"<code>(openterm\.\w+)</code>", page))
 
 
+@pytest.mark.parametrize("lang", sorted(LOCALES))
+def test_legal_notice_in_each_language(lang):
+    path = LOCALES[lang]["notice.page"]
+    page = client.get(path).text
+    assert f'<html lang="{lang}">' in page and f'href="{path}"' in client.get("/").text
+    assert "/logo.svg" in loaded(page) and loaded(page) <= serve.PUBLIC
+    links = set(re.findall(r'href="(/[^"]+\.html)"', page))
+    others = {LOCALES[other]["notice.page"] for other in LOCALES if other != lang}
+    assert links == {f"/terms.{lang}.html", LOCALES[lang]["privacy.page"], *others}
+
+
+@pytest.mark.parametrize("lang", sorted(LOCALES))
+def test_legal_notice_is_complete(lang):
+    """Bloque le déploiement tant qu'il reste des informations obligatoires à compléter."""
+    missing = re.findall(r"<mark>(.*?)</mark>", client.get(LOCALES[lang]["notice.page"]).text)
+    assert not missing, f"À compléter dans {LOCALES[lang]['notice.page']} : {missing}"
+
+
 TERMS = [f"/terms.{lang}.html" for lang in sorted(LOCALES)]
 
 
@@ -119,7 +137,7 @@ def test_password_prompt_shows_the_name():
     assert client.get("/").headers["www-authenticate"] == 'Basic realm="tradingdata.fr", charset="UTF-8"'
 
 
-@pytest.mark.parametrize("path", ["start.py", "deploy/check.sh", ".github/workflows/ci.yml"])
+@pytest.mark.parametrize("path", ["start.py", ".github/workflows/ci.yml"])
 def test_checks_look_for_the_title_of_the_interface(path):
     root = BACKEND.parent
     title = re.search(r"<title>.+</title>", (root / "frontend" / "index.html").read_text(encoding="utf-8"))[0]

@@ -3,7 +3,8 @@
     uvicorn serve:app        (depuis backend/, après « npm run build » dans frontend/)
 
 Avec les variables AUTH0_*, chacun se connecte avec son compte (auth.py) et aucun mot de passe commun n'est accepté.
-Sans elles (aperçus, conteneur à la maison), le même mot de passe est demandé à tous.
+Qui n'est pas connecté voit alors la page d'accueil, qui présente le produit.
+Sans elles (conteneur à la maison), le même mot de passe est demandé à tous.
 
 En local, start.py lance directement app.py, sans mot de passe et sur 127.0.0.1 uniquement.
 """
@@ -25,6 +26,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import app as api
 import auth
+import preferences
+import terms
+import terms_text
 from errors import detail
 
 DIST = Path(os.environ.get("OPENTERM_DIST", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
@@ -41,10 +45,16 @@ AUTH0 = [os.environ.get(f"AUTH0_{name}", "").strip() for name in ("DOMAIN", "CLI
 PUBLIC = frozenset({
     "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
     "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
+    "/mentions-legales.html", "/legal-notice.html", "/aviso-legal.html",
     "/logo.svg", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/share.png",
-    "/manifest.webmanifest",
+    "/sign-in-logo.png",
+    "/manifest.webmanifest", "/home.css",
+    *(f"/home-{image}.{lang}.webp" for image in ("terminal", "compare", "options", "curve", "economy")
+      for lang in auth.LANGUAGES),
 })
-# Affiché à qui n'est pas connecté : page d'accueil avec Auth0, sinon quand on annule la fenêtre du navigateur.
+# Page d'accueil dans chaque langue. Publique seulement avec Auth0 : sans comptes, elle n'aurait rien à proposer.
+HOME = {f"/home.{lang}.html": lang for lang in auth.LANGUAGES}
+# Affiché quand la connexion n'aboutit pas, à une adresse réservée, ou quand on annule la fenêtre du navigateur.
 SIGN_IN = """<!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
@@ -62,13 +72,16 @@ a { color: #4aa8ff }
 <img src="/logo.svg" alt="tradingdata.fr" height="24">
 @notice@<h1>Authentification requise</h1>
 <p><a href="@fr@">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a> ·
-<a href="/confidentialite.html">Politique de confidentialité</a></p>
+<a href="/confidentialite.html">Politique de confidentialité</a> ·
+<a href="/mentions-legales.html">Mentions légales</a></p>
 <div lang="en"><h1>Sign-in required</h1>
 <p><a href="@en@">Sign in</a> · <a href="/terms.en.html">Terms of use</a> ·
-<a href="/privacy.html">Privacy policy</a></p></div>
+<a href="/privacy.html">Privacy policy</a> ·
+<a href="/legal-notice.html">Legal notice</a></p></div>
 <div lang="es"><h1>Autenticación necesaria</h1>
 <p><a href="@es@">Iniciar sesión</a> · <a href="/terms.es.html">Condiciones de uso</a> ·
-<a href="/privacidad.html">Política de privacidad</a></p></div>
+<a href="/privacidad.html">Política de privacidad</a> ·
+<a href="/aviso-legal.html">Aviso legal</a></p></div>
 </html>
 """
 
@@ -93,6 +106,21 @@ def sign_in_page(accounts: bool, status: int = 401, notice: str = "") -> HTMLRes
     for lang in auth.LANGUAGES:
         page = page.replace(f"@{lang}@", f"{auth.LOGIN}?lang={lang}" if accounts else "/")
     return HTMLResponse(page, status_code=status, headers={"Cache-Control": "no-store"})
+
+
+def visitor_language(accepted: str) -> str:
+    """Première langue du navigateur que l'on connaît, sinon l'anglais, comme pickLang() dans l'interface.
+    Les moteurs de recherche n'en indiquent pas : ils lisent la version française."""
+    if not accepted.strip():
+        return "fr"
+    asked = (item.strip()[:2].lower() for item in accepted.split(","))
+    return next((lang for lang in asked if lang in auth.LANGUAGES), "en")
+
+
+def home_page(lang: str) -> HTMLResponse:
+    page = (DIST / f"home.{lang}.html").read_text(encoding="utf-8")
+    # « / » dépend de la langue et de la connexion : à redemander à chaque visite.
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache", "Vary": "Accept-Language, Cookie"})
 
 
 if any(AUTH0) and not all(AUTH0):
@@ -133,11 +161,13 @@ class BasicAuth:
 
 
 class Accounts:
-    """Exige un compte personnel pour les mêmes requêtes. Lit la session posée par Auth0.sessions()."""
+    """Exige un compte personnel pour les mêmes requêtes, page d'accueil exceptée. Lit la session posée par
+    Auth0.sessions(). Avec `conditions`, exige aussi l'accord aux conditions d'utilisation."""
 
-    def __init__(self, app: ASGIApp, auth0: auth.Auth0) -> None:
+    def __init__(self, app: ASGIApp, auth0: auth.Auth0, conditions: terms.Terms | None = None) -> None:
         self.app = app
         self.auth0 = auth0
+        self.conditions = conditions
 
     async def refusal(self, scope: Scope, receive: Receive) -> Response | None:
         """Réponse à donner à la place du site ; None si l'accès est permis."""
@@ -150,7 +180,25 @@ class Accounts:
                 return sign_in_page(accounts=True, status=403, notice=error.reason)
             response.headers["Cache-Control"] = "no-store"
             return response
-        if scope["session"].get("user"):
+        signed_in = bool(scope["session"].get("user"))
+        if scope["method"] in ("GET", "HEAD"):
+            if scope["path"] in HOME:
+                return RedirectResponse("/", 302) if signed_in else home_page(HOME[scope["path"]])
+            if scope["path"] == "/" and not signed_in:
+                return home_page(visitor_language(Request(scope).headers.get("accept-language", "")))
+        if signed_in and self.conditions:
+            if scope["path"] == terms.PATH and scope["method"] in ("GET", "POST"):
+                request = Request(scope, receive)
+                response = await self.conditions.respond(
+                    request, visitor_language(request.headers.get("accept-language", "")))
+                response.headers["Cache-Control"] = "no-store"
+                return response
+            if self.conditions.pending(scope["session"]):
+                if not scope["path"].startswith("/api/") and scope["method"] in ("GET", "HEAD"):
+                    return RedirectResponse(terms.PATH, 302, {"Cache-Control": "no-store"})
+                # Comme une session terminée : l'interface se recharge, et la page des conditions s'affiche.
+                signed_in = False
+        if signed_in:
             return None
         if scope["path"].startswith("/api/"):
             return JSONResponse({"detail": detail("signed_out")}, 401, {"Cache-Control": "no-store"})
@@ -207,13 +255,28 @@ class Interface(StaticFiles):
         return response
 
 
-def protect(site: ASGIApp, auth0: auth.Auth0 | None) -> ASGIApp:
+def protect(site: ASGIApp, auth0: auth.Auth0 | None, conditions: terms.Terms | None = None) -> ASGIApp:
     if auth0:
-        return auth0.sessions(Accounts(site, auth0))
+        return auth0.sessions(Accounts(site, auth0, conditions))
     return BasicAuth(site, user=USER, password=PASSWORD)
 
 
+DOCUMENT = terms_text.load(DIST)
+
+
+async def terms_page(request: Request) -> HTMLResponse:
+    lang = request.url.path.split(".")[1]
+    return HTMLResponse(DOCUMENT.page(lang), headers={"Cache-Control": "no-cache"})
+
+
+for language in auth.LANGUAGES:  # avant l'interface, qui servirait ces fichiers sans leur version
+    api.app.add_route(f"/terms.{language}.html", terms_page)
 api.app.mount("/", Interface(directory=DIST, html=True), name="interface")
 api.app.add_middleware(GZipMiddleware, minimum_size=1000)
 # PublicAddress à l'extérieur : on change d'adresse avant de demander la connexion.
-app = PublicAddress(protect(api.app, auth.Auth0(*AUTH0) if all(AUTH0) else None), DOMAIN)
+CONDITIONS = None
+if all(AUTH0) and DOCUMENT.version:
+    if not preferences.store:
+        raise RuntimeError("FIRESTORE_PROJECT est vide : impossible d'enregistrer l'accord aux conditions d'utilisation.")
+    CONDITIONS = terms.Terms(DOCUMENT, terms.Firestore(preferences.store))
+app = PublicAddress(protect(api.app, auth.Auth0(*AUTH0) if all(AUTH0) else None, CONDITIONS), DOMAIN)

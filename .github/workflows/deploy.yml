@@ -20,7 +20,7 @@ env:
   PROJECT_NUMBER: "491150737884"  # printed by deploy/setup-gcp.sh
   REGION: europe-west1
   DOMAIN: tradingdata.fr  # connected once by deploy/setup-domain.sh
-  AUTH0_DOMAIN: tradingdatafr.eu.auth0.com
+  AUTH0_DOMAIN: login.tradingdata.fr  # custom domain of the Auth0 tenant tradingdatafr.eu.auth0.com
   AUTH0_CLIENT_ID: cDETQczsg5L4RDNExQH1jfmpUgWOyZa5  # shown by Auth0 in the application's settings, not a secret
 
 jobs:
@@ -69,7 +69,7 @@ jobs:
           gcloud run deploy openterm --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
             --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
             --set-secrets AUTH0_CLIENT_SECRET=auth0-client-secret:latest \
-            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID" \
+            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID,FIRESTORE_PROJECT=$PROJECT" \
             --no-invoker-iam-check --max-instances 1 --memory 1Gi
 
       - name: Check the sign-in
@@ -79,3 +79,28 @@ jobs:
       - name: Turn off the run.app address, now that the domain works
         if: steps.check.outputs.custom == 'true'
         run: deploy/domain.sh only-custom openterm
+
+  # Archives each version of the terms of use once it is online, as a release that people's acceptances can be compared with.
+  terms:
+    needs: cloud-run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create the release of a new version of the terms
+        run: |
+          version="$(jq -r .version frontend/public/terms.json)"
+          if [ -z "$version" ]; then echo "The terms are a draft: no release."; exit 0; fi
+          if gh release view "terms-$version" >/dev/null 2>&1; then echo "terms-$version already exists."; exit 0; fi
+          python3 backend/terms_text.py export terms
+          for page in terms/terms.*.html; do
+            curl -sf --max-time 60 "https://$DOMAIN/$(basename "$page")" | cmp - "$page" ||
+              { echo "::error::$(basename "$page") online is not version $version"; exit 1; }
+          done
+          gh release create "terms-$version" terms/terms.*.html --target "$GITHUB_SHA" --latest=false \
+            --title "Terms of use $version" --notes-file terms/notes.md

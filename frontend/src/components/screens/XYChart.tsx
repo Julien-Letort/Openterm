@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useReadout } from '../../touch'
 
 export interface XYSeries {
   name: string
@@ -30,7 +31,7 @@ function niceStep(span: number, target: number): number {
 export function XYChart({ series, xLabel, yLabel, xTicks, sqrtX, marker }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 400, h: 200 })
-  const [hover, setHover] = useState<number | null>(null)
+  const [hover, setHover, readout] = useReadout(box)
 
   useEffect(() => {
     const el = box.current
@@ -81,7 +82,7 @@ export function XYChart({ series, xLabel, yLabel, xTicks, sqrtX, marker }: Props
     })()
 
   const xs = [...new Set(all.map((p) => p.x))].sort((a, b) => a - b)
-  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+  const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     const px = ((e.clientX - r.left) / r.width) * W
     let best = xs[0]
@@ -93,7 +94,7 @@ export function XYChart({ series, xLabel, yLabel, xTicks, sqrtX, marker }: Props
 
   return (
     <div ref={box} className="tchart">
-      <svg width={W} height={H} onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img"
+      <svg width={W} height={H} {...readout(onMove)} role="img"
         aria-label={series.map((s) => s.name).join(', ')}>
         {yt.map((v) => (
           <g key={v}>
@@ -142,7 +143,7 @@ export function XYChart({ series, xLabel, yLabel, xTicks, sqrtX, marker }: Props
         )}
       </svg>
       {hover != null && (
-        <div className="tip" style={{ left: Math.min(x(hover) + 10, W - 170), top: m.t }}>
+        <div className="tip" style={{ left: Math.max(0, Math.min(x(hover) + 10, W - 170)), top: m.t }}>
           <div className="tip-head">{xLabel(hover)}</div>
           {series.map((s) => {
             const p = at(s, hover)

@@ -2,8 +2,8 @@
 <!--
   Page publique, servie sans connexion (PUBLIC dans backend/serve.py). Les versions fr, en et es
   doivent dire la même chose : modifier les trois ensemble.
-  Avant publication : compléter les passages <mark>, faire relire le texte par un juriste, fixer la
-  version et la date, puis retirer l'encadré « draft ».
+  Le serveur y met la version et la date de terms.json, et retire l'encadré « draft » dès qu'une version est fixée.
+  Tout changement de ces pages demande ensuite une nouvelle version : voir « Terms of use » dans le README.
 -->
 <html lang="es">
   <head>
@@ -28,14 +28,16 @@
       </nav>
     </header>
     <main>
+      <!-- draft -->
       <p class="draft">
         <strong>Borrador.</strong> Este texto no ha sido revisado por un jurista y faltan por completar los pasajes <mark>resaltados</mark>.
       </p>
+      <!-- /draft -->
 
       <h1>Condiciones de uso</h1>
-      <p class="dim">Versión: <mark>por fijar</mark> · En vigor desde: <mark>por fijar</mark></p>
+      <p class="dim">Versión: @version@ · En vigor desde: @effective@</p>
       <p>
-        Estas condiciones se aplican al uso de tradingdata.fr (el «servicio»). Al utilizar el servicio, usted las acepta. Si no las acepta, no utilice el servicio.
+        Estas condiciones se aplican al uso de tradingdata.fr (el «servicio»). Usted las acepta al marcar la casilla que aparece después de iniciar sesión. Sin esta aceptación, no puede acceder al servicio.
       </p>
 
       <h2>1. Responsable y contacto</h2>
@@ -79,6 +81,7 @@
       </p>
 
       <h2>5. Uso aceptable</h2>
+      <p>El servicio está reservado a personas de al menos 18 años.</p>
       <p>
         El servicio está reservado a un uso personal y no comercial. Usted se compromete a no:
       </p>
@@ -110,7 +113,10 @@
 
       <h2>9. Cambios en las condiciones</h2>
       <p>
-        Estas condiciones pueden cambiar. La versión y la fecha en vigor figuran al principio de esta página.
+        Estas condiciones pueden cambiar. La versión y la fecha en vigor figuran al principio de esta página. Si un cambio afecta a sus derechos u obligaciones, se le pide que acepte la nueva versión antes de continuar.
+      </p>
+      <p>
+        Se le informa de tal cambio por correo electrónico al menos 30 días antes de su entrada en vigor. Este plazo puede ser más corto si lo exigen la ley o la seguridad del servicio. Si rechaza la nueva versión, puede dejar de utilizar el servicio y hacer eliminar su cuenta.
       </p>
 
       <h2>10. Ley aplicable y jurisdicción</h2>

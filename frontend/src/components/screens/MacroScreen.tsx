@@ -75,6 +75,7 @@ export function MacroScreen({ region, active, onRegion, onFocus }: Props) {
             <TimeChart
               unit="%"
               step
+              legend
               series={policy.data.series.map((s, k) => ({
                 name: label(`policy.${s.series}`, s.series),
                 color: SERIES[k],
@@ -155,7 +156,10 @@ function Card({ region, ind, span }: { region: string; ind: MacroIndicator; span
         <TimeChart compact quarterly={quarterly} unit={ind.unit}
           series={[{ name, color: SERIES[0], points: recent(ind.points, span) }]} />
       </div>
-      <footer className="dim">{note}</footer>
+      <footer className="dim">
+        {note}
+        <span className="touch-only"> · {sourceName(ind.source)} {ind.series}</span>
+      </footer>
     </article>
   )
 }

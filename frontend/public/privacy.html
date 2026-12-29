@@ -15,7 +15,7 @@
   <body>
     <nav><a href="/"><img class="brand" src="/logo.svg" alt="tradingdata.fr" /></a> <a href="/confidentialite.html" hreflang="fr" lang="fr">Français</a> <a href="/privacidad.html" hreflang="es" lang="es">Español</a></nav>
     <h1>Privacy policy</h1>
-    <p class="dim">Last updated: December 27, 2026</p>
+    <p class="dim">Last updated: December 28, 2026</p>
 
     <p>
       tradingdata.fr (formerly OpenTerm) has no advertising and no analytics. You access it with a personal
@@ -30,6 +30,12 @@
       150 Ludlow Street, 6F, New York, NY 10002, USA<br />
       <a href="https://artwaresolutions.org/" rel="noreferrer">artwaresolutions.org</a><br />
       Contact: <a href="mailto:privacy@tradingdata.fr">privacy@tradingdata.fr</a>
+    </p>
+    <p>Representative in the European Union (GDPR Article 27), whom you can also contact about your data:</p>
+    <p>
+      Julien Letort<br />
+      06230 Villefranche-sur-Mer, France<br />
+      Contact: <a href="mailto:contact@tradingdata.fr">contact@tradingdata.fr</a>
     </p>
 
     <h2>2. Data handled on the server and by email</h2>
@@ -49,6 +55,21 @@
             <td>Until the account is deleted</td>
           </tr>
           <tr>
+            <td>
+              If you sign in with Google: email address, name, profile picture and Google account identifier, sent by
+              Google and kept by Auth0. We receive neither your Google password nor access to your other Google data
+            </td>
+            <td>Creating your account and signing you in without a separate password</td>
+            <td>Performance of the contract: the terms of use (Art. 6(1)(b))</td>
+            <td>Until the account is deleted</td>
+          </tr>
+          <tr>
+            <td>Acceptance of the terms of use: account identifier, version and fingerprint of the text, date and time, language</td>
+            <td>Proving that you agreed, asking again when the terms change</td>
+            <td>Legitimate interest in proving the agreement (Art. 6(1)(f))</td>
+            <td>Until the account is deleted</td>
+          </tr>
+          <tr>
             <td>Sign-in log, kept by Auth0: IP address, date and time, browser, result</td>
             <td>Protecting accounts, spotting abusive access</td>
             <td>Legitimate interest in keeping accounts secure (Art. 6(1)(f))</td>
@@ -64,6 +85,12 @@
             <td>30 days</td>
           </tr>
           <tr>
+            <td>Preferences saved with your account: language</td>
+            <td>Applying your choices on all your devices</td>
+            <td>Performance of the contract: the terms of use (Art. 6(1)(b))</td>
+            <td>Until the account is deleted</td>
+          </tr>
+          <tr>
             <td>Messages you send to the contact address</td>
             <td>Replying to you</td>
             <td>
@@ -76,33 +103,43 @@
       </table>
     </div>
     <p>
-      The email address, password and connection data are necessary to access the service. There is no automated decision-making or profiling.
+      An email address, connection data and either a password or a Google account are necessary to access the
+      service. Signing in with Google is optional. There is no automated decision-making or profiling.
     </p>
 
     <h2>3. Data kept in your browser</h2>
     <p>The site uses your browser's local storage (<code>localStorage</code>):</p>
     <ul>
       <li><code>openterm.watchlist</code>: the symbols in your watchlist;</li>
+      <li><code>openterm.chart</code>: the chart's type, scale and indicators;</li>
+      <li><code>openterm.drawings</code>: your drawings and notes on the charts, for each security;</li>
       <li><code>openterm.layout</code>: the panel layout and the layouts you have saved;</li>
-      <li><code>openterm.lang</code>: the language you have chosen.</li>
+      <li><code>openterm.lang</code>: the language you have chosen, also saved with your account.</li>
     </ul>
     <p>
       These items stay on your device until you delete them by clearing this site's data in your browser
-      settings. They are not stored on the server, but the symbols you follow are sent to it to get their
+      settings. Apart from the language, they are not stored on the server, but the symbols you follow are sent to it to get their
       prices. They are only used to provide the features you use, which is why no consent banner is shown.
     </p>
 
     <p>
-      One cookie, <code>__Host-session</code>, keeps you signed in. It contains your email address and your
-      account identifier, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own
-      cookies, which are necessary for signing in and for its security.
+      One cookie, <code>__Host-session</code>, keeps you signed in. It contains your email address, your
+      name if provided, the address of your Google profile picture if you sign in with Google, your account
+      identifier and the version of the terms you accepted, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own cookies, which are necessary for signing in and for its security. If you choose Google, its sign-in page also
+      sets its own.
     </p>
 
     <h2>4. Who receives the data</h2>
     <ul>
       <li>Artware Solutions LLC, which operates the site.</li>
-      <li>Google Cloud, the processor that hosts the service and its logs.</li>
+      <li>Google Cloud, the processor that hosts the service, its database and its logs.</li>
       <li>Auth0 (Okta, Inc.), the processor that manages accounts and sign-in.</li>
+      <li>
+        Google, only if you choose to sign in with it: it learns that you are signing in to tradingdata.fr, and
+        handles that information under <a
+        href="https://policies.google.com/privacy" rel="noreferrer">its own privacy policy</a>. Your browser also loads your
+        profile picture from its servers: Google then receives your IP address.
+      </li>
       <li>Our email provider, for the messages you send us.</li>
     </ul>
     <p>
@@ -114,7 +151,7 @@
 
     <h2>5. Hosting and access outside the European Union</h2>
     <p>
-      The application runs in Belgium (Google Cloud region <code>europe-west1</code>). Google Cloud keeps the
+      The application and its database are in Belgium (Google Cloud region <code>europe-west1</code>). Google Cloud keeps the
       logs without a fixed region, so they may be stored outside the European Union. Google covers these
       transfers with its certification under the EU–US Data Privacy Framework and the European Commission's <a
       href="https://cloud.google.com/terms/sccs" rel="noreferrer">standard contractual clauses</a>.

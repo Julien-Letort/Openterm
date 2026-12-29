@@ -14,6 +14,8 @@ const rows = (): [string, string][] => [
   ['ECO · ECO EU · ECO FR', t('help.eco')],
   ['AAPL OMON · OMON', t('help.options')],
   ['AAPL IVOL', t('help.ivol')],
+  [t('help.study.command'), t('help.study')],
+  [t('help.draw.command'), t('help.draw')],
   [t('help.movers.command'), t('help.movers')],
   [t('help.layout.command'), t('help.layout')],
   [t('help.layout_save.command'), t('help.layout_save')],
@@ -45,7 +47,8 @@ export function Help({ onClose }: { onClose: () => void }) {
         </p>
         <p>
           <a href={`/terms.${getLang()}.html`} target="_blank" rel="noopener">{t('help.terms')}</a> ·{' '}
-          <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.title')}</a>
+          <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.title')}</a> ·{' '}
+          <a href={t('notice.page')} target="_blank" rel="noopener">{t('notice.title')}</a>
         </p>
       </div>
     </div>

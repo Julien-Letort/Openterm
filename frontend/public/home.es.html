@@ -1,0 +1,137 @@
+<!doctype html>
+<!--
+  Page d'accueil publique, montrée à « / » à qui n'est pas connecté (HOME dans backend/serve.py). Les versions
+  fr, en et es doivent dire la même chose : modifier les trois ensemble. Images : docs/home-screens.mjs.
+-->
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>tradingdata.fr · Un terminal de mercados en el navegador</title>
+    <meta name="description" content="Gráficos, lista de seguimiento, noticias, comparaciones, opciones, volatilidad, curvas de tipos e indicadores económicos en una sola pantalla." />
+    <link rel="canonical" href="https://tradingdata.fr/home.es.html" />
+    <link rel="alternate" hreflang="fr" href="https://tradingdata.fr/" />
+    <link rel="alternate" hreflang="en" href="https://tradingdata.fr/home.en.html" />
+    <link rel="alternate" hreflang="es" href="https://tradingdata.fr/home.es.html" />
+    <link rel="stylesheet" href="/home.css" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tradingdata.fr/home.es.html" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:title" content="tradingdata.fr · Un terminal de mercados en el navegador" />
+    <meta property="og:description" content="Gráficos, lista de seguimiento, noticias, comparaciones, opciones, volatilidad, curvas de tipos e indicadores económicos en una sola pantalla." />
+    <meta property="og:image" content="https://tradingdata.fr/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header>
+      <img class="brand" src="/logo.svg" alt="tradingdata.fr" />
+      <nav aria-label="Idioma">
+        <a href="/home.fr.html" lang="fr" hreflang="fr">FR</a>
+        <a href="/home.en.html" lang="en" hreflang="en">EN</a>
+        <a href="/home.es.html" lang="es" hreflang="es" aria-current="page">ES</a>
+      </nav>
+      <a class="sign-in" href="/auth/login?lang=es">Iniciar sesión</a>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Un terminal de mercados en su navegador</h1>
+        <p>tradingdata.fr reúne en una sola pantalla los precios, los gráficos, las noticias, las opciones, los tipos de interés y la economía. Escriba un comando o haga clic: cada pantalla se abre en la misma ventana, sin instalar nada.</p>
+        <div class="actions">
+          <a class="button" href="/auth/login?lang=es&amp;signup=1">Crear una cuenta</a>
+          <a href="/auth/login?lang=es">Iniciar sesión</a>
+        </div>
+      </div>
+      <figure>
+        <img src="/home-terminal.es.webp" width="1600" height="900" fetchpriority="high"
+          alt="El terminal: mercados mundiales a la izquierda, gráfico de velas de LVMH y ficha de la empresa en el centro, lista de seguimiento y noticias a la derecha." />
+        <figcaption>La pantalla principal: mercados, gráfico, ficha de la empresa, lista de seguimiento y noticias. Todas las imágenes de esta página muestran datos simulados.</figcaption>
+      </figure>
+
+      <h2>Un comando, una pantalla</h2>
+      <p class="note">La mayoría de estas pantallas se abren también con el ratón o las teclas de función.</p>
+      <div class="screens">
+        <figure>
+          <figcaption>
+            <kbd>AAPL MSFT 7203.T ^FCHI COMP 1Y</kbd>
+            <h3>Comparar valores</h3>
+            <p>Hasta 6 acciones o índices en un mismo gráfico, en porcentaje desde el inicio del periodo.</p>
+          </figcaption>
+          <img src="/home-compare.es.webp" width="1494" height="994" loading="lazy"
+            alt="Gráfico que compara la rentabilidad a un año de Apple, Microsoft, Toyota y el CAC 40." />
+        </figure>
+        <figure>
+          <figcaption>
+            <kbd>AAPL OMON</kbd>
+            <h3>Opciones y volatilidad</h3>
+            <p>Cadena por vencimiento, volumen, interés abierto, volatilidad implícita y movimiento esperado, para los valores estadounidenses. Volatilidad histórica para todos los valores.</p>
+          </figcaption>
+          <img src="/home-options.es.webp" width="1434" height="918" loading="lazy"
+            alt="Cadena de opciones de Apple: calls a la izquierda, puts a la derecha, precios de ejercicio en el centro." />
+        </figure>
+        <figure>
+          <figcaption>
+            <kbd>YCRV</kbd>
+            <h3>Curvas de tipos</h3>
+            <p>Estados Unidos y zona euro, comparadas con hace un mes y un año, con las variaciones y la pendiente.</p>
+          </figcaption>
+          <img src="/home-curve.es.webp" width="1334" height="994" loading="lazy"
+            alt="Curva de tipos estadounidense hoy, hace un mes y hace un año, con la tabla de tipos por vencimiento." />
+        </figure>
+        <figure>
+          <figcaption>
+            <kbd>ECO</kbd>
+            <h3>Indicadores económicos</h3>
+            <p>Inflación, desempleo, PIB y tipos oficiales de Estados Unidos, la zona euro y Francia.</p>
+          </figcaption>
+          <img src="/home-economy.es.webp" width="1334" height="890" loading="lazy"
+            alt="Tipos oficiales de la Fed y del BCE, y gráficos de la inflación estadounidense." />
+        </figure>
+      </div>
+
+      <h2>Y además</h2>
+      <dl class="more">
+        <div>
+          <dt>Gráficos</dt>
+          <dd>Velas, volumen, indicadores técnicos y herramientas de dibujo, desde un día hasta todo el historial.</dd>
+        </div>
+        <div>
+          <dt>Lista de seguimiento</dt>
+          <dd>Sus valores y sus variaciones, siempre en pantalla.</dd>
+        </div>
+        <div>
+          <dt>Noticias</dt>
+          <dd>Las noticias generales y las de cada valor.</dd>
+        </div>
+        <div>
+          <dt>Todas las clases de activos</dt>
+          <dd>Acciones, divisas, materias primas y criptoactivos.</dd>
+        </div>
+        <div>
+          <dt>Valores más activos</dt>
+          <dd>Mayores subidas, bajadas y volúmenes en Estados Unidos.</dd>
+        </div>
+        <div>
+          <dt>Su propia disposición</dt>
+          <dd>Mueva y redimensione los paneles, y guárdela.</dd>
+        </div>
+      </dl>
+
+      <div class="join">
+        <h2>Abra su terminal</h2>
+        <p>Solo necesita una dirección de correo y una contraseña.</p>
+        <div class="actions">
+          <a class="button" href="/auth/login?lang=es&amp;signup=1">Crear una cuenta</a>
+          <a href="/auth/login?lang=es">Iniciar sesión</a>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <a href="/terms.es.html">Condiciones de uso</a>
+      <a href="/privacidad.html">Política de privacidad</a>
+      <a href="/aviso-legal.html">Aviso legal</a>
+      <p>Datos diferidos, a título informativo. tradingdata.fr no ofrece asesoramiento de inversión ni permite enviar órdenes.</p>
+    </footer>
+  </body>
+</html>

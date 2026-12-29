@@ -108,30 +108,32 @@ function PerfTable({
     </th>
   )
   return (
-    <table className="qtable perf">
-      {data.groups.map((g) => (
-        <tbody key={g.name}>
-          <tr className="group">
-            {head('name', label(`group.${g.name}`, g.name))}
-            <th>{t('common.last')}</th>
-            {HORIZONS.map((h) => head(h.key, horizonName(h.key)))}
-            <th>{t('screen.three_months')}</th>
-          </tr>
-          {sorted(g.rows).map((r) => (
-            <tr key={r.symbol} className="qrow" onClick={() => onSelect(r.symbol)} title={r.symbol}>
-              <td className="sym">{securityName(r.symbol, r.name)}</td>
-              <td className="num">{price(r.price)}</td>
-              {HORIZONS.map((h) => (
-                <PerfCell key={h.key} v={r[h.key]} hl={h.key === horizon} />
-              ))}
-              <td className="sparkcell">
-                <Spark values={r.spark} />
-              </td>
+    <div className="scroll-x">
+      <table className="qtable perf">
+        {data.groups.map((g) => (
+          <tbody key={g.name}>
+            <tr className="group">
+              {head('name', label(`group.${g.name}`, g.name))}
+              <th>{t('common.last')}</th>
+              {HORIZONS.map((h) => head(h.key, horizonName(h.key)))}
+              <th>{t('screen.three_months')}</th>
             </tr>
-          ))}
-        </tbody>
-      ))}
-    </table>
+            {sorted(g.rows).map((r) => (
+              <tr key={r.symbol} className="qrow" onClick={() => onSelect(r.symbol)} title={r.symbol}>
+                <td className="sym">{securityName(r.symbol, r.name)}</td>
+                <td className="num">{price(r.price)}</td>
+                {HORIZONS.map((h) => (
+                  <PerfCell key={h.key} v={r[h.key]} hl={h.key === horizon} />
+                ))}
+                <td className="sparkcell">
+                  <Spark values={r.spark} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
   )
 }
 
@@ -183,38 +185,40 @@ function FxMatrix({ matrix }: { matrix: NonNullable<ScreenData['matrix']> }) {
       <header>
         {t('matrix.title')} · <span className="dim">{t('matrix.help')}</span>
       </header>
-      <table>
-        <thead>
-          <tr>
-            <th />
-            {cur.map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {cur.map((base, i) => (
-            <tr key={base}>
-              <th>{base}</th>
-              {cur.map((quote, j) => {
-                const r = rate[i][j]
-                const c = change[i][j]
-                if (i === j) return <td key={quote} className="diag" />
-                return (
-                  <td
-                    key={quote}
-                    style={{ background: diverging(c, 1) }}
-                    title={`1 ${base} = ${r == null ? t('common.na') : price(r)} ${quote} · ${horizonName('d1')} · ${c == null ? t('common.na') : pct(c)}`}
-                  >
-                    <span className="fx-rate">{num(r, r != null && r >= 100 ? 2 : 4)}</span>
-                    <span className="fx-chg">{c == null ? '' : pct(c)}</span>
-                  </td>
-                )
-              })}
+      <div className="scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th />
+              {cur.map((c) => (
+                <th key={c}>{c}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {cur.map((base, i) => (
+              <tr key={base}>
+                <th>{base}</th>
+                {cur.map((quote, j) => {
+                  const r = rate[i][j]
+                  const c = change[i][j]
+                  if (i === j) return <td key={quote} className="diag" />
+                  return (
+                    <td
+                      key={quote}
+                      style={{ background: diverging(c, 1) }}
+                      title={`1 ${base} = ${r == null ? t('common.na') : price(r)} ${quote} · ${horizonName('d1')} · ${c == null ? t('common.na') : pct(c)}`}
+                    >
+                      <span className="fx-rate">{num(r, r != null && r >= 100 ? 2 : 4)}</span>
+                      <span className="fx-chg">{c == null ? '' : pct(c)}</span>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }

@@ -28,6 +28,8 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 |---|---|
 | `AAPL` | Load a security (chart, profile, news) |
 | `AAPL GP 6M` | Chart over 1D 5D 1M 3M 6M YTD 1Y 5Y MAX |
+| `AAPL STDY` · `STDY SMA 50 200 RSI` | Chart indicators: menu · add some (`STDY RESET` goes back to the 20-period average) |
+| `STDY TREND` | Draw on the chart: `TREND`, `HLINE`, `CHANNEL`, `RECT`, `FIB`, `TEXT` or `MEASURE` |
 | `MC.PA DES` | Company profile (`.PA` Paris, `.DE` Frankfurt, `.AS` Amsterdam, `.L` London) |
 | `TSLA N` / `TOP` | News for the security / general news |
 | `ADD NVDA` / `DEL NVDA` | Watchlist (saved in the browser) |
@@ -49,6 +51,22 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 
 French and Spanish names work too, whatever the language shown: `MOST HAUSSES` or `MOST SUBIDAS`, `DEVISES` or
 `DIVISAS`, `LYT GRAPHIQUE` or `LYT GRÁFICO`, `AIDE` or `AYUDA`…
+
+## Technical analysis
+
+The bar above the chart sets the candle interval, the chart type (candlesticks, bars, line, area, Heikin-Ashi), the
+scale (linear, logarithmic, or % since the start of the period), the indicators and the drawing tools.
+
+- **Indicators:** simple and exponential moving averages, Bollinger Bands, VWAP, RSI, MACD, stochastic, ATR. They always
+  use the real prices, even on a Heikin-Ashi chart. VWAP needs 5 or 30 min candles and volume. The chart loads
+  earlier candles, so that indicators are complete from the first visible one when the source has the history.
+- **Drawings:** click each point, or drag. Click a drawing to select it, drag it or its points, change its colour, or
+  press `Del`. `Esc` cancels. They are attached to dates and prices, for each security. They need a mouse.
+- Indicators and drawings are kept in the browser.
+
+The calculations are in `frontend/src/ta/indicators.ts` and tested against values computed with pandas. To add an
+indicator: a function there, a line in `STUDIES` (`settings.ts`), its curves and its call in `study.ts`, its name in
+`STUDY_NAMES` (`commands.ts`), and its texts `study.NAME` and `study.NAME.short` in the language files.
 
 ## Data
 
@@ -79,14 +97,65 @@ add `name.SYMBOL` to the language files.
 
 yfinance is not an official API: keep it to personal use.
 
+## Homepage
+
+With accounts, a visitor who is not signed in sees a page that presents the product, with "Create an account" and "Sign in"; people
+who are signed in go straight to the terminal. With a shared password there is no homepage, only the password prompt.
+
+`frontend/public/home.{fr,en,es}.html` are the three versions: change them together. `/` shows the one that matches the browser's
+language, and French to search engines. They load `home.css` and the screenshots `home-*.webp`, all listed in `PUBLIC`
+(`backend/serve.py`).
+
+The screenshots show simulated data, because Yahoo's terms may not allow publishing its own. To retake them after a change to the
+interface, start the container with `TERMINAL_DATA=mock` (see [Settings](#settings-and-limitations)), then, with
+[Playwright](https://playwright.dev) installed:
+
+```bash
+node docs/home-screens.mjs http://localhost:8080 THE_PASSWORD
+```
+
+If their size changes, update `width` and `height` in the three pages.
+
 ## Terms of use
 
 `frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
-when sign-in is cancelled. They, the privacy policy, their style sheets, the logo and the icons are the only files readable
+when sign-in is cancelled. They, the privacy policy, the homepage, their style sheets and images, the logo and the icons are the only files readable
 without signing in (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
-They are a **draft**: fill in the highlighted passages (version and date) and have a lawyer review the
-text before other people use the app.
+`terms.json`, next to them, holds the version, its effective date and a summary of the changes. The server puts the version and
+date in the pages. While the version is empty, the pages show a "draft" notice and nobody is asked to accept anything.
+
+**Acceptance.** Once the terms have a version, everyone must accept them after signing in (`backend/terms.py`). Firestore keeps
+each acceptance: account identifier, version, date, language and SHA-256 of the page.
+
+To publish the first version:
+
+1. Have a lawyer review the text.
+2. Run `deploy/setup-gcp.sh` again for production **and** for previews (see [Deploy](#deploy-to-google-cloud-run)): it creates
+   the database and gives the app access to it. Without it, nobody could get past the acceptance page.
+3. Fill in `terms.json`, for example:
+
+   ```json
+   {
+     "version": "1.0",
+     "effective": "2027-01-31",
+     "changes": "First version."
+   }
+   ```
+
+After that, every change to the three pages needs a new version in `terms.json`:
+
+- **Major** (1.2 → 2.0): the change affects people's rights or obligations, such as liability, permitted use, price, governing law or
+  operator. Everyone is asked again on their next visit. If in doubt, choose this one.
+  The terms promise 30 days' notice by email: the app does not send it, so email every account first (addresses are in Auth0 → User
+  Management → Users), and deploy the new version only on its effective date.
+- **Minor** (1.2 → 1.3): a typo, clearer wording, a new contact address. Nobody is asked.
+
+The tests fail if the text changes without a new version. After the deployment, `deploy.yml` creates a GitHub release such as `terms-2.0`
+with the three pages as published. To check what someone accepted, compare the SHA-256 of their acceptance with the one in the release.
+
+To see who accepted, open Firestore in the Google Cloud console: `users` → account identifier → `terms`. To delete an account, see
+[Preferences](#preferences).
 
 ## Panels
 
@@ -95,12 +164,36 @@ is not enough room, it returns to its position and a message says so. The "DISPO
 menu, or `LYT`, lets you load a template, save your own layouts, hide panels and lock the screen.
 Everything is kept in the browser.
 
+## Phones and tablets
+
+- **Phone** (window up to 700 px wide, or a phone held sideways): one panel at a time, with tabs at the bottom. "MENU"
+  opens every screen. Layouts are not used there, and the one saved for the computer is
+  left as it is.
+- **Tablet:** the same grid as on a computer, with larger buttons.
+- **Touch:** tap a chart to read a value, tap each point to draw on it, and press and hold an item to see the details that a mouse shows on hover.
+  "COMPARE" compares the current security with the first ones in the watchlist.
+
+![Phone views](docs/mobile/phone-1.webp)
+
+The limits are in `frontend/src/media.ts` and the styles in `frontend/src/mobile.css`. To check every screen at phone, tablet and
+computer sizes with simulated data (the Python packages must be installed; the first line is needed once):
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
+
 ## Logo
 
 Three rising candlesticks, one red and two green, on a 16 × 16 grid so that they stay sharp in a browser tab. The app uses the files in
 `frontend/public/`: `logo.svg` (for dark backgrounds), `favicon.svg`, and the PNG icons and `share.png`, the preview
 image for shared links. `docs/logo/` has the versions for light backgrounds and in one colour, and the SVG originals of
-the PNG files (`app-icon.svg`, `share.svg`).
+the PNG files (`app-icon.svg`, `share.svg`, `sign-in-logo.svg`).
+
+Auth0's sign-in page shows `https://tradingdata.fr/sign-in-logo.png`, the icon with a thin rounded border (Auth0 →
+Branding → Universal Login → Customization Options → Widget → Logo URL). Keep that file where it is.
 
 The name is set in JetBrains Mono Bold (SIL Open Font License) and converted to outlines. Colours: `#ff4d4d`
 and `#2fd27a`, the red and green of the app, on `#141414`; ".fr" in `#ffa028`, or `#a85500` on a light background.
@@ -116,6 +209,12 @@ places.
   host, browser storage or log retention.
 - If you deploy your own copy, replace the publisher and the contact address, and check that the text matches your setup.
 
+## Legal notice
+
+French law (LCEN, article 1-1) requires the site to name its publisher, publication director and host. The notice is in
+`frontend/public/`: `mentions-legales.html`, `legal-notice.html` and `aviso-legal.html`. Change the three together. A test fails while a
+passage is still marked with `<mark>`, so an incomplete notice cannot be deployed. If you deploy your own copy, replace these details with yours.
+
 ## Deploy to Google Cloud Run
 
 The `Dockerfile` puts the interface and the API in a single container, open only to people with an
@@ -128,7 +227,7 @@ GitHub Actions deploys the app on every push to `main` that changes it
 To set it up, once, with a Google Cloud project that has billing:
 
 1. In [Cloud Shell](https://shell.cloud.google.com), from a clone of this repository, create the
-   service accounts, their permissions and the secret. The script asks for the Client Secret of the Auth0
+   service accounts, their permissions, the database and the secret. The script asks for the Client Secret of the Auth0
    application: see [Accounts](#accounts).
 
    ```bash
@@ -147,10 +246,28 @@ therefore reach the Auth0 secret.
 
 ### Accounts
 
-In production each person signs in with their own [Auth0](https://auth0.com) account, and no shared password works.
+In production and on previews, each person signs in with their own [Auth0](https://auth0.com) account, by email address
+and password or with Google, and no shared password works.
 Auth0 keeps the passwords, confirms email addresses and sends password reset links. The server checks its answer, then
 keeps the person signed in for 7 days with a cookie (`backend/auth.py`). An account blocked in Auth0 can therefore keep
 its access for up to 7 days; changing the Client Secret signs everyone out.
+
+The round button at the top right, on a computer and on a phone, leads to the profile page (`/#profile`) and to "Sign out". It
+shows the person's Google picture, loaded from Google by the browser, or an icon for other accounts. The page is
+`frontend/src/components/Profile.tsx`: add one `section` for each group of settings.
+
+### Preferences
+
+Each person's language is saved with their account and follows them between devices. They change it on the profile page;
+without accounts, the choice stays in the top bar and is only kept in the browser.
+
+- **Storage:** Firestore, in the same Google Cloud project as the app, with one document per person: `users/{Auth0 user ID}`.
+  It holds the preferences and a date, no name or email address. `deploy/setup-gcp.sh` creates the database and gives the app access. Previews
+  share the dev project's database, separate from production.
+- **If the database does not answer**, the site still works: choices stay in the browser, and the profile page says so.
+- **To add a preference**, follow the note at the top of `backend/preferences.py`, and update the privacy policy.
+- **To delete an account**, delete the user in Auth0 *and* their data in the Google Cloud console (Firestore → `(default)` →
+  `users` → the document with the same ID): first its `terms` collection, then the document itself. Deleting only the document leaves `terms` behind.
 
 Once, in the [Auth0 dashboard](https://manage.auth0.com):
 
@@ -163,42 +280,82 @@ Once, in the [Auth0 dashboard](https://manage.auth0.com):
 3. Before opening to the public:
    - Branding → Email Provider: connect your own. Auth0's built-in one is only meant for tests and sends few messages,
      and nobody can enter without the confirmation email.
-   - In the application's Connections tab, turn off `google-oauth2`: it uses Auth0's test keys, and the privacy policy
-     does not describe Google sign-in.
+   - Set up [Google sign-in](#google-sign-in). Until then, turn off `google-oauth2` in the Connections tab of both
+     applications, production and previews: by default it uses Auth0's test keys, which are not meant for production.
    - Settle the data source: yfinance is not an official API and is reserved for personal use (see above).
 4. Put the application's Client ID in `AUTH0_CLIENT_ID` in `.github/workflows/deploy.yml` (it is not a secret). Give
    its Client Secret to `deploy/setup-gcp.sh`, which stores it in Secret Manager. Never put it in the repository.
 
-After each deployment, `deploy/check.sh` checks that access is refused without an account and that Auth0 accepts the
+After each deployment, `deploy/check.sh` checks that the homepage is public, that the API is refused without an account and that Auth0 accepts the
 address. It has no account, so it does not check the live data.
+
+Sign-in runs on `login.tradingdata.fr`, a custom domain of the Auth0 tenant `tradingdatafr.eu.auth0.com` (Auth0 →
+Settings → Custom Domains). Keep its CNAME record at the DNS host: Auth0 needs it to renew the certificate.
+`AUTH0_DOMAIN` in the two workflows is this address.
+
+#### Google sign-in
+
+The server needs no setting: it accepts any Auth0 account whose email address is confirmed. Once:
+
+1. In the [Google Auth Platform](https://console.cloud.google.com/auth/overview) of the production project:
+   - Branding: name `tradingdata.fr`, home page `https://tradingdata.fr/`, privacy policy
+     `https://tradingdata.fr/privacy.html`, terms `https://tradingdata.fr/terms.en.html`, authorized domain
+     `tradingdata.fr`. Add the logo last (see below).
+   - Data Access: only `openid`, `userinfo.email` and `userinfo.profile`.
+   - Audience: External, then **Publish app**. In testing mode, only the listed test users can sign in.
+   - Clients → Create client → **Web application**, with the authorized redirect URI
+     `https://login.tradingdata.fr/login/callback`.
+2. In Auth0, Authentication → Social → `google-oauth2`: enter that client's ID and secret, and request only the email
+   address and basic profile. The secret stays in Auth0, never in the repository. Then turn the connection on in the
+   production application's Connections tab. The previews' application shares this connection and its keys: turn it on
+   there too if you want Google on previews.
+3. In a private window, sign in with Google, sign out, and sign in again. Auth0's page must no longer warn about
+   development keys.
+
+To show the name and logo on its page, Google must first verify the brand. It asks for a home page that describes the
+app without signing in, and for proof in Search Console that you own every authorized domain. That is why sign-in runs on
+`login.tradingdata.fr` and not on `auth0.com`.
+
+Someone who uses both a password and Google with the same address has two separate Auth0 accounts.
 
 ### Previews
 
 Each pull request gets its own temporary copy of the app (`.github/workflows/preview.yml`). Its
-link is at the top of the pull request's description, with details in a comment. Every push updates
+`run.app` link is in a comment on the pull request, about two minutes after it opens. Every push updates
 the preview, and closing the pull request removes it.
 
 - Data is simulated. Add the `live-data` label to the pull request to use live data.
 - Pull requests from forks get no preview, so that their code never reaches Google Cloud.
 - GitHub does not start workflows on a pull request with merge conflicts: solve them to update the preview.
 
-Previews ask for one shared password (username: `openterm`), not an account. They run in a separate Google Cloud
-project, so they cannot affect production. To set it up, once: create a project, link billing, then run the same script with `preview`:
+People sign in to previews with the same accounts as in production. Previews run in a separate Google Cloud project and
+use their own Auth0 application, so that code from a pull request never sees the production secret. To set them up, once:
 
-```bash
-bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
-```
+1. In the [Auth0 dashboard](https://manage.auth0.com), in the same tenant as production, create a second **Regular Web
+   Application**, for example "tradingdata.fr previews". **Never add these addresses to the production application.**
+   `ojdlsfb4wa` is specific to the dev project: it is in the `run.app` address of any preview.
+   - Allowed Callback URLs:
+     `https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/auth/callback`
+   - Allowed Logout URLs: `https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/`
+2. Create a Google Cloud project, link billing, then run the same script with `preview`. It asks for the Client Secret of
+   that second application:
 
-Then set `PROJECT` and `PROJECT_NUMBER` in `.github/workflows/preview.yml`.
+   ```bash
+   bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
+   ```
+
+3. Set `PROJECT`, `PROJECT_NUMBER` and `AUTH0_CLIENT_ID` in `.github/workflows/preview.yml`.
 
 ### Custom domain
 
-Production answers at `tradingdata.fr`, and pull request N at `prN.dev.tradingdata.fr`, through Cloud Run's
+Production answers at `tradingdata.fr`, through Cloud Run's
 [domain mappings](https://docs.cloud.google.com/run/docs/mapping-custom-domains). Google still calls them a preview and
-warns about their latency. Until the steps below are done, everything keeps working on the `run.app` addresses. Each
-service turns its `run.app` address off after its own domain has answered over HTTPS.
+warns about their latency. Until the steps below are done, production keeps working on its `run.app` address, which is
+turned off after the domain has answered over HTTPS. Previews stay on `run.app`: each would need its own certificate,
+which takes about 17 minutes.
 
-**Production**, once. In Cloud Shell, with your own Google account:
+To set it up, once: in Cloud Shell, with a Google account that has the "Cloud Run Admin" role on the project. Use the
+same account in Search Console, because Google ties the ownership of a domain to the account that verified it:
 
 ```bash
 bash deploy/setup-domain.sh YOUR_PROJECT_ID tradingdata.fr
@@ -208,18 +365,6 @@ The first time, it opens Search Console: add the TXT record it gives you at the 
 names → DNS zone), then run it again. It prints the DNS records to add. Replace the A, AAAA and CNAME records that
 OVHcloud created for `tradingdata.fr` and `www`, and any TXT record on `www`. **Leave the MX and TXT records of
 `tradingdata.fr`**, which email needs. When https://tradingdata.fr answers, run the "Deploy" workflow again.
-
-**Previews**, once:
-
-1. In [Search Console](https://search.google.com/search-console), add `dev.tradingdata.fr` as a separate "Domain"
-   property, and verify it with a TXT record on `dev`.
-2. In that property only, under Settings → Users and permissions, add
-   `openterm-deploy@YOUR_DEV_PROJECT_ID.iam.gserviceaccount.com` as an owner. **Never add it to `tradingdata.fr`**: code
-   from a pull request could then take over the production address.
-3. At the DNS host, add the record `*.dev` `CNAME` `ghs.googlehosted.com.`
-
-A new preview starts on its `run.app` address, and moves to its own when the certificate is ready: usually within 15
-minutes, sometimes 24 hours. After 40 minutes the workflow stops waiting, and the next push tries again.
 
 **To undo it**, turn the `run.app` address back on, remove the `DOMAIN` line and its uses from the workflow so that the
 next deployment does not turn it off again, then delete the mapping and its DNS records:
@@ -256,9 +401,10 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 | Variable | Effect |
 |---|---|
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Personal accounts: all three, or none. The password below is then ignored |
-| `OPENTERM_PASSWORD` | Shared password, required without Auth0 (previews, at home) |
+| `OPENTERM_PASSWORD` | Shared password, required without Auth0 (at home) |
 | `OPENTERM_USER` | Username (`openterm` by default) |
 | `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
+| `FIRESTORE_PROJECT` | Google Cloud project whose Firestore database keeps the preferences. Without it, they stay in the browser |
 | `TERMINAL_DATA` | `live` by default in the container: shows an error rather than simulated prices |
 
 **Limitations.** Yahoo sometimes blocks hosting providers' addresses: the panels then show
@@ -285,9 +431,10 @@ with the output of `pip freeze`.
 All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). The server only returns codes, such as `MOCK` or
 `no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
 
-To add a language, copy `en.json`, `frontend/public/terms.en.html` and `frontend/public/privacy.html`, translate them, add
-the new pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new privacy page from the other versions,
-and add the language to `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
+To add a language, copy `en.json`, `frontend/public/home.en.html`, `terms.en.html`, `privacy.html` and `legal-notice.html`, translate them, add
+the new terms, privacy and legal notice pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new pages from the other
+versions, retake the [homepage's screenshots](#homepage) after adding the language to `docs/home-screens.mjs`,
+and add it to `LANGUAGES` (`backend/auth.py`), `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
 tests fail if a translation is missing.
 
 ## Tests
@@ -314,7 +461,7 @@ it. [`coordinator/README.md`](coordinator/README.md) explains how to start, paus
 ## Architecture
 
 ```
-backend/app.py          FastAPI: /api/quotes /api/markets /api/history /api/profile /api/news /api/me
+backend/app.py          FastAPI: /api/quotes /api/markets /api/history?warmup= /api/profile /api/news /api/me
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
@@ -324,8 +471,12 @@ deploy/check.sh         checks after each deployment
 deploy/domain.sh        custom addresses, used by the workflows
 deploy/preview-link.sh  shows a preview's address on its pull request
 coordinator/            rules and instructions of the Claude coordinator
-frontend/public/         terms and privacy policy in each language, readable without signing in
+docs/home-screens.mjs   retakes the homepage's screenshots
+frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
+backend/preferences.py  preferences saved with each account, in Firestore
+backend/terms.py        acceptance of the terms of use, kept in Firestore
+backend/terms_text.py   version and text of the terms, checks and GitHub release
 backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache
@@ -334,6 +485,7 @@ frontend/src/App.tsx    page layout, command routing, function keys
 frontend/src/commands.ts command line parser
 frontend/src/components/ one component per panel (Markets, Chart, Watchlist, Description, News)
 frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
+frontend/src/ta/        technical analysis: calculations, settings, drawings
 frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
 

@@ -17,6 +17,14 @@ jobs:
           python-version: "3.13"
       - run: pip install -r backend/requirements-dev.txt
       - run: python -m pytest backend/tests coordinator
+      - name: Vérifier que les conditions d'utilisation changent de version avec leur texte
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BEFORE" ]; then  # vide si « Deploy » est lancé à la main
+            git fetch --quiet --depth=1 origin "$BEFORE"
+            python backend/terms_text.py check "$BEFORE"
+          fi
 
   interface:
     runs-on: ubuntu-latest
@@ -31,6 +39,25 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+
+  ecrans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r backend/requirements-dev.txt
+      - working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          npm run test:e2e
 
   conteneur:
     runs-on: ubuntu-latest

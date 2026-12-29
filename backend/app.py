@@ -17,12 +17,13 @@ import random
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Annotated, Any, Callable
 
 from fastapi import FastAPI, HTTPException, Query, Request
 
 import macro
 import options as opt
+import preferences
 import screens
 from errors import DataError, http_error, live_error
 
@@ -68,8 +69,14 @@ BASE_PRICES.update({k: v for k, v in screens.MOCK_BASES.items() if k not in BASE
 
 MOCK = "MOCK"  # code de source des données simulées
 MOCK_NEWS = 8  # nombre de titres d'actualité simulés
-PERIOD_DAYS = {"1d": 1, "5d": 5, "1mo": 31, "3mo": 92, "6mo": 183, "ytd": 0, "1y": 365, "2y": 730, "5y": 1826, "max": 3650}
+PERIOD_DAYS = {"1d": 1, "5d": 5, "1mo": 31, "3mo": 92, "6mo": 183, "ytd": 0, "1y": 365, "2y": 730,
+               "5y": 1826, "10y": 3652, "max": 7300, "60d": 60}
 INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"}  # ceux de Yahoo
+# Historique qui précède la période affichée, pour calculer les indicateurs dès la première bougie.
+WARMUP_MAX = 1000  # bougies
+CANDLE_DAYS = {"5m": 1 / 78, "30m": 1 / 13, "1d": 1, "1wk": 5, "1mo": 21}  # en jours de bourse
+INTRADAY_PERIODS = ["1d", "5d", "1mo", "60d"]  # Yahoo ne garde que 60 jours de bougies de 5 et 30 minutes
+DAILY_PERIODS = ["1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "max"]
 # Indices américains dont Yahoo publie les options.
 INDEX_OPTIONS = {"^SPX", "^XSP", "^NDX", "^RUT", "^VIX"}
 
@@ -115,43 +122,60 @@ def _vol(symbol: str) -> float:
     return 0.019
 
 
+def _intraday(interval: str) -> bool:
+    return interval.endswith("m") or interval.endswith("h")
+
+
+def _span_days(period: str) -> int:
+    return PERIOD_DAYS.get(period, 365) or datetime.now().timetuple().tm_yday
+
+
 class MockProvider:
     source = MOCK
 
     def history(self, symbol: str, period: str, interval: str) -> list[dict]:
-        intraday = interval.endswith("m") or interval.endswith("h")
-        step = timedelta(minutes=int(interval[:-1]) if interval.endswith("m") else 60) if intraday else timedelta(days=1)
-        days = PERIOD_DAYS.get(period, 365) or (datetime.now().timetuple().tm_yday)
-        n = int(days * (390 / (step.total_seconds() / 60)) / 1) if intraday else int(days * 252 / 365)
-        n = max(20, min(n, 2000))
-        rng = random.Random(_seed(symbol, period, interval))
-        vol = _vol(symbol) * (math.sqrt(step.total_seconds() / 86400) if intraday else 1)
-        # Marche aléatoire construite à rebours depuis le prix courant.
+        intraday, always_open = _intraday(interval), symbol.endswith(("-USD", "=X"))
+        days = _span_days(period)
+        if intraday:
+            minutes = int(interval[:-1]) if interval.endswith("m") else 60
+            step, n = timedelta(minutes=minutes), int(days * (1440 if always_open else 390) / minutes)
+        else:
+            step = {"1wk": timedelta(days=7), "1mo": timedelta(days=30.44), "3mo": timedelta(days=91.3)}.get(interval, timedelta(days=1))
+            n = int(days * 252 / 365) if step.days == 1 else int(days / step.days)
+        n = max(20, min(n, 9000))
+        vol = _vol(symbol) * math.sqrt(step.total_seconds() / 86400)
+        # Marche aléatoire construite à rebours depuis le prix courant. Le tirage ne dépend pas de la période :
+        # une période plus longue ajoute des bougies plus anciennes sans changer les autres.
+        walk, shape = random.Random(_seed(symbol, interval)), random.Random(_seed(symbol, interval, "bougies"))
         closes = [self._last(symbol)]
-        for _ in range(n - 1):
-            closes.append(closes[-1] / math.exp(rng.gauss(0.0003, vol)))
-        closes.reverse()
-        out = []
-        t = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-        times: list[datetime] = []
-        while len(times) < n:
-            if intraday or t.weekday() < 5 or symbol.endswith("-USD"):
-                times.append(t)
-            t -= step
-        times.reverse()
-        prev = closes[0]
+        for _ in range(n):
+            closes.append(closes[-1] / math.exp(walk.gauss(0.0003, vol)))
+        t = datetime.now(timezone.utc)
+        if intraday:
+            t = datetime.fromtimestamp(t.timestamp() // step.total_seconds() * step.total_seconds(), timezone.utc)
+
+        def closed(at: datetime) -> bool:
+            """Week-end, ou hors séance de New York (en heure d'hiver)."""
+            if symbol.endswith("-USD") or step.days > 1:
+                return False
+            return at.weekday() >= 5 or (intraday and not always_open and not 870 <= at.hour * 60 + at.minute < 1260)
+
         base_volume = 5e6 if not symbol.startswith("^") else 2e9
-        for ts, c in zip(times, closes):
-            o = prev * math.exp(rng.gauss(0, vol / 3))
-            h = max(o, c) * (1 + abs(rng.gauss(0, vol / 2)))
-            low = min(o, c) * (1 - abs(rng.gauss(0, vol / 2)))
+        out = []
+        for c, prev in zip(closes, closes[1:]):
+            while closed(t):
+                t -= step
+            o = prev * math.exp(shape.gauss(0, vol / 3))
+            h = max(o, c) * (1 + abs(shape.gauss(0, vol / 2)))
+            low = min(o, c) * (1 - abs(shape.gauss(0, vol / 2)))
+            volume = int(base_volume * shape.uniform(0.5, 1.8))
             out.append({
-                "time": int(ts.timestamp()) if intraday else ts.strftime("%Y-%m-%d"),
+                "time": int(t.timestamp()) if intraday else t.strftime("%Y-%m-%d"), "day": t.strftime("%Y-%m-%d"),
                 "open": round(o, 4), "high": round(h, 4), "low": round(low, 4), "close": round(c, 4),
-                "volume": int(base_volume * rng.uniform(0.5, 1.8)) if not symbol.endswith("=X") else 0,
+                "volume": volume if not symbol.endswith("=X") else 0,
             })
-            prev = c
-        return out
+            t -= step
+        return out[::-1]
 
     def _last(self, symbol: str) -> float:
         # Petit bruit qui évolue toutes les 15 s pour donner l'impression d'un flux en direct.
@@ -265,13 +289,14 @@ class LiveProvider:
         df = self.yf.Ticker(symbol).history(period=period, interval=interval, auto_adjust=False)
         if df.empty:
             raise DataError("no_data", symbol=symbol)
-        intraday = interval.endswith("m") or interval.endswith("h")
+        intraday = _intraday(interval)
         out = []
         for ts, row in df.iterrows():
             if any(math.isnan(row[k]) for k in ("Open", "High", "Low", "Close")):
                 continue
             out.append({
                 "time": int(ts.timestamp()) if intraday else ts.strftime("%Y-%m-%d"),
+                "day": ts.strftime("%Y-%m-%d"),  # jour de bourse, dans le fuseau de la place
                 "open": float(row["Open"]), "high": float(row["High"]),
                 "low": float(row["Low"]), "close": float(row["Close"]),
                 "volume": int(row["Volume"]) if not math.isnan(row["Volume"]) else 0,
@@ -512,7 +537,23 @@ def status() -> dict:
 def me(request: Request) -> dict:
     """Personne connectée ; null quand il n'y a pas de comptes (en local, ou avec le mot de passe commun)."""
     user = request.scope.get("session", {}).get("user")
-    return {"user": {"email": user["email"]} if user else None}
+    if not user:
+        return {"user": None}
+    # Nom et photo manquent si Auth0 n'en donne pas, ou si la session date d'avant leur ajout.
+    # Préférences : null si la base ne répond pas, à ne pas confondre avec « rien d'enregistré ».
+    saved = preferences.store.read(user["id"]) if preferences.store else None
+    return {"user": {"email": user["email"], "name": user.get("name"), "picture": user.get("picture"),
+                     "preferences": saved and saved.model_dump()}}
+
+
+@app.patch("/api/me/preferences", status_code=204)
+def save_preferences(request: Request, changes: preferences.Preferences) -> None:
+    """Enregistre les choix de la personne connectée, et d'elle seule : son identifiant vient de sa session."""
+    user = request.scope.get("session", {}).get("user")
+    if not user:
+        raise http_error(401, "signed_out")
+    if not preferences.store or not preferences.store.write(user["id"], changes):
+        raise http_error(503, "preferences_not_saved")
 
 
 @app.get("/api/quotes")
@@ -531,12 +572,45 @@ def markets() -> dict:
     return {"source": src, "groups": groups}
 
 
+def _longer_period(period: str, interval: str, warmup: int) -> str:
+    """Plus petite période de Yahoo qui contient `period` et, si possible, `warmup` bougies de plus."""
+    if warmup <= 0 or period == "max" or interval not in CANDLE_DAYS:
+        return period
+    days = _span_days(period)
+    # Jours de bourse → jours calendaires, avec une marge pour les jours fériés.
+    needed = days + warmup * CANDLE_DAYS[interval] * 365 / 252 + 5
+    choices = INTRADAY_PERIODS if _intraday(interval) else DAILY_PERIODS
+    longer = [p for p in choices if PERIOD_DAYS[p] >= days]
+    return next((p for p in longer if PERIOD_DAYS[p] >= needed), longer[-1] if longer else period)
+
+
+def _first_day(period: str, days: list[str]) -> str:
+    """Premier jour de `period`, parmi les jours de bourse téléchargés (du plus ancien au plus récent)."""
+    if period in ("1d", "5d"):
+        return days[-int(period[0]):][0]
+    if period == "max":
+        return days[0]
+    return (date.today() - timedelta(days=_span_days(period))).isoformat()
+
+
 @app.get("/api/history")
-def history(symbol: str, period: str = "1y", interval: str = "1d") -> dict:
+def history(symbol: str, period: str = "1y", interval: str = "1d",
+            warmup: Annotated[int, Query(ge=0, le=WARMUP_MAX)] = 0) -> dict:
+    """Bougies de la période, précédées si possible de `warmup` bougies. `start` : première bougie de la période.
+    `sessions` : première bougie de chaque jour de bourse, pour les bougies de moins d'un jour."""
     symbol = symbol.upper()
     _check_range(period, interval)
-    data, src = cached(f"h:{symbol}:{period}:{interval}", 60, lambda: fetch("history", symbol, period, interval))
-    return {"source": src, "symbol": symbol, "candles": data}
+    longer = _longer_period(period, interval, warmup)
+    data, src = cached(f"h:{symbol}:{longer}:{interval}", 60, lambda: fetch("history", symbol, longer, interval))
+    opening: dict[str, Any] = {}  # jour de bourse → heure de sa première bougie
+    for c in data:
+        opening.setdefault(c["day"], c["time"])
+    first = _first_day(period, list(opening)) if longer != period and opening else ""
+    start = next((i for i, c in enumerate(data) if c["day"] >= first), 0)
+    kept = data[max(0, start - warmup):]
+    return {"source": src, "symbol": symbol, "start": data[start]["time"] if data else None,
+            "sessions": [t for t in opening.values() if t >= kept[0]["time"]] if _intraday(interval) else [],
+            "candles": [{k: v for k, v in c.items() if k != "day"} for c in kept]}
 
 
 @app.get("/api/profile")
