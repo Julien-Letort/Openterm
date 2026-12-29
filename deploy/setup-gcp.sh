@@ -67,7 +67,7 @@ fi
 MANAGEMENT="auth0-management-secret"
 management=false
 if [ "$WORKFLOW" = deploy.yml ]; then
-  step "Optional secret: $MANAGEMENT, so that people can delete their account"
+  step "Optional secret: $MANAGEMENT, so that people can change or delete their account"
   if [ -n "$(gc secrets versions list "$MANAGEMENT" --filter=state=ENABLED --format='value(name)' 2>/dev/null || true)" ]; then
     management=true
   else
@@ -147,5 +147,5 @@ Done. In $WORKFLOW_PATH, set PROJECT to $PROJECT and PROJECT_NUMBER to (not a se
 DONE
 if [ "$management" = true ]; then
   echo
-  echo "To turn on account deletion, set AUTH0_MANAGEMENT_CLIENT_ID in the same file."
+  echo "To turn on account management, set AUTH0_MANAGEMENT_CLIENT_ID in the same file."
 fi

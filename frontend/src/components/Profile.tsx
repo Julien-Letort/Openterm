@@ -4,12 +4,20 @@ import { errorText } from '../errors'
 import { leavePage } from '../hooks'
 import { t, type Lang } from '../i18n'
 import { chooseLang } from '../preferences'
+import { AccountDetails } from './AccountDetails'
 import { Avatar } from './Avatar'
 import { DeleteAccount } from './DeleteAccount'
 import { LanguageMenu } from './LanguageMenu'
 
+interface Props {
+  user: Account
+  /** Changements déjà enregistrés par le serveur, à montrer partout. */
+  onEdited: (changes: Partial<Account>) => void
+  onDeleted: () => void
+}
+
 /** Page du profil (« #profile »), à la place des panneaux. Chaque groupe de réglages est une « section ». */
-export function Profile({ user, onDeleted }: { user: Account; onDeleted: () => void }) {
+export function Profile({ user, onEdited, onDeleted }: Props) {
   const title = useRef<HTMLHeadingElement>(null)
   const [error, setError] = useState<Error | null>(null)
   useEffect(() => title.current?.focus(), [])
@@ -29,16 +37,7 @@ export function Profile({ user, onDeleted }: { user: Account; onDeleted: () => v
         </header>
         <section>
           <h2>{t('account.section')}</h2>
-          <dl>
-            {user.name && (
-              <>
-                <dt>{t('account.name')}</dt>
-                <dd>{user.name}</dd>
-              </>
-            )}
-            <dt>{t('account.email')}</dt>
-            <dd>{user.email}</dd>
-          </dl>
+          <AccountDetails user={user} onEdited={onEdited} />
           <a className="page-action" href="/auth/logout">{t('account.sign_out')}</a>
         </section>
         <section>

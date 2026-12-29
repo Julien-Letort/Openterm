@@ -26,7 +26,7 @@ export function DeleteAccount({ user, onDeleted }: { user: Account; onDeleted: (
       {user.deletable && <p>{t('delete.effect')}</p>}
       {user.deletable && !confirmed && (
         <>
-          <p>{t('delete.sign_in_first')}</p>
+          <p>{t('account.sign_in_first')}</p>
           <a className="page-action" href={`/auth/login?confirm=1&lang=${getLang()}`}>{t('account.sign_in_again')}</a>
         </>
       )}

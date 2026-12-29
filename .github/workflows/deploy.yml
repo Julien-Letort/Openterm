@@ -22,7 +22,7 @@ env:
   DOMAIN: tradingdata.fr  # connected once by deploy/setup-domain.sh
   AUTH0_DOMAIN: login.tradingdata.fr  # custom domain of the Auth0 tenant tradingdatafr.eu.auth0.com
   AUTH0_CLIENT_ID: cDETQczsg5L4RDNExQH1jfmpUgWOyZa5  # shown by Auth0 in the application's settings, not a secret
-  # Optional, for account deletion: a separate Auth0 application, see "Account management" in the README. Empty: not offered.
+  # Optional, to change or delete one's account: a separate Auth0 application, see "Account management" in the README. Empty: not offered.
   AUTH0_MANAGEMENT_DOMAIN: tradingdatafr.eu.auth0.com  # the tenant's own address, not the custom domain
   AUTH0_MANAGEMENT_CLIENT_ID: ""  # not a secret; run deploy/setup-gcp.sh before filling it in
 

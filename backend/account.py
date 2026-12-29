@@ -1,6 +1,10 @@
-"""Suppression d'un compte : ses données dans Firestore, puis la personne chez Auth0.
+"""Gestion d'un compte : changer le nom, l'adresse ou le mot de passe, et supprimer le compte.
 
-Ordre, choisi pour qu'une panne au milieu se rattrape en recommençant :
+Les mots de passe restent chez Auth0, qui envoie un lien pour en choisir un autre. Changer l'adresse la remplace aussitôt
+chez Auth0, qui envoie un lien de confirmation à la nouvelle : sans confirmation, la prochaine connexion est refusée
+(auth.py). Un compte Google n'a rien de tout cela ici : son nom et son adresse viennent de Google à chaque connexion.
+
+Suppression : les données dans Firestore, puis la personne chez Auth0. Ordre, choisi pour qu'une panne au milieu se rattrape en recommençant :
 1. noter la suppression : dès lors, les sessions déjà ouvertes, même sur un autre appareil, ne peuvent plus rien écrire ;
 2. effacer les données ;
 3. supprimer la personne chez Auth0. En dernier : sans ce compte, elle ne pourrait plus se connecter pour recommencer ;
@@ -35,7 +39,7 @@ import httpx2
 import auth
 import preferences
 
-MANAGEMENT_SCOPES = ("delete:users",)
+MANAGEMENT_SCOPES = ("delete:users", "update:users")
 SECONDS = 15  # par appel à Auth0, ou par lot effacé dans Firestore
 BATCH = 400  # Firestore accepte 500 écritures à la fois
 
@@ -46,12 +50,37 @@ class Failed(Exception):
     """L'opération n'a pas abouti, ou on ne sait pas si elle a abouti."""
 
 
+class Refused(Exception):
+    """Auth0 a compris la demande et ne l'accepte pas."""
+
+
+class Passwords:
+    """Demande à Auth0 d'envoyer un lien pour changer de mot de passe, comme « Mot de passe oublié » sur sa page. Sans
+    secret : cette adresse est publique. `connection` est la base de comptes d'Auth0 (Authentication → Database)."""
+
+    def __init__(self, domain: str, client_id: str, connection: str, **client_kwargs: Any) -> None:
+        self.url = f"https://{domain}/dbconnections/change_password"
+        self.body = {"client_id": client_id, "connection": connection}
+        self.client_kwargs = client_kwargs
+
+    def send_link(self, email: str) -> None:
+        try:
+            with httpx2.Client(timeout=SECONDS, **self.client_kwargs) as client:
+                response = client.post(self.url, json={**self.body, "email": email})
+        except Exception as exc:
+            raise Failed(type(exc).__name__) from None
+        if response.status_code != 200:
+            raise Failed(f"HTTP {response.status_code}")
+
+
 class Management:
     """Management API d'Auth0. `domain` est l'adresse d'origine du tenant (*.auth0.com), pas le domaine personnalisé : elle
     sert d'identifiant à l'API, et un jeton n'est accepté que sur le domaine qui l'a donné."""
 
-    def __init__(self, domain: str, client_id: str, client_secret: str, **client_kwargs: Any) -> None:
+    def __init__(self, domain: str, client_id: str, client_secret: str, sign_in_client: str = "",
+                 **client_kwargs: Any) -> None:
         self.url = f"https://{domain}"
+        self.sign_in_client = sign_in_client
         self.credentials = {"grant_type": "client_credentials", "client_id": client_id, "client_secret": client_secret,
                             "audience": f"{self.url}/api/v2/"}
         self.client_kwargs = client_kwargs
@@ -74,6 +103,19 @@ class Management:
 
     def delete(self, user_id: str) -> None:
         self._user("DELETE", user_id, (204, 404))  # 404 : déjà supprimé, lors d'un premier essai
+
+    def rename(self, user_id: str, name: str) -> None:
+        self._user("PATCH", user_id, (200,), json={"name": name})
+
+    def change_email(self, user_id: str, email: str) -> None:
+        """Remplace l'adresse, à confirmer, et fait envoyer le lien de confirmation. Auth0 présente ce
+        message au nom de l'application donnée : celle où la personne se connecte."""
+        body = {"email": email, "email_verified": False, "verify_email": True}
+        if self.sign_in_client:
+            body["client_id"] = self.sign_in_client
+        status = self._user("PATCH", user_id, (200, 400, 409), json=body)
+        if status != 200:  # déjà prise par un autre compte, par exemple
+            raise Refused
 
 
 class Data:
@@ -125,10 +167,17 @@ def _management() -> Management | None:
     if not (domain and client_id and secret):
         raise RuntimeError("AUTH0_MANAGEMENT_DOMAIN, AUTH0_MANAGEMENT_CLIENT_ID et AUTH0_MANAGEMENT_CLIENT_SECRET "
                            "vont ensemble : il en manque.")
-    return Management(domain, client_id, secret)
+    return Management(domain, client_id, secret, os.environ.get("AUTH0_CLIENT_ID", "").strip())
+
+
+def _passwords() -> Passwords | None:
+    domain, client_id = (os.environ.get(f"AUTH0_{name}", "").strip() for name in ("DOMAIN", "CLIENT_ID"))
+    connection = os.environ.get("AUTH0_CONNECTION", "").strip() or "Username-Password-Authentication"
+    return Passwords(domain, client_id, connection) if domain and client_id else None
 
 
 management = _management()
+passwords = _passwords()
 data = Data(preferences.store) if preferences.store else None
 _erasers: list[Callable[[str], None]] = []
 
@@ -137,6 +186,15 @@ def erases(function: Callable[[str], None]) -> Callable[[str], None]:
     """Déclare une fonction qui efface les données d'une personne rangées hors de users/{identifiant}."""
     _erasers.append(function)
     return function
+
+
+def has_password(user: Mapping[str, Any]) -> bool:
+    """Compte créé avec une adresse et un mot de passe. « google-oauth2|… » vient de Google."""
+    return user["id"].startswith("auth0|")
+
+
+def can_edit(user: Mapping[str, Any]) -> bool:
+    return bool(management) and has_password(user)
 
 
 def can_delete() -> bool:

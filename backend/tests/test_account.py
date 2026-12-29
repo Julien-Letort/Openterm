@@ -1,7 +1,8 @@
-"""Suppression d'un compte, avec un faux Auth0 (connexion et Management API) et une fausse base.
+"""Modification et suppression d'un compte, avec un faux Auth0 (connexion et Management API) et une fausse base.
 
 Le test marqué « emulator » parle à un vrai Firestore local : voir test_preferences.py."""
 
+import json
 import logging
 import os
 import subprocess
@@ -33,6 +34,7 @@ class FakeTenant:
 
     def __init__(self):
         self.users, self.status, self.token_status, self.calls = {USER, "auth0|2", "google-oauth2|3"}, None, 200, []
+        self.changes = []
 
     def reply(self, request):
         assert request.url.host == TENANT
@@ -49,6 +51,10 @@ class FakeTenant:
             raise httpx2.ReadTimeout(f"{request.url}")
         if self.status:
             return httpx2.Response(self.status, json={"message": f"{request.url}"})
+        if request.method == "PATCH":
+            self.changes.append((unquote(user), json.loads(request.content)))
+            return httpx2.Response(200, json={})
+        assert request.method == "DELETE"
         self.users.discard(unquote(user))
         return httpx2.Response(204)
 
@@ -78,7 +84,7 @@ class FakeData:
 def tenant(monkeypatch):
     fake = FakeTenant()
     monkeypatch.setattr(account, "management",
-                        account.Management(TENANT, "m2m", "m2m-secret", transport=httpx2.MockTransport(fake.reply)))
+                        account.Management(TENANT, "m2m", "m2m-secret", "client", transport=httpx2.MockTransport(fake.reply)))
     return fake
 
 
@@ -315,6 +321,143 @@ def test_previews_never_get_the_management_credentials():
     """Le tenant Auth0 est commun : le code d'une pull request pourrait supprimer les comptes de production."""
     workflow = (BACKEND.parent / ".github" / "workflows" / "preview.yml").read_text(encoding="utf-8")
     assert "MANAGEMENT" not in workflow and "management" not in workflow
+
+
+@pytest.fixture
+def mailer(monkeypatch):
+    """Adresse publique d'Auth0 qui envoie le lien de changement de mot de passe."""
+    fake = SimpleNamespace(sent=[], status=200)
+
+    def reply(request):
+        assert str(request.url) == "https://login.example.com/dbconnections/change_password"
+        fake.sent.append(json.loads(request.content))
+        return httpx2.Response(fake.status, text="We've just sent you an email to reset your password.")
+
+    monkeypatch.setattr(account, "passwords",
+                        account.Passwords("login.example.com", "client", "Base", transport=httpx2.MockTransport(reply)))
+    return fake
+
+
+NAME, EMAIL, PASSWORD = "/api/me/name", "/api/me/email", "/api/me/password"
+
+
+def me(client):  # noqa: F811
+    return client.get("/api/me").json()["user"]
+
+
+def test_changing_the_name(client, auth0, tenant):  # noqa: F811
+    sign_in(client, auth0)
+    assert me(client)["editable"] is True
+    assert client.put(NAME, json={"name": "  Zoë 李 "}).status_code == 204
+    assert tenant.changes == [(USER, {"name": "Zoë 李"})] and me(client)["name"] == "Zoë 李"
+
+
+@pytest.mark.parametrize("name", ["", "  ", "x" * 101, "a\nb", "<b>x</b>", "http://example.com", "a@b", None, 3])
+def test_bad_names_are_refused(client, auth0, tenant, name):  # noqa: F811
+    sign_in(client, auth0)
+    assert client.put(NAME, json={"name": name}).status_code == 422
+    assert not tenant.calls and me(client)["name"] is None
+
+
+def test_changing_the_address(client, auth0, tenant):  # noqa: F811
+    sign_in(client, auth0)
+    assert code(client.put(EMAIL, json={"email": "new@example.com"})) == (403, "confirm_identity") and not tenant.calls
+    confirm(client, auth0)
+    assert client.put(EMAIL, json={"email": " New@Example.com "}).status_code == 204
+    # Jamais déclarée confirmée par nous : c'est le lien envoyé par Auth0 qui le fait.
+    assert tenant.changes == [(USER, {"email": "new@example.com", "email_verified": False, "verify_email": True,
+                                      "client_id": "client"})]
+    assert me(client)["email"] == "new@example.com" and me(client)["unconfirmed"] is True
+
+
+def test_an_unconfirmed_address_cannot_sign_in_but_can_be_corrected(client, auth0, tenant, mailer):  # noqa: F811
+    sign_in(client, auth0)
+    confirm(client, auth0)
+    client.put(EMAIL, json={"email": "typo@example.com"})
+    assert code(client.post(PASSWORD)) == (409, "email_unconfirmed") and not mailer.sent
+    auth0.claims = {"email": "typo@example.com", "email_verified": False}
+    _, response = confirm(client, auth0)
+    assert response.status_code == 302 and me(client)["unconfirmed"] is True and me(client)["confirmed"] is True
+    assert client.put(EMAIL, json={"email": "good@example.com"}).status_code == 204
+
+    other = TestClient(client.app, base_url="https://tradingdata.fr", follow_redirects=False)
+    assert sign_in(other, auth0).status_code == 403 and other.get("/api/me").status_code == 401
+    auth0.claims = {"email": "good@example.com", "email_verified": True}
+    sign_in(other, auth0)
+    assert me(other)["unconfirmed"] is False
+
+
+@pytest.mark.parametrize("email", ["", "x", "a@b", "a b@example.com", "a@example.com,b@example.com", "a@b.c@d.e",
+                                   "x" * 250 + "@example.com", "<a@example.com>", None])
+def test_bad_addresses_are_refused(client, auth0, tenant, email):  # noqa: F811
+    sign_in(client, auth0)
+    confirm(client, auth0)
+    assert client.put(EMAIL, json={"email": email}).status_code == 422 and not tenant.calls
+
+
+@pytest.mark.parametrize("status, expected", [(400, (409, "email_refused")), (409, (409, "email_refused")),
+                                              (403, (503, "account_not_changed")), ("down", (503, "account_not_changed"))])
+def test_a_change_refused_by_auth0_is_not_shown_as_done(client, auth0, tenant, status, expected, caplog):  # noqa: F811
+    sign_in(client, auth0)
+    confirm(client, auth0)
+    before, tenant.status = me(client), status
+    with caplog.at_level(logging.INFO, "uvicorn.error"):
+        assert code(client.put(EMAIL, json={"email": "new@example.com"})) == expected
+        assert code(client.put(NAME, json={"name": "Ada"})) == (503, "account_not_changed")
+    assert me(client) == before and "new@" not in caplog.text and "auth0" not in caplog.text
+
+
+def test_the_current_address_is_not_a_change(client, auth0, tenant):  # noqa: F811
+    sign_in(client, auth0)
+    confirm(client, auth0)
+    assert code(client.put(EMAIL, json={"email": "ADA@example.com"})) == (409, "email_refused") and not tenant.calls
+
+
+def test_the_password_link_goes_to_the_address_of_the_account(client, auth0, mailer):  # noqa: F811
+    sign_in(client, auth0)  # possible sans la Management API
+    assert client.post(f"{PASSWORD}?email=eve@example.com", json={"email": "eve@example.com"}).status_code == 204
+    assert mailer.sent == [{"client_id": "client", "connection": "Base", "email": "ada@example.com"}]
+    mailer.status = 429
+    assert code(client.post(PASSWORD)) == (503, "password_link_failed")
+
+
+def test_google_accounts_are_managed_by_google(client, auth0, tenant, mailer):  # noqa: F811
+    auth0.claims = {"sub": "google-oauth2|3"}
+    sign_in(client, auth0)
+    confirm(client, auth0)
+    assert me(client)["password"] is False and me(client)["editable"] is False
+    for response in (client.put(NAME, json={"name": "Ada"}), client.put(EMAIL, json={"email": "new@example.com"}),
+                     client.post(PASSWORD)):
+        assert code(response) == (403, "account_not_editable")
+    assert not tenant.calls and not mailer.sent
+
+
+def test_nobody_can_change_someone_else(client, auth0, tenant, mailer):  # noqa: F811
+    for response in (client.put(NAME, json={"name": "Eve"}), client.put(EMAIL, json={"email": "eve@example.com"}),
+                     client.post(PASSWORD)):
+        assert code(response) == (401, "signed_out")
+    sign_in(client, auth0)
+    confirm(client, auth0)
+    for key in ("id", "user_id", "sub"):
+        assert client.put(NAME, json={"name": "Eve", key: "auth0|2"}).status_code == 422
+        assert client.put(EMAIL, json={"email": "eve@example.com", key: "auth0|2"}).status_code == 422
+        assert client.put(f"{NAME}?{key}=auth0|2", json={"name": "Eve"}).status_code == 204
+    assert {user for user, _ in tenant.changes} == {USER}
+
+
+def test_a_deleted_account_cannot_be_changed(client, auth0, tenant, data, mailer):  # noqa: F811
+    for call in (lambda: client.put(NAME, json={"name": "Ada"}), lambda: client.post(PASSWORD)):
+        sign_in(client, auth0)
+        data.mark(USER)
+        assert call().status_code == 401
+    assert not tenant.calls and not mailer.sent
+
+
+def test_not_editable_without_the_management_api(client, auth0, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(account, "management", None)
+    sign_in(client, auth0)
+    assert me(client)["editable"] is False and me(client)["password"] is True
+    assert code(client.put(NAME, json={"name": "Ada"})) == (403, "account_not_editable")
 
 
 @emulator

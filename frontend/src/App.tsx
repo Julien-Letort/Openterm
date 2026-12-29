@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, MOCK } from './api'
+import { api, MOCK, type Account } from './api'
 import { MAX_COMPARE, parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
 import { AccountMenu } from './components/AccountMenu'
 import { CommandBar } from './components/CommandBar'
@@ -90,8 +90,10 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
   const now = useClock()
   const { data: me } = usePolling(api.me, 0, [])
   const page = usePage()
-  const accounts = !!me?.user
-  const profile = page === 'profile' ? me?.user : null
+  const [edited, setEdited] = useState<Partial<Account>>({}) // nom ou adresse changés depuis l'ouverture
+  const user = me?.user ? { ...me.user, ...edited } : null
+  const accounts = !!user
+  const profile = page === 'profile' ? user : null
 
   useEffect(() => localStorage.setItem(WL_KEY, JSON.stringify(watchlist)), [watchlist])
 
@@ -471,7 +473,7 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
         <span className={`src ${src === MOCK ? 'mock' : 'live'}`} title={t('app.data_source')}>
           {src ? sourceName(src) : '…'}
         </span>
-        {me?.user && <AccountMenu user={me.user} onProfile={() => setPhoneMenu(false)} />}
+        {user && <AccountMenu user={user} onProfile={() => setPhoneMenu(false)} />}
       </div>
 
       {phone ? (
@@ -517,7 +519,7 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
         </div>
       )}
 
-      {profile && <Profile user={profile} onDeleted={onDeleted} />}
+      {profile && <Profile user={profile} onDeleted={onDeleted} onEdited={(changes) => setEdited((e) => ({ ...e, ...changes }))} />}
       {help && <Help onClose={() => setHelp(false)} />}
       <TouchTips />
     </div>

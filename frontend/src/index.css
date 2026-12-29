@@ -740,6 +740,32 @@ a:hover {
   flex: none;
   margin: 3px 0 0;
 }
+.page-note {
+  color: var(--amber);
+}
+.page [aria-live]:empty,
+.page [role='alert']:empty {
+  margin: 0;
+}
+.page-form {
+  margin-bottom: 16px;
+}
+.page-form label {
+  display: block;
+  margin-bottom: 12px;
+}
+.page-form input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 360px;
+  margin-top: 4px;
+  padding: 6px 8px;
+  color: inherit;
+  font: inherit;
+  background: var(--bg);
+  border: 1px solid #444;
+}
 .page-done {
   padding-top: 80px;
 }

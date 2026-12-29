@@ -111,6 +111,12 @@ export interface Account {
   deletable?: boolean
   /** La personne vient de s'identifier à nouveau, comme les opérations sensibles le demandent. */
   confirmed?: boolean
+  /** Compte avec un mot de passe ; faux pour un compte Google. */
+  password?: boolean
+  /** Le nom et l'adresse peuvent être changés ici. */
+  editable?: boolean
+  /** Nouvelle adresse, pas encore confirmée. */
+  unconfirmed?: boolean
 }
 
 /** null : rien d'enregistré. Une liste vide est un choix. */
@@ -125,13 +131,16 @@ export interface SavedLayout {
   items: { i: string; x: number; y: number; w: number; h: number }[]
 }
 
+const send = (path: string, method: string, body: object) =>
+  request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
 export const api = {
   me: () => get<{ user: Account | null }>('/api/me'),
   deleteAccount: () => request('/api/me', { method: 'DELETE' }),
-  savePreferences: (changes: Partial<Preferences>) =>
-    request('/api/me/preferences', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
-    }),
+  changeName: (name: string) => send('/api/me/name', 'PUT', { name }),
+  changeEmail: (email: string) => send('/api/me/email', 'PUT', { email }),
+  sendPasswordLink: () => request('/api/me/password', { method: 'POST' }),
+  savePreferences: (changes: Partial<Preferences>) => send('/api/me/preferences', 'PATCH', changes),
   quotes: (symbols: string[]) => get<Sourced<Quote[]>>(`/api/quotes?symbols=${q(symbols.join(','))}`),
   markets: () => get<{ source: string; groups: MarketGroup[] }>('/api/markets'),
   history: (symbol: string, period: string, interval: string, warmup: number) =>

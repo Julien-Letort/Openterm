@@ -20,8 +20,10 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Callable
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 import account
+import auth
 import macro
 import options as opt
 import preferences
@@ -549,7 +551,9 @@ def me(request: Request) -> dict:
         raise http_error(401, "signed_out")
     return {"user": {"email": user["email"], "name": user.get("name"), "picture": user.get("picture"),
                      "preferences": saved and saved.model_dump(),
-                     "deletable": account.can_delete(), "confirmed": account.recently_confirmed(session)}}
+                     "deletable": account.can_delete(), "confirmed": account.recently_confirmed(session),
+                     "password": account.has_password(user), "editable": account.can_edit(user),
+                     "unconfirmed": user.get("unconfirmed", False)}}
 
 
 def signed_in(request: Request) -> dict:
@@ -578,6 +582,72 @@ def delete_account(request: Request) -> None:
     except account.Failed:
         raise http_error(503, "deletion_failed") from None
     session.clear()
+
+
+class NewName(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Auth0 peut écrire ce nom dans ses messages : pas de quoi y glisser un lien ou une balise.
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=auth.NAME_CHARS,
+                                           pattern=r"^[^<>@:/\\\x00-\x1f\x7f]+$")]
+
+
+class NewEmail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Auth0 vérifie mieux : ceci n'écarte que les fautes de frappe évidentes.
+    email: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254,
+                                            pattern=r"^[^\s@<>,;:\"]+@[^\s@<>,;:\"]+\.[^\s@<>,;:\".]+$")]
+
+
+def editable(request: Request) -> dict:
+    user = signed_in(request)
+    if not account.can_edit(user):
+        raise http_error(403, "account_not_editable")
+    return user
+
+
+@app.put("/api/me/name", status_code=204)
+def change_name(request: Request, new: NewName) -> None:
+    user = editable(request)
+    try:
+        account.management.rename(user["id"], new.name)
+    except account.Failed as exc:
+        account.log.error("Nom non modifié : %s", exc)
+        raise http_error(503, "account_not_changed") from None
+    request.session["user"] = {**user, "name": new.name}
+
+
+@app.put("/api/me/email", status_code=204)
+def change_email(request: Request, new: NewEmail) -> None:
+    """Remplace l'adresse et fait envoyer un lien de confirmation. Qui a l'adresse peut changer le mot de passe : comme
+    pour la suppression, il faut s'être identifié depuis peu."""
+    user = editable(request)
+    if not account.recently_confirmed(request.session):
+        raise http_error(403, "confirm_identity")
+    if new.email == user["email"].lower():
+        raise http_error(409, "email_refused")
+    try:
+        account.management.change_email(user["id"], new.email)
+    except account.Refused:
+        raise http_error(409, "email_refused") from None
+    except account.Failed as exc:
+        account.log.error("Adresse non modifiée : %s", exc)
+        raise http_error(503, "account_not_changed") from None
+    request.session["user"] = {**user, "email": new.email, "unconfirmed": True}
+
+
+@app.post("/api/me/password", status_code=204)
+def password_link(request: Request) -> None:
+    """Fait envoyer un lien pour changer de mot de passe, à l'adresse du compte et à aucune autre."""
+    user = signed_in(request)
+    if not account.passwords or not account.has_password(user):
+        raise http_error(403, "account_not_editable")
+    if user.get("unconfirmed"):  # si elle est mal écrite, une autre personne recevrait le lien
+        raise http_error(409, "email_unconfirmed")
+    try:
+        account.passwords.send_link(user["email"])
+    except account.Failed as exc:
+        account.log.error("Lien de mot de passe non envoyé : %s", exc)
+        raise http_error(503, "password_link_failed") from None
 
 
 @app.patch("/api/me/preferences", status_code=204)
