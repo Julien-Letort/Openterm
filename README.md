@@ -32,7 +32,7 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 | `STDY TREND` | Draw on the chart: `TREND`, `HLINE`, `CHANNEL`, `RECT`, `FIB`, `TEXT` or `MEASURE` |
 | `MC.PA DES` | Company profile (`.PA` Paris, `.DE` Frankfurt, `.AS` Amsterdam, `.L` London) |
 | `TSLA N` / `TOP` | News for the security / general news |
-| `ADD NVDA` / `DEL NVDA` | Watchlist (saved in the browser) |
+| `ADD NVDA` / `DEL NVDA` | Watchlist (saved with your account, or in the browser without one) |
 | `AAPL MSFT 7203.T COMP` | Compare up to 6 securities, in % since the start of the period (`... COMP 5Y`) |
 | `EQ` · F6 | Equities: world indices and S&P 500 sector heatmap |
 | `FX` · F7 | Currencies: cross-rate matrix and major pairs |
@@ -162,7 +162,7 @@ To see who accepted, open Firestore in the Google Cloud console: `users` → acc
 Drag a panel by its title bar and resize it by its edges. A panel cannot leave the screen: if there
 is not enough room, it returns to its position and a message says so. The "DISPOSITION" (layout)
 menu, or `LYT`, lets you load a template, save your own layouts, hide panels and lock the screen.
-Everything is kept in the browser.
+Everything is kept in the browser. The layouts you save by name are also kept with your account.
 
 ## Phones and tablets
 
@@ -258,13 +258,20 @@ shows the person's Google picture, loaded from Google by the browser, or an icon
 
 ### Preferences
 
-Each person's language is saved with their account and follows them between devices. They change it on the profile page;
-without accounts, the choice stays in the top bar and is only kept in the browser.
+Each person's language, watchlist and saved layouts are kept with their account and follow them between devices. The language
+is chosen on the profile page; without accounts, it stays in the top bar, and everything is only kept in the browser.
+
+- **First time on a device:** what it already has is added to the account: symbols added to the starting watchlist, and layouts
+  whose name is not already taken. After that, the account decides.
+- **Kept per device:** the panels as currently arranged, and the chart's indicators and drawings.
+- **Two devices open at once:** each reads the account when the page opens. The last change to a list replaces the whole
+  list, so reload a page left open before editing it.
 
 - **Storage:** Firestore, in the same Google Cloud project as the app, with one document per person: `users/{Auth0 user ID}`.
   It holds the preferences and a date, no name or email address. `deploy/setup-gcp.sh` creates the database and gives the app access. Previews
   share the dev project's database, separate from production.
-- **If the database does not answer**, the site still works: choices stay in the browser, and the profile page says so.
+- **If the database does not answer**, the site still works: choices stay in the browser, a message says so, and lists are sent again the next time
+  the page opens.
 - **To add a preference**, follow the note at the top of `backend/preferences.py`, and update the privacy policy.
 - **To delete an account**, delete the user in Auth0 *and* their data in the Google Cloud console (Firestore → `(default)` →
   `users` → the document with the same ID): first its `terms` collection, then the document itself. Deleting only the document leaves `terms` behind.
