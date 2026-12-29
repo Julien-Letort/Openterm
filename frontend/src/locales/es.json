@@ -10,6 +10,8 @@
   "account.back": "Volver al terminal",
   "account.name": "Nombre",
   "account.email": "Correo electrónico",
+  "notice.page": "/aviso-legal.html",
+  "notice.title": "Aviso legal",
   "privacy.page": "/privacidad.html",
   "privacy.link": "Privacidad",
   "privacy.title": "Política de privacidad",

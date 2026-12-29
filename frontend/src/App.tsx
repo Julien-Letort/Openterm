@@ -421,6 +421,7 @@ export default function App() {
     <span className="legal">
       <a href={`/terms.${lang}.html`} target="_blank" rel="noopener">{t('app.terms')}</a>
       <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.link')}</a>
+      {phone && <a href={t('notice.page')} target="_blank" rel="noopener">{t('notice.title')}</a>}
     </span>
   )
   const src = source || quote?.source || ''

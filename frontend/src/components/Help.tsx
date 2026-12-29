@@ -47,7 +47,8 @@ export function Help({ onClose }: { onClose: () => void }) {
         </p>
         <p>
           <a href={`/terms.${getLang()}.html`} target="_blank" rel="noopener">{t('help.terms')}</a> ·{' '}
-          <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.title')}</a>
+          <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.title')}</a> ·{' '}
+          <a href={t('notice.page')} target="_blank" rel="noopener">{t('notice.title')}</a>
         </p>
       </div>
     </div>

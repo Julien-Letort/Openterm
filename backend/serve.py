@@ -45,6 +45,7 @@ AUTH0 = [os.environ.get(f"AUTH0_{name}", "").strip() for name in ("DOMAIN", "CLI
 PUBLIC = frozenset({
     "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
     "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
+    "/mentions-legales.html", "/legal-notice.html", "/aviso-legal.html",
     "/logo.svg", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/share.png",
     "/sign-in-logo.png",
     "/manifest.webmanifest", "/home.css",
@@ -71,13 +72,16 @@ a { color: #4aa8ff }
 <img src="/logo.svg" alt="tradingdata.fr" height="24">
 @notice@<h1>Authentification requise</h1>
 <p><a href="@fr@">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a> ·
-<a href="/confidentialite.html">Politique de confidentialité</a></p>
+<a href="/confidentialite.html">Politique de confidentialité</a> ·
+<a href="/mentions-legales.html">Mentions légales</a></p>
 <div lang="en"><h1>Sign-in required</h1>
 <p><a href="@en@">Sign in</a> · <a href="/terms.en.html">Terms of use</a> ·
-<a href="/privacy.html">Privacy policy</a></p></div>
+<a href="/privacy.html">Privacy policy</a> ·
+<a href="/legal-notice.html">Legal notice</a></p></div>
 <div lang="es"><h1>Autenticación necesaria</h1>
 <p><a href="@es@">Iniciar sesión</a> · <a href="/terms.es.html">Condiciones de uso</a> ·
-<a href="/privacidad.html">Política de privacidad</a></p></div>
+<a href="/privacidad.html">Política de privacidad</a> ·
+<a href="/aviso-legal.html">Aviso legal</a></p></div>
 </html>
 """
 
