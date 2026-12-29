@@ -22,10 +22,11 @@ import { Movers } from './components/screens/Movers'
 import { OptionsMonitor } from './components/screens/OptionsMonitor'
 import { VolScreen } from './components/screens/VolScreen'
 import { YieldCurve } from './components/screens/YieldCurve'
+import { errorText } from './errors'
 import { clock } from './format'
 import { leavePage, useClock, usePage, usePolling } from './hooks'
 import { sourceName, t, useLang } from './i18n'
-import { applyPreferences } from './preferences'
+import { applyPreferences, mergeWatchlists, useSynced } from './preferences'
 import { PHONE, TOUCH, useMedia } from './media'
 import { addStudy, loadSettings, saveSettings, DEFAULT_SETTINGS, type ChartSettings } from './ta/settings'
 import type { Tool } from './ta/drawings'
@@ -35,9 +36,12 @@ import {
   hidePanel,
   isPreset,
   loadLayout,
+  mergeLayouts,
   resolveName,
   saveLayout,
   showPanel,
+  toAccount,
+  withSaved,
   type Item,
   type LayoutState,
   type PanelId,
@@ -151,6 +155,18 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
     setMessage({ text, error })
     setTimeout(() => setMessage(null), 4000)
   }
+
+  // Gardées avec le compte. Les panneaux affichés restent propres à chaque écran.
+  const notSaved = (error: Error) => flash(errorText(error), true)
+  useSynced({
+    key: 'watchlist', value: watchlist, initial: DEFAULT_WATCHLIST, account: me?.user?.preferences?.watchlist,
+    merge: (account, device) => mergeWatchlists(account, device, DEFAULT_WATCHLIST),
+    onOpen: setWatchlist, onError: notSaved,
+  })
+  useSynced({
+    key: 'layouts', value: toAccount(layout.saved), initial: [], account: me?.user?.preferences?.layouts,
+    merge: mergeLayouts, onOpen: (layouts) => setLayout((l) => withSaved(l, layouts)), onError: notSaved,
+  })
 
   const topNews = () => {
     setNewsSymbol(null)

@@ -113,8 +113,16 @@ export interface Account {
   confirmed?: boolean
 }
 
+/** null : rien d'enregistré. Une liste vide est un choix. */
 export interface Preferences {
   lang: Lang | null
+  watchlist: string[] | null
+  layouts: SavedLayout[] | null
+}
+
+export interface SavedLayout {
+  name: string
+  items: { i: string; x: number; y: number; w: number; h: number }[]
 }
 
 export const api = {

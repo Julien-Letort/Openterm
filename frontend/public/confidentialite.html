@@ -93,7 +93,7 @@
             <td>30 jours</td>
           </tr>
           <tr>
-            <td>Préférences enregistrées avec votre compte : langue</td>
+            <td>Préférences enregistrées avec votre compte : langue, liste de suivi et dispositions enregistrées</td>
             <td>Appliquer vos choix sur tous vos appareils</td>
             <td>Exécution du contrat : les conditions d'utilisation (art. 6.1.b)</td>
             <td>Jusqu'à la suppression du compte</td>
@@ -116,16 +116,17 @@
     <h2>3. Données gardées dans votre navigateur</h2>
     <p>Le site utilise le stockage local (<code>localStorage</code>) de votre navigateur :</p>
     <ul>
-      <li><code>openterm.watchlist</code> : les symboles de votre liste de suivi ;</li>
+      <li><code>openterm.watchlist</code> : les symboles de votre liste de suivi, enregistrés aussi avec votre compte ;</li>
       <li><code>openterm.chart</code> : le type, l'échelle et les indicateurs du graphique ;</li>
       <li><code>openterm.drawings</code> : vos dessins et vos notes sur les graphiques, par titre ;</li>
-      <li><code>openterm.layout</code> : la disposition des panneaux et celles que vous avez enregistrées ;</li>
-      <li><code>openterm.lang</code> : la langue que vous avez choisie, enregistrée aussi avec votre compte.</li>
+      <li><code>openterm.layout</code> : la disposition des panneaux, et celles que vous avez enregistrées, qui le sont aussi avec votre compte ;</li>
+      <li><code>openterm.lang</code> : la langue que vous avez choisie, enregistrée aussi avec votre compte ;</li>
+      <li><code>openterm.synced.*</code> : si la liste de suivi et les dispositions de cet appareil sont déjà enregistrées avec votre compte.</li>
     </ul>
     <p>
       Ces éléments restent sur votre appareil jusqu'à ce que vous les supprimiez, en effaçant les données de ce
-      site dans les réglages du navigateur. À part la langue, ils ne sont pas enregistrés sur le serveur, mais les symboles suivis
-      lui sont transmis pour obtenir leurs cours. Ils servent uniquement à fournir les fonctions que vous
+      site dans les réglages du navigateur. À part ceux indiqués comme enregistrés avec votre compte, ils ne sont pas conservés sur le
+      serveur. Les symboles consultés ou suivis lui sont transmis pour obtenir leurs cours. Ils servent uniquement à fournir les fonctions que vous
       utilisez : c'est pourquoi aucun bandeau de consentement n'est affiché.
     </p>
 
