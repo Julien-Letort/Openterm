@@ -698,10 +698,10 @@ a:hover {
 .page section:has(.langs) dl {
   align-items: center;
 }
-.page .langs {
+.page :is(.langs, .choices) {
   flex-wrap: wrap;
 }
-.page .langs button {
+.page :is(.langs, .choices) button {
   padding: 4px 10px;
   border: 1px solid #444;
 }

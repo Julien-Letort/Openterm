@@ -1,5 +1,7 @@
 {
   "language.title": "Idioma",
+  "dates.title": "Formato de fecha",
+  "dates.auto": "Según el idioma",
   "app.data_source": "Fuente de los datos",
   "app.disclaimer": "Datos diferidos · a título informativo · no es asesoramiento de inversión",
   "app.terms": "Condiciones",

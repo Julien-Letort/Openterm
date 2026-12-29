@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { api, type Account, type Preferences } from './api'
+import { savedDateFormat, setDateFormat, type DateFormat } from './dates'
 import { isLang, savedLang, setLang, type Lang } from './i18n'
 
 let last: Promise<unknown> = Promise.resolve()
@@ -16,12 +17,21 @@ export function chooseLang(lang: Lang): Promise<unknown> {
   return save({ lang })
 }
 
+/** De même pour le format des dates. */
+export function chooseDateFormat(dates: DateFormat): Promise<unknown> {
+  setDateFormat(dates)
+  return save({ dates })
+}
+
 /** À l'ouverture : le compte décide. S'il n'a encore rien, il reçoit le choix déjà fait sur cet appareil. */
 export function applyPreferences({ preferences }: Account) {
   if (!preferences) return // base de données injoignable : on garde les choix de cet appareil
   const here = savedLang()
   if (preferences.lang) setLang(preferences.lang)
   else if (isLang(here)) chooseLang(here).catch(() => {}) // nouvel essai à la prochaine ouverture
+  const dates = savedDateFormat()
+  if (preferences.dates) setDateFormat(preferences.dates)
+  else if (dates) chooseDateFormat(dates).catch(() => {})
 }
 
 /**

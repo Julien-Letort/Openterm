@@ -494,6 +494,33 @@ test.describe('profil', () => {
     expect(sent).toHaveLength(1)
   })
 
+  test('le format des dates se choisit dans le profil et suit le compte', async ({ page }) => {
+    const sent: unknown[] = []
+    await page.route('**/api/me/preferences', (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    })
+    await signedInAs(page, ADA)
+    await openScreen(page, 'F8')
+    await loaded(page, 'YCRV')
+    const dates = panel(page, 'YCRV').getByText(/^\d{4}-\d{2}-\d{2}$/).first()
+    await expect(dates).toHaveCount(0)
+    await openProfile(page)
+    const choice = (name: string) => page.getByRole('group', { name: 'Format des dates' }).getByRole('button', { name })
+    await expect(choice('Selon la langue')).toHaveAttribute('aria-pressed', 'true')
+    await choice('2026-12-24').click()
+    await expect(choice('2026-12-24')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => sent).toEqual([{ dates: 'ymd' }])
+    await expectFits(page)
+    await page.keyboard.press('Escape')
+    await expect(dates).toBeVisible() // tout de suite, sans recharger
+
+    await signedInAs(page, { ...ADA, preferences: { lang: 'fr', dates: 'mdy' } }) // le compte décide
+    await openProfile(page)
+    await expect(choice('12/24/2026')).toHaveAttribute('aria-pressed', 'true')
+    expect(sent).toHaveLength(1)
+  })
+
   const PASSWORD_ACCOUNT = { ...ADA, password: true, editable: true, confirmed: true }
 
   test('changer le nom, sans que la frappe parte vers la ligne de commande', async ({ page }) => {

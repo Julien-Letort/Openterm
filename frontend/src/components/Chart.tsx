@@ -20,6 +20,7 @@ import { api, type Candle, type Quote } from '../api'
 import { INTERVALS, PERIODS, type Interval, type PeriodKey } from '../commands'
 import { compact, num, pct, price, signed, tone } from '../format'
 import { usePolling } from '../hooks'
+import { chartDateFormat, useDateFormat } from '../dates'
 import { locale, subtitle, t, useLang } from '../i18n'
 import { DOWN, UP } from '../palette'
 import { DrawingLayer } from '../ta/DrawingLayer'
@@ -85,6 +86,7 @@ export function Chart({
   symbol, period, quote, active, onPeriod, onFocus, settings, onSettings, menu, onMenu, tool, onTool,
 }: Props) {
   const lang = useLang()
+  const dates = useDateFormat()
   const box = useRef<HTMLDivElement>(null)
   const [layer] = useState(() => new DrawingLayer())
   const chart = useRef<IChartApi | null>(null)
@@ -213,7 +215,7 @@ export function Chart({
     const axis = (formatter: (v: number) => string, minMove = 10 ** -digits) =>
       ({ priceFormat: { type: 'custom' as const, minMove, formatter } })
     const onPrice = axis(percentOf ? (v) => pct((v / percentOf - 1) * 100) : (v) => num(v, digits))
-    chart.current?.applyOptions({ localization: { locale: locale() } })
+    chart.current?.applyOptions({ localization: { locale: locale(), dateFormat: chartDateFormat() } })
     volume.current?.applyOptions(axis(compact, 1))
     main.current?.applyOptions(onPrice)
     main.current?.priceScale().applyOptions({ mode: scale === 'log' ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal })
@@ -222,7 +224,7 @@ export function Chart({
       const format = STUDIES[s.kind].pane ? axis((v) => num(v, own), 10 ** -own) : onPrice
       plots.current.get(s.id)?.forEach((plot) => plot.applyOptions(format))
     }
-  }, [lang, scale, digits, base, type, shown])
+  }, [lang, dates, scale, digits, base, type, shown])
 
   // Données. Le zoom ne se recale que si l'on change de titre, de période ou de durée des bougies.
   const fitted = useRef('')

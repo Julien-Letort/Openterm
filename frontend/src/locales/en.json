@@ -1,5 +1,7 @@
 {
   "language.title": "Language",
+  "dates.title": "Date format",
+  "dates.auto": "As in the language",
   "app.data_source": "Data source",
   "app.disclaimer": "Delayed data · for information only · not investment advice",
   "app.terms": "Terms",

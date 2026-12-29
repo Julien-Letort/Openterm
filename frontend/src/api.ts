@@ -1,4 +1,5 @@
 import { ApiError, httpError } from './errors'
+import type { DateFormat } from './dates'
 import type { Lang } from './i18n'
 
 /** Le serveur renvoie des codes (source, groupes, erreurs…) : leurs textes sont dans locales/. */
@@ -122,6 +123,8 @@ export interface Account {
 /** null : rien d'enregistré. Une liste vide est un choix. */
 export interface Preferences {
   lang: Lang | null
+  /** Absent des réponses d'un serveur plus ancien. */
+  dates?: DateFormat | null
   watchlist: string[] | null
   layouts: SavedLayout[] | null
 }

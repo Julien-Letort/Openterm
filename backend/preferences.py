@@ -1,4 +1,4 @@
-"""Préférences de chaque compte (langue, liste de suivi, dispositions enregistrées), gardées dans Firestore.
+"""Préférences de chaque compte (langue, format des dates, liste de suivi, dispositions enregistrées), gardées dans Firestore.
 
 Un document par personne : users/{identifiant Auth0} = {"preferences": {"lang": "fr", …}, "updated": date}. Ni adresse
 e-mail ni nom : ils restent chez Auth0. FIRESTORE_PROJECT désigne le projet Google Cloud ; sans lui, ou si la base ne
@@ -50,6 +50,7 @@ class Preferences(Strict):
     """None : rien d'enregistré. Une liste vide est un choix : la personne a tout retiré."""
 
     lang: Literal["fr", "en", "es"] | None = None
+    dates: Literal["auto", "dmy", "mdy", "ymd"] | None = None
     watchlist: Annotated[list[Symbol], Field(max_length=200)] | None = None
     layouts: Annotated[list[Layout], Field(max_length=100)] | None = None
 

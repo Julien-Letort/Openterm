@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../api'
 import { errorText } from '../errors'
 import { leavePage } from '../hooks'
-import { t, type Lang } from '../i18n'
-import { chooseLang } from '../preferences'
+import { t } from '../i18n'
+import { chooseDateFormat, chooseLang } from '../preferences'
 import { AccountDetails } from './AccountDetails'
 import { Avatar } from './Avatar'
+import { DateFormatMenu } from './DateFormatMenu'
 import { DeleteAccount } from './DeleteAccount'
 import { LanguageMenu } from './LanguageMenu'
 
@@ -22,9 +23,9 @@ export function Profile({ user, onEdited, onDeleted }: Props) {
   const [error, setError] = useState<Error | null>(null)
   useEffect(() => title.current?.focus(), [])
 
-  const choose = (lang: Lang) => {
+  const keep = (saving: Promise<unknown>) => {
     setError(null)
-    chooseLang(lang).catch(setError)
+    saving.catch(setError)
   }
 
   return (
@@ -44,7 +45,9 @@ export function Profile({ user, onEdited, onDeleted }: Props) {
           <h2>{t('account.preferences')}</h2>
           <dl>
             <dt>{t('language.title')}</dt>
-            <dd><LanguageMenu full onChoose={choose} /></dd>
+            <dd><LanguageMenu full onChoose={(lang) => keep(chooseLang(lang))} /></dd>
+            <dt>{t('dates.title')}</dt>
+            <dd><DateFormatMenu onChoose={(format) => keep(chooseDateFormat(format))} /></dd>
           </dl>
           <p role="status" className="page-error">{error && errorText(error)}</p>
         </section>

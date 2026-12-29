@@ -23,6 +23,7 @@ import { OptionsMonitor } from './components/screens/OptionsMonitor'
 import { VolScreen } from './components/screens/VolScreen'
 import { YieldCurve } from './components/screens/YieldCurve'
 import { errorText } from './errors'
+import { useDateFormat } from './dates'
 import { clock } from './format'
 import { leavePage, useClock, usePage, usePolling } from './hooks'
 import { sourceName, t, useLang } from './i18n'
@@ -69,6 +70,7 @@ function loadWatchlist(): string[] {
 
 export default function App({ onDeleted }: { onDeleted: () => void }) {
   const lang = useLang() // toute l'interface est redessinée quand la langue change
+  useDateFormat() // de même pour le format des dates
   const [symbol, setSymbol] = useState('AAPL')
   const [newsSymbol, setNewsSymbol] = useState<string | null>('AAPL')
   const [period, setPeriod] = useState<PeriodKey>('1Y')

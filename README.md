@@ -258,8 +258,9 @@ shows the person's Google picture, loaded from Google by the browser, or an icon
 
 ### Preferences
 
-Each person's language, watchlist and saved layouts are kept with their account and follow them between devices. The language
-is chosen on the profile page; without accounts, it stays in the top bar, and everything is only kept in the browser.
+Each person's language, date format, watchlist and saved layouts are kept with their account and follow them between devices. The
+language and the date format are chosen on the profile page; without accounts, the language stays in the top bar, dates follow it, and
+everything is only kept in the browser. The date format applies to full dates; months and quarters alone follow the language.
 
 - **First time on a device:** what it already has is added to the account: symbols added to the starting watchlist, and layouts
   whose name is not already taken. After that, the account decides.
