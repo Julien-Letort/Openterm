@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
+import account
 import auth
 import preferences
 from terms_text import Document
@@ -149,6 +150,9 @@ class Terms:
     async def respond(self, request: Request, lang: str) -> Response:
         """Réponse à PATH pour une personne connectée : la page, ou l'enregistrement de son accord."""
         user = request.session["user"]["id"]
+        if await run_in_threadpool(account.is_deleted, request.session):  # rien à enregistrer pour un compte supprimé
+            request.session.clear()
+            return RedirectResponse("/", 303)
         asked = request.query_params.get("lang")
         # Langue choisie sur la page, sinon celle du profil, sinon celle du navigateur.
         lang = asked if asked in auth.LANGUAGES else await run_in_threadpool(self.store.language, user) or lang

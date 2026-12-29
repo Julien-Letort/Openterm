@@ -359,6 +359,65 @@ test.describe('profil', () => {
     expect(sent).toHaveLength(1)
   })
 
+  const remove = (page: Page) => page.getByRole('button', { name: 'Supprimer définitivement mon compte' })
+
+  test('sans les réglages nécessaires, le profil dit comment demander la suppression', async ({ page }) => {
+    await signedInAs(page, { ...ADA, deletable: false, confirmed: true })
+    await openProfile(page)
+    await expect(page.locator('.page a[href="mailto:privacy@tradingdata.fr"]')).toBeVisible()
+    await expect(remove(page)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: "S'identifier à nouveau" })).toHaveCount(0)
+    await expectFits(page)
+  })
+
+  test("supprimer le compte demande de s'identifier à nouveau", async ({ page }) => {
+    await signedInAs(page, { ...ADA, deletable: true, confirmed: false })
+    await openProfile(page)
+    await expect(remove(page)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: "S'identifier à nouveau" })).toHaveAttribute('href', '/auth/login?confirm=1&lang=fr')
+  })
+
+  test("la suppression n'est annoncée que si elle a réussi, puis cet appareil oublie tout", async ({ page }) => {
+    let status = 503
+    let code = 'deletion_failed'
+    const sent: string[] = []
+    await signedInAs(page, { ...ADA, deletable: true, confirmed: true })
+    await page.route('**/api/me', (route) => {
+      if (route.request().method() === 'GET') return route.fallback()
+      sent.push(route.request().method())
+      return route.fulfill(status === 204 ? { status } : { status, json: { detail: { code } } })
+    })
+    await openProfile(page)
+    await expect(remove(page)).toBeDisabled()
+    await page.getByRole('checkbox').focus()
+    await page.keyboard.press('Space') // la frappe ne part pas vers la ligne de commande
+    await expect(page.getByRole('checkbox')).toBeChecked()
+    await expectFits(page)
+    await remove(page).click()
+    await expect(page.getByRole('alert')).toContainText("la suppression n'est pas terminée")
+    expect(await page.evaluate(() => localStorage.getItem('openterm.watchlist'))).not.toBeNull()
+
+    status = 204
+    await page.evaluate(() => localStorage.setItem('autre', '1'))
+    await remove(page).click()
+    await expect(page.getByRole('heading', { name: 'Votre compte est supprimé' })).toBeVisible()
+    await expect(page.getByRole('link', { name: "Retour à l'accueil" })).toHaveAttribute('href', '/auth/logout')
+    await expect(page.locator('.app')).toHaveCount(0)
+    expect(sent).toEqual(['DELETE', 'DELETE'])
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage))).toEqual(['autre'])
+  })
+
+  test("une confirmation d'identité trop ancienne est redemandée", async ({ page }) => {
+    await signedInAs(page, { ...ADA, deletable: true, confirmed: true })
+    await page.route('**/api/me', (route) => route.request().method() === 'GET'
+      ? route.fallback() : route.fulfill({ status: 403, json: { detail: { code: 'confirm_identity' } } }))
+    await openProfile(page)
+    await page.getByRole('checkbox').check()
+    await remove(page).click()
+    await expect(page.getByRole('link', { name: "S'identifier à nouveau" })).toBeVisible()
+    await expect(remove(page)).toHaveCount(0)
+  })
+
   test("n'apparaît pas sans comptes", async ({ page }) => {
     await page.goto('/#profile')
     const me = page.waitForResponse('**/api/me')

@@ -63,7 +63,7 @@ function loadWatchlist(): string[] {
   return DEFAULT_WATCHLIST
 }
 
-export default function App() {
+export default function App({ onDeleted }: { onDeleted: () => void }) {
   const lang = useLang() // toute l'interface est redessinée quand la langue change
   const [symbol, setSymbol] = useState('AAPL')
   const [newsSymbol, setNewsSymbol] = useState<string | null>('AAPL')
@@ -501,7 +501,7 @@ export default function App() {
         </div>
       )}
 
-      {profile && <Profile user={profile} />}
+      {profile && <Profile user={profile} onDeleted={onDeleted} />}
       {help && <Help onClose={() => setHelp(false)} />}
       <TouchTips />
     </div>

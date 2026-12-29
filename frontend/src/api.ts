@@ -73,6 +73,9 @@ export interface Sourced<T> {
   data: T
 }
 
+/** Adresse qui répond aux demandes sur les données personnelles, comme dans la politique de confidentialité. */
+export const CONTACT = 'privacy@tradingdata.fr'
+
 const unreachable = () => new ApiError({ code: import.meta.env.DEV ? 'unreachable_dev' : 'unreachable' })
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
@@ -104,6 +107,10 @@ export interface Account {
   picture: string | null
   /** Choix gardés avec le compte ; null quand la base de données ne répond pas. */
   preferences: Preferences | null
+  /** Le serveur sait supprimer le compte ; sinon, il faut écrire. */
+  deletable?: boolean
+  /** La personne vient de s'identifier à nouveau, comme les opérations sensibles le demandent. */
+  confirmed?: boolean
 }
 
 export interface Preferences {
@@ -112,6 +119,7 @@ export interface Preferences {
 
 export const api = {
   me: () => get<{ user: Account | null }>('/api/me'),
+  deleteAccount: () => request('/api/me', { method: 'DELETE' }),
   savePreferences: (changes: Partial<Preferences>) =>
     request('/api/me/preferences', {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),

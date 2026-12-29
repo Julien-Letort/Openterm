@@ -718,6 +718,34 @@ a:hover {
   color: var(--amber);
   border: 1px solid #444;
 }
+.page-action.danger {
+  color: var(--down);
+  border-color: var(--down);
+}
+.page p {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.page .page-error:not(:empty) {
+  margin-top: 12px;
+}
+.page-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.page-check input {
+  flex: none;
+  margin: 3px 0 0;
+}
+.page-done {
+  padding-top: 80px;
+}
+.page-done h1 {
+  outline: 0;
+}
 
 /* ---------------------------------------------------------------- aide */
 

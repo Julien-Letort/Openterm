@@ -21,6 +21,7 @@ from typing import Annotated, Any, Callable
 
 from fastapi import FastAPI, HTTPException, Query, Request
 
+import account
 import macro
 import options as opt
 import preferences
@@ -536,22 +537,53 @@ def status() -> dict:
 @app.get("/api/me")
 def me(request: Request) -> dict:
     """Personne connectée ; null quand il n'y a pas de comptes (en local, ou avec le mot de passe commun)."""
-    user = request.scope.get("session", {}).get("user")
+    session = request.scope.get("session", {})
+    user = session.get("user")
     if not user:
         return {"user": None}
     # Nom et photo manquent si Auth0 n'en donne pas, ou si la session date d'avant leur ajout.
     # Préférences : null si la base ne répond pas, à ne pas confondre avec « rien d'enregistré ».
     saved = preferences.store.read(user["id"]) if preferences.store else None
+    if saved is not None and account.is_deleted(session):  # supprimé depuis un autre appareil
+        session.clear()
+        raise http_error(401, "signed_out")
     return {"user": {"email": user["email"], "name": user.get("name"), "picture": user.get("picture"),
-                     "preferences": saved and saved.model_dump()}}
+                     "preferences": saved and saved.model_dump(),
+                     "deletable": account.can_delete(), "confirmed": account.recently_confirmed(session)}}
+
+
+def signed_in(request: Request) -> dict:
+    """Personne connectée. À appeler avant d'écrire en son nom : refuse la session d'un compte supprimé."""
+    session = request.scope.get("session", {})
+    if account.is_deleted(session):
+        session.clear()
+    if not session.get("user"):
+        raise http_error(401, "signed_out")
+    return session["user"]
+
+
+@app.delete("/api/me", status_code=204)
+def delete_account(request: Request) -> None:
+    """Supprime le compte de la personne connectée. Pas de signed_in() : après une panne, la suppression est déjà notée,
+    et la même session doit pouvoir recommencer."""
+    session = request.scope.get("session", {})
+    if not session.get("user"):
+        raise http_error(401, "signed_out")
+    if not account.can_delete():
+        raise http_error(503, "deletion_unavailable")
+    if not account.recently_confirmed(session):
+        raise http_error(403, "confirm_identity")
+    try:
+        account.delete(session["user"]["id"])
+    except account.Failed:
+        raise http_error(503, "deletion_failed") from None
+    session.clear()
 
 
 @app.patch("/api/me/preferences", status_code=204)
 def save_preferences(request: Request, changes: preferences.Preferences) -> None:
     """Enregistre les choix de la personne connectée, et d'elle seule : son identifiant vient de sa session."""
-    user = request.scope.get("session", {}).get("user")
-    if not user:
-        raise http_error(401, "signed_out")
+    user = signed_in(request)
     if not preferences.store or not preferences.store.write(user["id"], changes):
         raise http_error(503, "preferences_not_saved")
 

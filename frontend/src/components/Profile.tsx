@@ -5,10 +5,11 @@ import { leavePage } from '../hooks'
 import { t, type Lang } from '../i18n'
 import { chooseLang } from '../preferences'
 import { Avatar } from './Avatar'
+import { DeleteAccount } from './DeleteAccount'
 import { LanguageMenu } from './LanguageMenu'
 
 /** Page du profil (« #profile »), à la place des panneaux. Chaque groupe de réglages est une « section ». */
-export function Profile({ user }: { user: Account }) {
+export function Profile({ user, onDeleted }: { user: Account; onDeleted: () => void }) {
   const title = useRef<HTMLHeadingElement>(null)
   const [error, setError] = useState<Error | null>(null)
   useEffect(() => title.current?.focus(), [])
@@ -48,6 +49,7 @@ export function Profile({ user }: { user: Account }) {
           </dl>
           <p role="status" className="page-error">{error && errorText(error)}</p>
         </section>
+        <DeleteAccount user={user} onDeleted={onDeleted} />
       </div>
     </main>
   )

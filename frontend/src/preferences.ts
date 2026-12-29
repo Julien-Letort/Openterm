@@ -18,3 +18,12 @@ export function applyPreferences({ preferences }: Account) {
   if (preferences.lang) setLang(preferences.lang)
   else if (isLang(here)) chooseLang(here).catch(() => {}) // nouvel essai à la prochaine ouverture
 }
+
+/** Efface tout ce que le site garde dans ce navigateur, après la suppression du compte. */
+export function forgetDevice() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('openterm.')) localStorage.removeItem(key)
+  } catch {
+    /* stockage indisponible : rien à effacer */
+  }
+}

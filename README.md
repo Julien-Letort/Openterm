@@ -155,7 +155,7 @@ The tests fail if the text changes without a new version. After the deployment, 
 with the three pages as published. To check what someone accepted, compare the SHA-256 of their acceptance with the one in the release.
 
 To see who accepted, open Firestore in the Google Cloud console: `users` → account identifier → `terms`. To delete an account, see
-[Preferences](#preferences).
+[Account management](#account-management).
 
 ## Panels
 
@@ -266,8 +266,7 @@ without accounts, the choice stays in the top bar and is only kept in the browse
   share the dev project's database, separate from production.
 - **If the database does not answer**, the site still works: choices stay in the browser, and the profile page says so.
 - **To add a preference**, follow the note at the top of `backend/preferences.py`, and update the privacy policy.
-- **To delete an account**, delete the user in Auth0 *and* their data in the Google Cloud console (Firestore → `(default)` →
-  `users` → the document with the same ID): first its `terms` collection, then the document itself. Deleting only the document leaves `terms` behind.
+- **To delete an account**, see [Account management](#account-management).
 
 Once, in the [Auth0 dashboard](https://manage.auth0.com):
 
@@ -317,6 +316,40 @@ app without signing in, and for proof in Search Console that you own every autho
 `login.tradingdata.fr` and not on `auth0.com`.
 
 Someone who uses both a password and Google with the same address has two separate Auth0 accounts.
+
+### Account management
+
+People can delete their own account from the profile page once the server has access to Auth0's
+[Management API](https://auth0.com/docs/api/management/v2). Without it, everything else works and the profile says to write to
+`privacy@tradingdata.fr`. To turn it on, once:
+
+1. In the [Auth0 dashboard](https://manage.auth0.com): Applications → Create Application → **Machine to Machine Applications**,
+   for example "tradingdata.fr account management". Select **Auth0 Management API** and only this permission: `delete:users`.
+2. Run `bash deploy/setup-gcp.sh YOUR_PROJECT_ID` again and give it the Client Secret of that application. It stores it in Secret
+   Manager and lets the app read it. It also makes Firestore erase the traces described below.
+3. Then put its Client ID in `AUTH0_MANAGEMENT_CLIENT_ID` in `.github/workflows/deploy.yml` and push. In this order: the
+   deployment fails, and production stays on its current version, if the secret does not exist.
+
+**Never give these credentials to previews**, and never authorize the previews' application for the Management API. Both
+environments share the Auth0 tenant and code from a pull request can read a preview's secrets, so it could delete the accounts of
+production. In previews, the profile therefore shows the email address.
+
+How it works (`backend/account.py`):
+
+- The person must have signed in again less than 10 minutes ago: an unlocked computer or a stolen cookie is not enough.
+- The server erases `users/{Auth0 user ID}` and everything under it, then the Auth0 user. If a step fails, the page says that the
+  deletion is not complete, and trying again from there is safe. The logs name the step, not the person.
+- Other devices may still have a session, valid for up to 7 days. It can no longer save anything, and ends the next time the site is opened.
+  For that, `deleted/{SHA-256 of the user ID}` records the deletion and Firestore erases it after 7 days. Someone who comes back
+  with the same Google account starts from scratch.
+- A module that keeps its data under `users/{Auth0 user ID}` has nothing to do. For data kept elsewhere, register a function with
+  `@account.erases`. Before saving anything for a person, use `signed_in()` (`backend/app.py`).
+
+**To delete an account by hand**, delete the user in Auth0 *and* their data in the Google Cloud console (Firestore → `(default)` →
+`users` → the document with the same ID): first its collections, such as `terms`, then the document itself. Deleting only the document
+leaves them behind.
+
+If the person also used previews, delete their data in the dev project's database in the same way: production cannot reach it.
 
 ### Previews
 
@@ -401,6 +434,7 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 | Variable | Effect |
 |---|---|
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Personal accounts: all three, or none. The password below is then ignored |
+| `AUTH0_MANAGEMENT_DOMAIN`, `AUTH0_MANAGEMENT_CLIENT_ID`, `AUTH0_MANAGEMENT_CLIENT_SECRET` | Account deletion from the profile: see [Account management](#account-management). Without the last two, it is not offered |
 | `OPENTERM_PASSWORD` | Shared password, required without Auth0 (at home) |
 | `OPENTERM_USER` | Username (`openterm` by default) |
 | `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
@@ -475,6 +509,7 @@ docs/home-screens.mjs   retakes the homepage's screenshots
 frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
 backend/preferences.py  preferences saved with each account, in Firestore
+backend/account.py      deletion of an account and its data
 backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/terms_text.py   version and text of the terms, checks and GitHub release
 backend/serve.py        deployment: access control, API and built interface on a single port
