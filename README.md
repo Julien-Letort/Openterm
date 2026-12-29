@@ -481,6 +481,7 @@ coordinator/            rules and instructions of the Claude coordinator
 docs/home-screens.mjs   retakes the homepage's screenshots
 frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
+backend/ledger/         transactions and the positions they give (see Modules)
 backend/preferences.py  preferences saved with each account, in Firestore
 backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/terms_text.py   version and text of the terms, checks and GitHub release
@@ -495,6 +496,24 @@ frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, Macr
 frontend/src/ta/        technical analysis: calculations, settings, drawings
 frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
+
+### Modules
+
+Portfolio, risk and tax are being added as modules of this app, each in its own folder of `backend/`. They all read the ledger.
+
+| Module | May use | Status |
+|---|---|---|
+| `ledger` | nothing | Calculations only: nothing is stored or shown yet (#54) |
+| `portfolio` | `ledger` | To build (#55) |
+| `risk` | `ledger`, `portfolio` | To build (#56) |
+| `tax` | `ledger` | To build (#57) |
+
+A module is used only through the names in its `__init__.py`. `backend/tests/test_modules.py` refuses any other import. A new
+module also needs a line in the `Dockerfile` and in `.dockerignore`.
+
+In the ledger, a transaction is a list of movements: a quantity of an asset, received or given, on an account. Cash is an asset
+like any other, so positions are a sum. Quantities are exact decimals, never floating point. There is no cost basis: each
+country has its own rule, and all of them must start from the same transactions.
 
 To add a source (FRED, Finnhub, CoinGecko…), create a provider with the same methods as
 `LiveProvider` in `backend/app.py`.
