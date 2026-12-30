@@ -397,6 +397,10 @@ production's secrets or accounts. To set them up, once:
    ```
 
 3. Set `PROJECT`, `PROJECT_NUMBER`, `AUTH0_DOMAIN` and `AUTH0_CLIENT_ID` in `.github/workflows/preview.yml`.
+4. For Google sign-in, follow [the same steps](#google-sign-in) with a separate Google client, created in the dev project, whose
+   redirect URI is `https://tradingdata-nonprod.eu.auth0.com/login/callback`. Leave its audience in testing mode and list the people
+   who test: nobody else can then sign in with Google. Enter its ID and secret in the previews' tenant. Otherwise, turn off
+   `google-oauth2` in the application's Connections tab.
 
 ### Custom domain
 
