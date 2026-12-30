@@ -5,6 +5,7 @@ Le test marqué « emulator » parle à un vrai Firestore local : voir test_pref
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import time
@@ -317,10 +318,15 @@ def test_settings_go_together(settings, starts):
         assert b"AUTH0_MANAGEMENT_CLIENT_SECRET" in result.stderr
 
 
-def test_previews_never_get_the_management_credentials():
-    """Le tenant Auth0 est commun : le code d'une pull request pourrait supprimer les comptes de production."""
-    workflow = (BACKEND.parent / ".github" / "workflows" / "preview.yml").read_text(encoding="utf-8")
-    assert "MANAGEMENT" not in workflow and "management" not in workflow
+def test_previews_are_apart_from_production():
+    """Le code d'une pull request peut lire les secrets d'un aperçu : il ne doit rien pouvoir sur les comptes de production."""
+    preview, production = ((BACKEND.parent / ".github" / "workflows" / name).read_text(encoding="utf-8")
+                           for name in ("preview.yml", "deploy.yml"))
+    assert "management" not in preview.lower()
+    for name in ("AUTH0_DOMAIN", "AUTH0_CLIENT_ID", "PROJECT"):
+        ours, theirs = (re.search(rf"^  {name}: (\S+)", text, re.M).group(1) for text in (preview, production))
+        assert ours != theirs, name
+    assert "login.tradingdata.fr" not in preview and "tradingdatafr." not in preview
 
 
 @pytest.fixture
