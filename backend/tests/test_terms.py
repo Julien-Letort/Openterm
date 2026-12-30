@@ -15,7 +15,7 @@ import httpx2
 import pytest
 from conftest import BACKEND
 from starlette.testclient import TestClient
-from test_auth import TERMINAL, FakeAuth0, sign_in
+from test_auth import TERMINAL, FakeAuth0, api_routes, sign_in
 from test_locales import LOCALES
 from test_preferences import emulator
 from test_serve import loaded
@@ -78,10 +78,9 @@ def test_nothing_opens_before_acceptance(auth0, store):
     for path in ("/", "/index.html", "/assets/index-abc.js", "/docs"):
         response = client.get(path)
         assert (response.status_code, response.headers["location"]) == (302, "/auth/terms")
-    for route in api.app.routes:
-        if route.path.startswith("/api/"):
-            response = client.get(route.path.replace("{name}", "EQ"))
-            assert response.status_code == 401 and response.json()["detail"]["code"] == "signed_out"
+    for method, path in api_routes():
+        response = client.request(method, path)
+        assert response.status_code == 401 and response.json()["detail"]["code"] == "signed_out", (method, path)
     assert client.post("/index.html").status_code == 401
     assert client.get("/auth/terms").status_code == 200 and client.get("/terms.en.html").status_code == 200
     assert not store.saved

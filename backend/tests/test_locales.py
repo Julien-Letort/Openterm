@@ -9,6 +9,7 @@ from conftest import BACKEND
 
 import app
 import errors
+import ledger_api
 import macro
 import options as opt
 import screens
@@ -60,7 +61,7 @@ def test_every_error_code_used_is_declared():
     used = set()
     for file in BACKEND.glob("*.py"):
         used |= set(re.findall(r'(?:DataError\(|detail\(|http_error\(\d+, )"(\w+)"', file.read_text(encoding="utf-8")))
-    assert used == errors.CODES
+    assert used | ledger_api.CODES == errors.CODES
 
 
 @pytest.mark.parametrize("failure, reason", [

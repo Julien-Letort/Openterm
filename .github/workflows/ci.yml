@@ -16,7 +16,18 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r backend/requirements-dev.txt
+      - name: Démarrer un Firestore local
+        env:
+          EMULATOR: https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.8.jar
+          SHA256: 9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d
+        run: |
+          curl -sf --retry 3 -o "$RUNNER_TEMP/firestore.jar" "$EMULATOR"
+          echo "$SHA256  $RUNNER_TEMP/firestore.jar" | sha256sum --check
+          java -jar "$RUNNER_TEMP/firestore.jar" --host=127.0.0.1 --port=8085 > "$RUNNER_TEMP/firestore.log" 2>&1 &
+          curl -s --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8085/ || { cat "$RUNNER_TEMP/firestore.log"; exit 1; }
       - run: python -m pytest backend/tests coordinator
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
       - name: Vérifier que les conditions d'utilisation changent de version avec leur texte
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}

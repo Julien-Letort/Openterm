@@ -16,9 +16,9 @@ Chaque étape peut être refaite sans dommage. Tout échec lève Failed : on n'a
 Un module dont les données sont sous users/{identifiant} n'a rien à faire. Pour des données rangées ailleurs :
 
     @account.erases
-    def erase_ledger(user_id: str) -> None: ...      # lève une exception si tout n'est pas effacé ; peut être rappelée
+    def erase_reports(user_id: str) -> None: ...      # lève une exception si tout n'est pas effacé ; peut être rappelée
 
-Et avant toute écriture au nom d'une personne : account.is_deleted(request.session).
+Et avant toute lecture ou écriture au nom d'une personne : account.signed_in(request).
 
 Auth0 : une application « Machine to Machine » qui a les droits de MANAGEMENT_SCOPES, dans les variables
 AUTH0_MANAGEMENT_*. Sans elles, le site marche et le profil dit d'écrire à l'adresse de contact. Jamais celles de la
@@ -37,9 +37,11 @@ from typing import Any
 from urllib.parse import quote
 
 import httpx2
+from starlette.requests import Request
 
 import auth
 import preferences
+from errors import http_error
 
 MANAGEMENT_SCOPES = ("delete:users", "update:users")
 SECONDS = 15  # par appel à Auth0, ou par lot effacé dans Firestore
@@ -208,6 +210,16 @@ def is_deleted(session: Mapping[str, Any]) -> bool:
         log.warning("Suppressions illisibles : %s", type(exc).__name__)
         return False
     return deleted is not None and deleted >= session.get("since", 0)  # sans date : session d'avant cette règle
+
+
+def signed_in(request: Request) -> dict:
+    """Personne connectée. À appeler avant d'écrire en son nom : refuse la session d'un compte supprimé."""
+    session = request.scope.get("session", {})
+    if is_deleted(session):
+        session.clear()
+    if not session.get("user"):
+        raise http_error(401, "signed_out")
+    return session["user"]
 
 
 def recently_confirmed(session: Mapping[str, Any]) -> bool:

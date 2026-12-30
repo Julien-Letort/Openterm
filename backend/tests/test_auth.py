@@ -99,12 +99,18 @@ def test_pages_require_an_account(client, path):
     assert 'href="/auth/login?lang=fr"' in response.text
 
 
+def api_routes():
+    """(méthode, adresse) de toute l'API, routeurs compris : app.routes ne montre pas leur contenu."""
+    routes = [(method.upper(), path.replace("{name}", "EQ").replace("{id}", "x"))
+              for path, methods in api.app.openapi()["paths"].items() for method in methods]
+    assert len(routes) > 25 and ("DELETE", "/api/ledger") in routes
+    return routes
+
+
 def test_every_api_route_requires_an_account(client):
-    paths = [route.path.replace("{name}", "EQ") for route in api.app.routes if route.path.startswith("/api/")]
-    assert len(paths) > 10
-    for path in paths:
-        response = client.get(path)
-        assert response.status_code == 401
+    for method, path in api_routes():
+        response = client.request(method, path)
+        assert response.status_code == 401, (method, path)
         assert response.json()["detail"]["code"] == "signed_out"
 
 
