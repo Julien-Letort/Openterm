@@ -135,6 +135,17 @@ export interface SavedLayout {
 const send = (path: string, method: string, body: object) =>
   request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
+// Le graphique et la fiche demandent la même au même moment : une seule requête.
+const profiles = new Map<string, Promise<Sourced<Profile>>>()
+function profile(symbol: string): Promise<Sourced<Profile>> {
+  let pending = profiles.get(symbol)
+  if (!pending) {
+    pending = get<Sourced<Profile>>(`/api/profile?symbol=${q(symbol)}`).finally(() => profiles.delete(symbol))
+    profiles.set(symbol, pending)
+  }
+  return pending
+}
+
 export const api = {
   me: () => get<{ user: Account | null }>('/api/me'),
   deleteAccount: () => request('/api/me', { method: 'DELETE' }),
@@ -147,7 +158,7 @@ export const api = {
     get<History>(
       `/api/history?symbol=${q(symbol)}&period=${q(period)}&interval=${q(interval)}&warmup=${warmup}`,
     ),
-  profile: (symbol: string) => get<Sourced<Profile>>(`/api/profile?symbol=${q(symbol)}`),
+  profile,
   news: (symbol?: string) => get<Sourced<NewsItem[]>>(`/api/news${symbol ? `?symbol=${q(symbol)}` : ''}`),
 }
 

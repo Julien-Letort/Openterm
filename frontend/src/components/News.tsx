@@ -1,4 +1,5 @@
 import { api, type NewsItem } from '../api'
+import { newsText } from '../ai'
 import { timeAgo } from '../format'
 import { usePolling } from '../hooks'
 import { label, securityName, t } from '../i18n'
@@ -27,6 +28,7 @@ export function News({ symbol, active, onFocus }: Props) {
       active={active}
       onFocus={onFocus}
       className="area-n"
+      copy={data?.data.length ? () => newsText(symbol, data.data, data.source, (n) => headline(n, symbol)) : undefined}
     >
       <Status error={error} loading={loading && !data} empty={data?.data.length === 0} />
       <ol className="news">

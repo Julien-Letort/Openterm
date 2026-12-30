@@ -33,6 +33,8 @@ describe('autres commandes', () => {
     ['ECO FR', { kind: 'view', view: { kind: 'macro', region: 'FR' } }],
     ['MOST BAISSES', { kind: 'view', view: { kind: 'movers', mover: 'LOSERS' } }],
     ['AAPL OMON', { kind: 'symbolView', view: 'options', symbol: 'AAPL' }],
+    ['COPY', { kind: 'copy' }],
+    ['copier', { kind: 'copy' }],
     ['IVOL', { kind: 'symbolView', view: 'ivol', symbol: undefined }],
     ['LYT SAVE MA VUE', { kind: 'layout', action: 'save', name: 'MA VUE' }],
   ])('%s', (input, expected) => {

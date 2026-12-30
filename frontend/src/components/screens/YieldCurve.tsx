@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { screensApi, type CurveData } from '../../api'
+import { curveText } from '../../ai'
 import type { Region } from '../../commands'
 import { day, num, percent } from '../../format'
 import { usePolling } from '../../hooks'
@@ -43,6 +44,7 @@ export function YieldCurve({ region, active, onRegion, onFocus }: Props) {
       active={active}
       onFocus={onFocus}
       className="area-view"
+      copy={data ? () => curveText(data) : undefined}
     >
       <Status error={error} loading={loading && !data} />
       {data && (

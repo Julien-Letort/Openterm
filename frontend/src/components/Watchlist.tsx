@@ -1,4 +1,5 @@
 import { api } from '../api'
+import { watchlistText } from '../ai'
 import { usePolling } from '../hooks'
 import { plural, t } from '../i18n'
 import { Panel, Status } from './Panel'
@@ -28,6 +29,7 @@ export function Watchlist({ symbols, active, selected, onSelect, onRemove, onFoc
       active={active}
       onFocus={onFocus}
       className="area-w"
+      copy={data?.data.length ? () => watchlistText(data.data, data.source) : undefined}
     >
       <Status error={error} loading={loading && !data} empty={symbols.length === 0} />
       <table className="qtable">

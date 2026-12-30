@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { screensApi, type ScreenData, type ScreenRow } from '../../api'
+import { screenText } from '../../ai'
 import type { ScreenName } from '../../commands'
 import { num, pct, percent, price, tone } from '../../format'
 import { usePolling } from '../../hooks'
@@ -51,6 +52,7 @@ export function AssetScreen({ name, active, onSelect, onFocus }: Props) {
       active={active}
       onFocus={onFocus}
       className="area-view"
+      copy={data ? () => screenText(data) : undefined}
     >
       <Status error={error} loading={loading && !data} />
       {data && (

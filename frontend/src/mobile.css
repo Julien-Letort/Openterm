@@ -84,6 +84,7 @@
     min-width: 70px;
   }
   .panel-right {
+    order: 1; /* après le bouton de copie, qui reste sur la ligne du titre */
     flex-wrap: wrap;
     max-width: 100%;
   }

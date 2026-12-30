@@ -1,4 +1,5 @@
 import { api } from '../api'
+import { marketsText } from '../ai'
 import { usePolling } from '../hooks'
 import { label, t } from '../i18n'
 import { Panel, Status } from './Panel'
@@ -26,7 +27,8 @@ export function Markets({ active, selected, onSelect, onScreen, onFocus, onSourc
     [],
   )
   return (
-    <Panel code="MKT" title={t('market.title')} active={active} onFocus={onFocus} className="area-mkt">
+    <Panel code="MKT" title={t('market.title')} active={active} onFocus={onFocus} className="area-mkt"
+      copy={data ? () => marketsText(data.groups, data.source) : undefined}>
       <Status error={error} loading={loading && !data} />
       {data?.groups.map((g) => (
         <table key={g.name} className="qtable">

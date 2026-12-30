@@ -1,4 +1,5 @@
 import { api, MOCK } from '../api'
+import { profileText } from '../ai'
 import { compact, num, percent, price } from '../format'
 import { usePolling } from '../hooks'
 import { securityName, t } from '../i18n'
@@ -43,6 +44,7 @@ export function Description({ symbol, active, onFocus }: Props) {
       active={active}
       onFocus={onFocus}
       className="area-des"
+      copy={p && data ? () => profileText(p, data.source) : undefined}
     >
       <Status error={error} loading={loading && !data} />
       {p && (

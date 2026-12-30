@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, MOCK, type Account } from './api'
 import { MAX_COMPARE, parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
+import { linkedCommand } from './ai'
 import { AccountMenu } from './components/AccountMenu'
 import { CommandBar } from './components/CommandBar'
 import { Chart } from './components/Chart'
@@ -191,6 +192,13 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
       case 'help':
         setHelp(true)
         break
+      case 'copy': {
+        // Le bouton du panneau actif sait ce qu'il affiche, et montre lui-même le résultat.
+        const button = document.querySelector<HTMLElement>('.panel.active .copy-ai')
+        if (button) button.click()
+        else flash(t('copy.nothing'), true)
+        break
+      }
       case 'top':
         topNews()
         break
@@ -252,6 +260,17 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
         if (cmd.message) flash(t(cmd.message.key, cmd.message.params), true)
     }
   }
+
+  // Adresse d'un écran, comme celle que « Copier pour l'IA » ajoute. Un lien peut ouvrir un écran, jamais modifier
+  // la liste de suivi, les dispositions ou les indicateurs.
+  useEffect(() => {
+    const command = linkedCommand(page)
+    if (command === null) return
+    history.replaceState(null, '', location.pathname + location.search)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    if (['load', 'compare', 'view', 'symbolView', 'top'].includes(parse(command).kind)) run(command)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page])
 
   // Touches de fonction, et toute frappe renvoie le focus vers la ligne de commande.
   useEffect(() => {
@@ -361,7 +380,7 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
       break
     default:
       mainPanel = (
-        <Chart symbol={symbol} period={period} quote={q} active={mainActive} onPeriod={setPeriod} onFocus={focusMain}
+        <Chart symbol={symbol} period={period} quote={q} quoteSource={quote?.source} active={mainActive} onPeriod={setPeriod} onFocus={focusMain}
           settings={chart} onSettings={setChart} menu={studyMenu} onMenu={setStudyMenu} tool={tool} onTool={setTool} />
       )
   }
