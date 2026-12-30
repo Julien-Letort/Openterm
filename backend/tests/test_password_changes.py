@@ -141,7 +141,7 @@ def test_the_action(client, store, status):  # noqa: F811
     """Le vrai script de l'Action : sa signature est bien celle que le serveur attend."""
     script = f"""
       const sent = []
-      globalThis.fetch = async (url, init) => {{ sent.push([url, init.method, init.headers['X-Signature'], init.body]); return {{ status: {status} }} }}
+      globalThis.fetch = async (url, init) => {{ sent.push([String(url), init.method, init.headers['X-Signature'], init.body]); return {{ status: {status} }} }}
       require({json.dumps(str(ACTION))}).onExecutePostChangePassword({{
         user: {{ user_id: '{USER}' }}, secrets: {{ SITE: 'https://tradingdata.fr', CLIENT_SECRET: 'secret' }},
       }}).then(() => 'ok', (e) => e.message).then((end) => console.log(JSON.stringify([end, sent])))"""
@@ -151,6 +151,24 @@ def test_the_action(client, store, status):  # noqa: F811
     assert (url, method) == (f"https://tradingdata.fr{PATH}", "POST")
     assert client.post(PATH, content=body.encode(), headers={"X-Signature": signed}).status_code == 204
     assert abs(store.passwords[USER] - time.time()) < 5
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sans Node.js")
+@pytest.mark.parametrize("secrets, expected", [
+    ({"CLIENT_SECRET": "x"}, "SITE must look like"),
+    ({"SITE": "tradingdata.fr", "CLIENT_SECRET": "x"}, "SITE must look like"),
+    ({"SITE": "http://tradingdata.fr", "CLIENT_SECRET": "x"}, "SITE must look like"),
+    ({"SITE": "https://tradingdata.fr"}, "CLIENT_SECRET is missing"),
+    ({"SITE": " https://tradingdata.fr/ ", "CLIENT_SECRET": "x"}, "TypeError, fetch failed, ENOTFOUND")])
+def test_the_action_says_what_is_wrong(secrets, expected):
+    script = f"""
+      globalThis.fetch = async (url) => {{
+        if (String(url) !== 'https://tradingdata.fr{PATH}') throw new Error('adresse')
+        throw new TypeError('fetch failed', {{ cause: {{ code: 'ENOTFOUND' }} }})
+      }}
+      require({json.dumps(str(ACTION))}).onExecutePostChangePassword({{
+        user: {{ user_id: '{USER}' }}, secrets: {json.dumps(secrets)} }}).catch((e) => console.log(e.message))"""
+    assert expected in subprocess.run(["node", "-e", script], capture_output=True, check=True, text=True).stdout
 
 
 @emulator
