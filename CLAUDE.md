@@ -60,8 +60,9 @@ interface in a browser: build first, and run `npx playwright install chromium` o
 
 - **Name:** `tradingdata.fr`, in lowercase, wherever a user sees it. Keep `openterm` in internal names: Google Cloud
   resources, `OPENTERM_*` variables, and the browser storage keys, whose renaming would lose people's saved data.
-- **Languages:** every displayed text exists in French, English and Spanish, in `frontend/src/locales/`. The server
-  returns codes, not sentences.
+- **Languages:** every displayed text exists in French, English and Spanish. The terminal's texts are in
+  `frontend/src/locales/`, and its API returns codes, not sentences. Pages outside the terminal keep their own:
+  `backend/sign_in_pages.py`, `backend/terms.py`, and the homepage and legal pages in `frontend/public/`.
 - **Legal pages** (terms, privacy policy, legal notice): change the three languages together.
   - Terms: any change to the text needs a new version in `frontend/public/terms.json`. A major version asks everyone to
     accept again, and the terms promise 30 days' notice by email. Read "Terms of use" in the README, and let your user
