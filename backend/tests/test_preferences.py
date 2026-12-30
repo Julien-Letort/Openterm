@@ -23,7 +23,7 @@ LAYOUT = {"name": "MATIN 2", "items": [{"i": "MAIN", "x": 0, "y": 0, "w": 24, "h
 
 class FakeStore:
     def __init__(self):
-        self.saved, self.down = {}, False
+        self.saved, self.down, self.passwords = {}, False, {}
 
     def read(self, user_id):
         return None if self.down else Preferences(**self.saved.get(user_id, {}))
@@ -32,6 +32,16 @@ class FakeStore:
         if not self.down:
             self.saved.setdefault(user_id, {}).update(changes.model_dump(exclude_unset=True))
         return not self.down
+
+    def password_changed_at(self, user_id):
+        if self.down:
+            raise ConnectionError("injoignable")
+        return self.passwords.get(user_id, 0.0)
+
+    def save_password_change(self, user_id, at):
+        if self.down:
+            raise ConnectionError("injoignable")
+        self.passwords[user_id] = at
 
 
 @pytest.fixture

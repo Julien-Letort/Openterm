@@ -18,7 +18,7 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 import account
 import auth
 
-CONFIRM, FAILED, OTHER = PATHS = ("/auth/confirm", "/auth/failed", "/auth/other")
+CONFIRM, FAILED, OTHER, CHANGED = PATHS = ("/auth/confirm", "/auth/failed", "/auth/other", "/auth/password")
 PAGES = {"unverified": CONFIRM, "failed": FAILED, "other": OTHER}  # selon SignInError.reason
 # Envois du lien de confirmation, par personne. Gardés en mémoire : il n'y a qu'un processus.
 WAIT_SECONDS, DAY_SECONDS, SENT_PER_DAY = 60, 24 * 3600, 5
@@ -46,6 +46,10 @@ TEXTS = {
         "other": "Ce n'est pas le même compte",
         "other_text": "Vous vous êtes identifié avec un autre compte que celui de votre session. Rien n'a été modifié.",
         "profile": "Retour au profil",
+        "changed": "Votre mot de passe a changé",
+        "changed_text": "Par sécurité, vous êtes déconnecté de tous vos appareils. Connectez-vous avec le nouveau mot de passe.",
+        "changed_help": "Ce n'est pas vous ? Choisissez tout de suite un autre mot de passe : cliquez sur « Se connecter », puis "
+                        "sur le lien de mot de passe oublié.",
         "required": "Authentification requise", "required_text": "Connectez-vous pour ouvrir cette page.",
     },
     "en": {
@@ -66,6 +70,9 @@ TEXTS = {
         "other": "This is not the same account",
         "other_text": "You signed in with a different account from the one in use. Nothing was changed.",
         "profile": "Back to the profile",
+        "changed": "Your password has changed",
+        "changed_text": "For your security, you have been signed out on all your devices. Sign in with the new password.",
+        "changed_help": "Wasn't it you? Choose another password right away: click “Sign in”, then the forgotten password link.",
         "required": "Sign-in required", "required_text": "Sign in to open this page.",
     },
     "es": {
@@ -87,6 +94,10 @@ TEXTS = {
         "other": "No es la misma cuenta",
         "other_text": "Se ha identificado con una cuenta distinta de la que está usando. No se ha modificado nada.",
         "profile": "Volver al perfil",
+        "changed": "Su contraseña ha cambiado",
+        "changed_text": "Por seguridad, se ha cerrado su sesión en todos sus dispositivos. Inicie sesión con la nueva contraseña.",
+        "changed_help": "¿No ha sido usted? Elija otra contraseña de inmediato: pulse «Iniciar sesión» y después el enlace de "
+                        "contraseña olvidada.",
         "required": "Autenticación necesaria", "required_text": "Inicie sesión para abrir esta página.",
     },
 }
@@ -204,6 +215,10 @@ async def respond(request: Request) -> Response:
             session["notice"] = await _resend(pending["id"])
             return RedirectResponse(CONFIRM, 303)
         return _confirm(lang, pending, session.pop("notice", None))
+    if path == CHANGED:
+        return _page(lang, text["changed"], f"""<p>{text["changed_text"]}</p>
+<p>{text["changed_help"]}</p>
+<div class="actions"><a class="button" href="{auth.LOGIN}?lang={lang}&amp;fresh=1">{text["sign_in"]}</a></div>""", 200)
     if path == OTHER:
         return _page(lang, text["other"], f"""<p>{text["other_text"]}</p>
 <div class="actions"><a class="button" href="/#profile">{text["profile"]}</a></div>""", 403)

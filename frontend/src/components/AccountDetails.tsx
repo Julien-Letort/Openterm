@@ -64,6 +64,7 @@ export function AccountDetails({ user, onEdited }: Props) {
           </>
         )}
       </dl>
+      {user.password && <p className="dim">{t('account.password_effect')}</p>}
       {user.password === false && <p className="dim">{t('account.by_google')}</p>}
       {name !== null && (
         <form

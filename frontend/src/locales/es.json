@@ -15,6 +15,7 @@
   "account.sign_in_again": "Identificarse de nuevo",
   "account.password": "Contraseña",
   "account.password_link": "Recibir un enlace para cambiarla",
+  "account.password_effect": "Cambiar la contraseña cierra su sesión en todos sus dispositivos.",
   "account.password_sent": "Solicitud enviada. El enlace llegará por correo a {email}; mire también en la carpeta de spam.",
   "account.by_google": "Su cuenta es de Google: el nombre, el correo y la contraseña se cambian en Google.",
   "account.change": "Cambiar",

@@ -15,6 +15,7 @@
   "account.sign_in_again": "S'identifier à nouveau",
   "account.password": "Mot de passe",
   "account.password_link": "Recevoir un lien pour le changer",
+  "account.password_effect": "Changer votre mot de passe vous déconnecte de tous vos appareils.",
   "account.password_sent": "Demande envoyée. Le lien arrive par e-mail à {email} ; pensez à regarder dans les indésirables.",
   "account.by_google": "Votre compte vient de Google : le nom, l'adresse et le mot de passe se changent chez Google.",
   "account.change": "Modifier",

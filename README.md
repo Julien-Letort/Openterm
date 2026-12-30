@@ -353,7 +353,17 @@ the accounts of production. [Previews](#previews) have their own application, in
 - **Password:** the server asks Auth0 to email its usual reset link, so it never sees a password. This does not need the Management
   API and works on previews too. It uses the connection `Username-Password-Authentication`; if yours has another name (Auth0 →
   Authentication → Database), set `AUTH0_CONNECTION` to it. With a wrong name, Auth0 may not report any error.
-  Changing the password does not end the sessions already open on this site, which last up to 7 days.
+- **After a password change**, "Forgot password" included, every open session of that account ends. Auth0 tells the server through an
+  Action, which signs its message; the date is kept with the account (`backend/password_changes.py`). Without the Action, sessions stay open for
+  up to 7 days. To install it, once:
+  1. Auth0 → Actions → Library → Create Action → Build from scratch, trigger **Post Change Password**. Paste
+     `deploy/auth0-password-changed.js`.
+  2. In its Secrets, add `SITE` (`https://tradingdata.fr`) and `CLIENT_SECRET`, the Client Secret of the **web application** (not
+     the machine-to-machine one). Change it there too if you ever change the Client Secret.
+  3. Deploy, then Actions → Triggers → post-change-password: drag the Action into the flow and Apply.
+
+  In the previews' tenant, `SITE` can only name one preview: set it to the one you are testing. If a password change signs nobody out,
+  look at Monitoring → Logs in Auth0.
 - **Email address:** it cannot be changed from the profile. Auth0 replaces an address before it is confirmed, so after a typo someone
   else could reset the password and take the account. To offer it, first build a confirmation of the new address. Until then, change it
   in Auth0 → User Management → Users, after checking who is asking.
@@ -547,6 +557,8 @@ backend/preferences.py  preferences saved with each account, in Firestore
 backend/account.py      changes to an account, deletion of the account and its data
 backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/terms_text.py   version and text of the terms, checks and GitHub release
+backend/password_changes.py  ends open sessions when a password changes
+deploy/auth0-password-changed.js  the Auth0 Action that tells the server about it
 backend/sign_in_pages.py  address to confirm, failed sign-in, account required
 backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve

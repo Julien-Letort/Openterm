@@ -15,7 +15,7 @@ import account
 import auth
 import serve
 import sign_in_pages
-from sign_in_pages import CONFIRM, FAILED, OTHER
+from sign_in_pages import CHANGED, CONFIRM, FAILED, OTHER
 
 RESEND = f'action="{CONFIRM}'
 
@@ -155,7 +155,7 @@ def test_one_language_at_a_time(client, auth0, tenant):  # noqa: F811
 
 
 @pytest.mark.parametrize("lang", auth.LANGUAGES)
-@pytest.mark.parametrize("path, status", [(FAILED, 403), (OTHER, 403), ("/index.html", 401)])
+@pytest.mark.parametrize("path, status", [(FAILED, 403), (OTHER, 403), (CHANGED, 200), ("/index.html", 401)])
 def test_every_page_in_every_language(client, lang, path, status):  # noqa: F811
     for page in (client.get(path, headers={"Accept-Language": lang}), client.get(f"{path}?lang={lang}")):
         assert page.status_code == status and f'<html lang="{lang}">' in page.text and page.text.count("<h1>") == 1

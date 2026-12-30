@@ -15,6 +15,7 @@ import base64
 import binascii
 import os
 import secrets
+import time
 from pathlib import Path
 
 from starlette.datastructures import MutableHeaders
@@ -26,6 +27,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 import app as api
 import auth
+import password_changes
 import preferences
 import sign_in_pages
 import terms
@@ -118,12 +120,21 @@ class Accounts:
                 response = RedirectResponse(sign_in_pages.PAGES[error.reason], 302)
             response.headers["Cache-Control"] = "no-store"
             return response
+        if scope["path"] == password_changes.PATH and scope["method"] == "POST":
+            return await password_changes.changes.respond(Request(scope, receive), self.auth0.client_secret)
         if scope["path"] in sign_in_pages.PATHS and scope["method"] in ("GET", "POST"):
             return await sign_in_pages.respond(Request(scope, receive))
         signed_in = bool(scope["session"].get("user"))
+        if signed_in and await password_changes.changes.ended(scope["session"], opening=scope["path"] == "/api/me"):
+            scope["session"].clear()
+            scope["session"]["password_changed"] = time.time()  # à dire à la place de la page d'accueil
+            signed_in = False
         if scope["method"] in ("GET", "HEAD"):
             if scope["path"] in HOME:
                 return RedirectResponse("/", 302) if signed_in else home_page(HOME[scope["path"]])
+            # Pendant une minute, et non une seule fois : le terminal se recharge plusieurs fois de suite, et dans chaque onglet.
+            if scope["path"] == "/" and not signed_in and time.time() - scope["session"].get("password_changed", 0) < 60:
+                return RedirectResponse(sign_in_pages.CHANGED, 302, {"Cache-Control": "no-store"})
             if scope["path"] == "/" and not signed_in:
                 return home_page(sign_in_pages.browser_language(Request(scope).headers.get("accept-language", "")))
         if signed_in and self.conditions:
