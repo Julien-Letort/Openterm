@@ -1,5 +1,6 @@
 *
 !backend/*.py
+!backend/ledger/*.py
 !backend/requirements.lock
 !frontend
 frontend/node_modules
