@@ -15,7 +15,7 @@
   <body>
     <nav><a href="/"><img class="brand" src="/logo.svg" alt="tradingdata.fr" /></a> <a href="/confidentialite.html" hreflang="fr" lang="fr">Français</a> <a href="/privacidad.html" hreflang="es" lang="es">Español</a></nav>
     <h1>Privacy policy</h1>
-    <p class="dim">Last updated: December 28, 2026</p>
+    <p class="dim">Last updated: December 29, 2026</p>
 
     <p>
       tradingdata.fr (formerly OpenTerm) has no advertising and no analytics. You access it with a personal
@@ -70,6 +70,12 @@
             <td>Until the account is deleted</td>
           </tr>
           <tr>
+            <td>Trace of a deleted account: fingerprint of its identifier, date of deletion</td>
+            <td>Preventing a session still open on another device from creating data again</td>
+            <td>Legitimate interest in making the deletion effective (Art. 6(1)(f))</td>
+            <td>7 days, then erased automatically, usually within 24 hours</td>
+          </tr>
+          <tr>
             <td>Sign-in log, kept by Auth0: IP address, date and time, browser, result</td>
             <td>Protecting accounts, spotting abusive access</td>
             <td>Legitimate interest in keeping accounts secure (Art. 6(1)(f))</td>
@@ -85,7 +91,7 @@
             <td>30 days</td>
           </tr>
           <tr>
-            <td>Preferences saved with your account: language</td>
+            <td>Preferences saved with your account: language, date format, watchlist and saved layouts</td>
             <td>Applying your choices on all your devices</td>
             <td>Performance of the contract: the terms of use (Art. 6(1)(b))</td>
             <td>Until the account is deleted</td>
@@ -110,22 +116,24 @@
     <h2>3. Data kept in your browser</h2>
     <p>The site uses your browser's local storage (<code>localStorage</code>):</p>
     <ul>
-      <li><code>openterm.watchlist</code>: the symbols in your watchlist;</li>
+      <li><code>openterm.watchlist</code>: the symbols in your watchlist, also saved with your account;</li>
       <li><code>openterm.chart</code>: the chart's type, scale and indicators;</li>
       <li><code>openterm.drawings</code>: your drawings and notes on the charts, for each security;</li>
-      <li><code>openterm.layout</code>: the panel layout and the layouts you have saved;</li>
-      <li><code>openterm.lang</code>: the language you have chosen, also saved with your account.</li>
+      <li><code>openterm.layout</code>: the panel layout, and the layouts you have saved, which are also saved with your account;</li>
+      <li><code>openterm.dates</code>: the date format you have chosen, also saved with your account;</li>
+      <li><code>openterm.lang</code>: the language you have chosen, also saved with your account;</li>
+      <li><code>openterm.synced.*</code>: whether your watchlist and layouts on this device are already saved with your account.</li>
     </ul>
     <p>
       These items stay on your device until you delete them by clearing this site's data in your browser
-      settings. Apart from the language, they are not stored on the server, but the symbols you follow are sent to it to get their
-      prices. They are only used to provide the features you use, which is why no consent banner is shown.
+      settings. Apart from those marked as saved with your account, they are not stored on the server. The symbols you view
+      or follow are sent to it to get their prices. They are only used to provide the features you use, which is why no consent banner is shown.
     </p>
 
     <p>
       One cookie, <code>__Host-session</code>, keeps you signed in. It contains your email address, your
       name if provided, the address of your Google profile picture if you sign in with Google, your account
-      identifier and the version of the terms you accepted, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own cookies, which are necessary for signing in and for its security. If you choose Google, its sign-in page also
+      identifier, the version of the terms you accepted and the time you signed in, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own cookies, which are necessary for signing in and for its security. If you choose Google, its sign-in page also
       sets its own.
     </p>
 
@@ -163,6 +171,15 @@
     <p>Artware Solutions LLC is based in the United States and may access the data described here from there.</p>
 
     <h2>6. Your rights</h2>
+    <p>
+      Your profile lets you change your password and, when that option is offered there, your name.
+      For a Google account, make these changes at Google.
+    </p>
+    <p>
+      You can delete your account from your profile when that option is offered there, or by writing to us. The account and
+      all the data saved with it are then erased, including the proof that you accepted the terms. Logs are kept for the
+      period stated above.
+    </p>
     <p>
       You can ask to access, correct or delete your data, to restrict its processing, and to receive a copy of
       it. You can also object, on grounds relating to your situation, to processing based on legitimate

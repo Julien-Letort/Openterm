@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import time
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -23,6 +24,8 @@ LOGIN, CALLBACK, LOGOUT = PATHS = ("/auth/login", "/auth/callback", "/auth/logou
 COOKIE = "__Host-session"
 # Après ce délai, on repasse par Auth0 : un compte supprimé ou bloqué garde donc l'accès au plus une semaine.
 SESSION_SECONDS = 7 * 24 * 3600
+# Supprimer son compte demande de s'être identifié chez Auth0 depuis moins longtemps que ceci.
+CONFIRMED_SECONDS = 10 * 60
 LANGUAGES = ("fr", "en", "es")
 NAME_CHARS = 100  # le nom vient du compte : une limite garde le cookie petit
 PICTURE_CHARS = 500
@@ -33,7 +36,8 @@ log = logging.getLogger("uvicorn.error")
 
 
 class SignInError(Exception):
-    """La connexion n'a pas abouti. `reason` : « failed » ou « unverified » (adresse e-mail non confirmée)."""
+    """La connexion n'a pas abouti. `reason` : « failed », « unverified » (adresse e-mail non confirmée)
+    ou « other » (identité confirmée avec un autre compte)."""
 
     def __init__(self, reason: str) -> None:
         self.reason = reason
@@ -101,13 +105,19 @@ class Auth0:
             raise SignInError("failed") from exc
 
     async def login(self, request: Request) -> Response:
-        if request.session.get("user"):
+        user = request.session.get("user")
+        confirm = bool(user and request.query_params.get("confirm"))
+        if user and not confirm:
             return RedirectResponse("/", 302)
-        request.session.clear()  # une seule connexion en cours : le cookie reste petit
+        for key in [k for k in request.session if not confirm or k.startswith("_state_")]:
+            del request.session[key]  # une seule connexion en cours : le cookie reste petit
         lang = request.query_params.get("lang")
         extra = {"ui_locales": UI_LOCALES.get(lang, lang)} if lang in LANGUAGES else {}
         if request.query_params.get("signup"):
             extra["screen_hint"] = "signup"  # Auth0 ouvre la création de compte plutôt que la connexion
+        if confirm:  # la personne connectée doit s'identifier à nouveau, sans perdre sa session
+            request.session["confirming"] = user["id"]
+            extra |= {"prompt": "login", "login_hint": user["email"]}
         return await self.client.authorize_redirect(request, base_url(request) + CALLBACK, **extra)
 
     async def callback(self, request: Request) -> Response:
@@ -116,8 +126,12 @@ class Auth0:
         claims = token.get("userinfo")
         if not claims:
             raise SignInError("failed")
+        confirming = request.session.pop("confirming", None)
+        if confirming and claims["sub"] != confirming:
+            raise SignInError("other")
         if claims.get("email_verified") is not True:
             raise SignInError("unverified")
+        terms = request.session.get("terms") if confirming else None
         request.session.clear()
         user = {"id": claims["sub"], "email": claims["email"]}
         if name := display_name(claims):
@@ -125,7 +139,16 @@ class Auth0:
         if picture := google_picture(claims):
             user["picture"] = picture
         request.session["user"] = user
-        return RedirectResponse("/", 302)
+        request.session["since"] = time.time()
+        if not confirming:
+            return RedirectResponse("/", 302)
+        if terms:
+            request.session["terms"] = terms
+        # Auth0 donne auth_time quand on demande prompt=login. L'adresse passe par le navigateur, qui a pu retirer ce
+        # paramètre : seule cette date, dans le jeton signé, prouve que la personne vient de s'identifier.
+        if type(claims.get("auth_time")) in (int, float):
+            request.session["confirmed"] = min(claims["auth_time"], time.time())
+        return RedirectResponse("/#profile", 302)
 
     def logout(self, request: Request) -> Response:
         request.session.clear()

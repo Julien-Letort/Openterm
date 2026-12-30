@@ -359,6 +359,219 @@ test.describe('profil', () => {
     expect(sent).toHaveLength(1)
   })
 
+  const remove = (page: Page) => page.getByRole('button', { name: 'Supprimer définitivement mon compte' })
+
+  test('sans les réglages nécessaires, le profil dit comment demander la suppression', async ({ page }) => {
+    await signedInAs(page, { ...ADA, deletable: false, confirmed: true })
+    await openProfile(page)
+    await expect(page.locator('.page a[href="mailto:privacy@tradingdata.fr"]')).toBeVisible()
+    await expect(remove(page)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: "S'identifier à nouveau" })).toHaveCount(0)
+    await expectFits(page)
+  })
+
+  test("supprimer le compte demande de s'identifier à nouveau", async ({ page }) => {
+    await signedInAs(page, { ...ADA, deletable: true, confirmed: false })
+    await openProfile(page)
+    await expect(remove(page)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: "S'identifier à nouveau" })).toHaveAttribute('href', '/auth/login?confirm=1&lang=fr')
+  })
+
+  test("la suppression n'est annoncée que si elle a réussi, puis cet appareil oublie tout", async ({ page }) => {
+    let status = 503
+    let code = 'deletion_failed'
+    const sent: string[] = []
+    await signedInAs(page, { ...ADA, deletable: true, confirmed: true })
+    await page.route('**/api/me', (route) => {
+      if (route.request().method() === 'GET') return route.fallback()
+      sent.push(route.request().method())
+      return route.fulfill(status === 204 ? { status } : { status, json: { detail: { code } } })
+    })
+    await openProfile(page)
+    await expect(remove(page)).toBeDisabled()
+    await page.getByRole('checkbox').focus()
+    await page.keyboard.press('Space') // la frappe ne part pas vers la ligne de commande
+    await expect(page.getByRole('checkbox')).toBeChecked()
+    await expectFits(page)
+    await remove(page).click()
+    await expect(page.locator('.page section').last().getByRole('alert')).toContainText("la suppression n'est pas terminée")
+    expect(await page.evaluate(() => localStorage.getItem('openterm.watchlist'))).not.toBeNull()
+
+    status = 204
+    await page.evaluate(() => localStorage.setItem('autre', '1'))
+    await remove(page).click()
+    await expect(page.getByRole('heading', { name: 'Votre compte est supprimé' })).toBeVisible()
+    await expect(page.getByRole('link', { name: "Retour à l'accueil" })).toHaveAttribute('href', '/auth/logout')
+    await expect(page.locator('.app')).toHaveCount(0)
+    expect(sent).toEqual(['DELETE', 'DELETE'])
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage))).toEqual(['autre'])
+  })
+
+  test("une confirmation d'identité trop ancienne est redemandée", async ({ page }) => {
+    await signedInAs(page, { ...ADA, deletable: true, confirmed: true })
+    await page.route('**/api/me', (route) => route.request().method() === 'GET'
+      ? route.fallback() : route.fulfill({ status: 403, json: { detail: { code: 'confirm_identity' } } }))
+    await openProfile(page)
+    await page.getByRole('checkbox').check()
+    await remove(page).click()
+    await expect(page.getByRole('link', { name: "S'identifier à nouveau" })).toBeVisible()
+    await expect(remove(page)).toHaveCount(0)
+  })
+
+  test('la liste de suivi et les dispositions suivent le compte', async ({ page }) => {
+    const sent: unknown[] = []
+    let status = 204
+    await page.route('**/api/me/preferences', (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill(status === 204 ? { status } : { status, json: { detail: { code: 'preferences_not_saved' } } })
+    })
+    const items = [{ i: 'MAIN', x: 0, y: 0, w: 24, h: 24 }]
+    const stored = (key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key)
+    const list = () => stored('openterm.watchlist')
+    const command = async (text: string) => {
+      await page.locator('.cmdbar input').fill(text)
+      await page.locator('.cmdbar input').press('Enter')
+    }
+    const as = (watchlist: string[] | null, layouts: object[] | null) =>
+      signedInAs(page, { ...ADA, preferences: { lang: 'fr', watchlist, layouts } })
+
+    // Rien de choisi nulle part : rien à enregistrer.
+    await as(null, null)
+    await expect(button(page)).toBeVisible()
+    await expect.poll(() => stored('openterm.synced.watchlist')).toBe(1)
+    expect(sent).toEqual([])
+
+    // Le compte décide, et un changement est enregistré.
+    await as(['MC.PA', 'NVDA'], [{ name: 'MATIN', items }])
+    await expect.poll(list).toEqual(['MC.PA', 'NVDA'])
+    await expect.poll(async () => (await stored('openterm.layout')).saved).toEqual({ MATIN: items })
+    await command('ADD TSLA')
+    await expect.poll(() => sent).toEqual([{ watchlist: ['MC.PA', 'NVDA', 'TSLA'] }])
+    await expect.poll(() => stored('openterm.synced.watchlist')).toBe(1)
+
+    // Enregistrement impossible : un message le dit, et l'ouverture suivante réessaie.
+    status = 503
+    await command('ADD AIR.PA')
+    await expect(page.locator('.cmdbar')).toContainText('sur cet appareil seulement')
+    status = 204
+    await as(['MC.PA', 'SAP.DE', 'NVDA', 'TSLA'], [{ name: 'MATIN', items }])
+    await expect(button(page)).toBeVisible()
+    if (!isPhone()) {
+      sent.length = 0
+      await command('LYT SAVE SOIR')
+      await expect.poll(() => sent.length).toBe(1)
+      expect((sent[0] as { layouts: { name: string }[] }).layouts.map((l) => l.name)).toEqual(['MATIN', 'SOIR'])
+      await command('LYT DEL MATIN')
+      await expect.poll(() => sent.length).toBe(2)
+      expect((sent[1] as { layouts: { name: string }[] }).layouts.map((l) => l.name)).toEqual(['SOIR'])
+    }
+
+    // Une autre personne, sur le même appareil, ne reçoit pas la liste de la première.
+    sent.length = 0
+    await expect.poll(() => stored('openterm.synced.watchlist')).toBe(1)
+    await as(null, null)
+    await expect.poll(async () => (await list())[0]).toBe('AAPL')
+    expect((await stored('openterm.layout')).saved).toEqual({})
+    expect(sent).toEqual([])
+  })
+
+  test("un appareil déjà utilisé ajoute ses titres au compte", async ({ page }) => {
+    const sent: unknown[] = []
+    await page.route('**/api/me/preferences', (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    })
+    await page.evaluate(() => localStorage.setItem('openterm.watchlist', '["AAPL","OR.PA"]'))
+    await signedInAs(page, { ...ADA, preferences: { lang: 'fr', watchlist: ['MC.PA'], layouts: [] } })
+    await expect.poll(() => sent).toEqual([{ watchlist: ['MC.PA', 'OR.PA'] }])
+
+    // Base de données en panne : rien n'est envoyé, le compte ne peut pas être écrasé.
+    await signedInAs(page, { ...ADA, preferences: null })
+    await expect(button(page)).toBeVisible()
+    await page.locator('.cmdbar input').fill('ADD TSLA')
+    await page.locator('.cmdbar input').press('Enter')
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('openterm.synced.watchlist'))).toBeNull()
+    expect(sent).toHaveLength(1)
+  })
+
+  test('le format des dates se choisit dans le profil et suit le compte', async ({ page }) => {
+    const sent: unknown[] = []
+    await page.route('**/api/me/preferences', (route) => {
+      sent.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    })
+    await signedInAs(page, ADA)
+    await openScreen(page, 'F8')
+    await loaded(page, 'YCRV')
+    const dates = panel(page, 'YCRV').getByText(/^\d{4}-\d{2}-\d{2}$/).first()
+    await expect(dates).toHaveCount(0)
+    await openProfile(page)
+    const choice = (name: string) => page.getByRole('group', { name: 'Format des dates' }).getByRole('button', { name })
+    await expect(choice('Selon la langue')).toHaveAttribute('aria-pressed', 'true')
+    await choice('2026-12-24').click()
+    await expect(choice('2026-12-24')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => sent).toEqual([{ dates: 'ymd' }])
+    await expectFits(page)
+    await page.keyboard.press('Escape')
+    await expect(dates).toBeVisible() // tout de suite, sans recharger
+
+    await signedInAs(page, { ...ADA, preferences: { lang: 'fr', dates: 'mdy' } }) // le compte décide
+    await openProfile(page)
+    await expect(choice('12/24/2026')).toHaveAttribute('aria-pressed', 'true')
+    expect(sent).toHaveLength(1)
+  })
+
+  const PASSWORD_ACCOUNT = { ...ADA, password: true, editable: true, confirmed: true }
+
+  test('changer le nom, sans que la frappe parte vers la ligne de commande', async ({ page }) => {
+    const sent: unknown[] = []
+    await page.route('**/api/me/name', (route) => {
+      sent.push(route.request().method(), route.request().postDataJSON())
+      return route.fulfill({ status: 204 })
+    })
+    await signedInAs(page, PASSWORD_ACCOUNT)
+    await openProfile(page)
+    const change = page.getByRole('button', { name: 'Modifier le nom' })
+    await change.click()
+    await page.keyboard.press('Escape') // annule, sans quitter le profil
+    await expect(page.getByLabel('Nom', { exact: true })).toHaveCount(0)
+    await expect(title(page)).toBeVisible()
+    await change.click()
+    await page.getByLabel('Nom', { exact: true }).pressSequentially('Ada Lovelace')
+    await expect(page.locator('.cmdbar input')).toHaveValue('')
+    await expectFits(page)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.page dl').first()).toContainText('Ada Lovelace')
+    expect(sent).toEqual(['PUT', { name: 'Ada Lovelace' }])
+    await button(page).click()
+    await expect(menu(page)).toContainText('Ada Lovelace')
+  })
+
+  test('le lien de mot de passe est annoncé seulement quand Auth0 a accepté', async ({ page }) => {
+    let status = 503
+    await page.route('**/api/me/password', (route) => route.fulfill(
+      status === 204 ? { status } : { status, json: { detail: { code: 'password_link_failed' } } }))
+    await signedInAs(page, { ...PASSWORD_ACCOUNT, editable: false }) // aperçu : pas de Management API
+    await openProfile(page)
+    await expect(page.getByRole('button', { name: 'Modifier le nom' })).toHaveCount(0)
+    const link = page.getByRole('button', { name: 'Recevoir un lien pour le changer' })
+    await link.click()
+    await expect(page.locator('.page')).toContainText("le lien n'a pas pu être envoyé")
+    await expect(page.locator('.page')).not.toContainText('Demande envoyée')
+    status = 204
+    await link.click()
+    await expect(page.locator('.page')).toContainText('Demande envoyée. Le lien arrive par e-mail à ada@example.com')
+  })
+
+  test('un compte Google ne propose aucun de ces changements', async ({ page }) => {
+    await signedInAs(page, { ...ADA, name: 'Ada', password: false, editable: false, confirmed: true, deletable: true })
+    await openProfile(page)
+    await expect(page.locator('.page')).toContainText('se changent chez Google')
+    for (const name of ['Modifier le nom', 'Recevoir un lien pour le changer'])
+      await expect(page.getByRole('button', { name })).toHaveCount(0)
+    await expect(remove(page)).toBeVisible() // mais il peut être supprimé
+  })
+
   test("n'apparaît pas sans comptes", async ({ page }) => {
     await page.goto('/#profile')
     const me = page.waitForResponse('**/api/me')

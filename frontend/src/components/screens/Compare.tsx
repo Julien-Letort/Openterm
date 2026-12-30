@@ -13,6 +13,7 @@ import { screensApi } from '../../api'
 import { PERIODS, type PeriodKey } from '../../commands'
 import { dateTime, day, pct, tone } from '../../format'
 import { usePolling } from '../../hooks'
+import { chartDateFormat, useDateFormat } from '../../dates'
 import { locale, rich, subtitle, t, useLang } from '../../i18n'
 import { SERIES } from '../../palette'
 import { readByTap } from '../../touch'
@@ -35,6 +36,7 @@ function timeText(at: Time): string {
 
 export function Compare({ symbols, period, active, onPeriod, onRemove, onSelect, onFocus }: Props) {
   const lang = useLang()
+  const dates = useDateFormat()
   const box = useRef<HTMLDivElement>(null)
   const chart = useRef<IChartApi | null>(null)
   const lines = useRef<Map<string, ISeriesApi<'Line'>>>(new Map())
@@ -101,8 +103,8 @@ export function Compare({ symbols, period, active, onPeriod, onRemove, onSelect,
 
   // Nombres et dates des axes dans la langue affichée.
   useEffect(() => {
-    chart.current?.applyOptions({ localization: { locale: locale(), priceFormatter: (v: number) => pct(v, 1) } })
-  }, [lang])
+    chart.current?.applyOptions({ localization: { locale: locale(), dateFormat: chartDateFormat(), priceFormatter: (v: number) => pct(v, 1) } })
+  }, [lang, dates])
 
   // La couleur suit le titre (son rang dans la commande), pas sa performance.
   const colorOf = (sym: string) => SERIES[symbols.indexOf(sym) % SERIES.length]

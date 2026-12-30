@@ -1,4 +1,5 @@
 import { ApiError, httpError } from './errors'
+import type { DateFormat } from './dates'
 import type { Lang } from './i18n'
 
 /** Le serveur renvoie des codes (source, groupes, erreurs…) : leurs textes sont dans locales/. */
@@ -73,6 +74,9 @@ export interface Sourced<T> {
   data: T
 }
 
+/** Adresse qui répond aux demandes sur les données personnelles, comme dans la politique de confidentialité. */
+export const CONTACT = 'privacy@tradingdata.fr'
+
 const unreachable = () => new ApiError({ code: import.meta.env.DEV ? 'unreachable_dev' : 'unreachable' })
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
@@ -104,18 +108,39 @@ export interface Account {
   picture: string | null
   /** Choix gardés avec le compte ; null quand la base de données ne répond pas. */
   preferences: Preferences | null
+  /** Le serveur sait supprimer le compte ; sinon, il faut écrire. */
+  deletable?: boolean
+  /** La personne vient de s'identifier à nouveau, comme les opérations sensibles le demandent. */
+  confirmed?: boolean
+  /** Compte avec un mot de passe ; faux pour un compte Google. */
+  password?: boolean
+  /** Le nom peut être changé ici. */
+  editable?: boolean
 }
 
+/** null : rien d'enregistré. Une liste vide est un choix. */
 export interface Preferences {
   lang: Lang | null
+  /** Absent des réponses d'un serveur plus ancien. */
+  dates?: DateFormat | null
+  watchlist: string[] | null
+  layouts: SavedLayout[] | null
 }
+
+export interface SavedLayout {
+  name: string
+  items: { i: string; x: number; y: number; w: number; h: number }[]
+}
+
+const send = (path: string, method: string, body: object) =>
+  request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 export const api = {
   me: () => get<{ user: Account | null }>('/api/me'),
-  savePreferences: (changes: Partial<Preferences>) =>
-    request('/api/me/preferences', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
-    }),
+  deleteAccount: () => request('/api/me', { method: 'DELETE' }),
+  changeName: (name: string) => send('/api/me/name', 'PUT', { name }),
+  sendPasswordLink: () => request('/api/me/password', { method: 'POST' }),
+  savePreferences: (changes: Partial<Preferences>) => send('/api/me/preferences', 'PATCH', changes),
   quotes: (symbols: string[]) => get<Sourced<Quote[]>>(`/api/quotes?symbols=${q(symbols.join(','))}`),
   markets: () => get<{ source: string; groups: MarketGroup[] }>('/api/markets'),
   history: (symbol: string, period: string, interval: string, warmup: number) =>

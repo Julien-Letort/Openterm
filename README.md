@@ -32,7 +32,7 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 | `STDY TREND` | Draw on the chart: `TREND`, `HLINE`, `CHANNEL`, `RECT`, `FIB`, `TEXT` or `MEASURE` |
 | `MC.PA DES` | Company profile (`.PA` Paris, `.DE` Frankfurt, `.AS` Amsterdam, `.L` London) |
 | `TSLA N` / `TOP` | News for the security / general news |
-| `ADD NVDA` / `DEL NVDA` | Watchlist (saved in the browser) |
+| `ADD NVDA` / `DEL NVDA` | Watchlist (saved with your account, or in the browser without one) |
 | `AAPL MSFT 7203.T COMP` | Compare up to 6 securities, in % since the start of the period (`... COMP 5Y`) |
 | `EQ` · F6 | Equities: world indices and S&P 500 sector heatmap |
 | `FX` · F7 | Currencies: cross-rate matrix and major pairs |
@@ -155,14 +155,14 @@ The tests fail if the text changes without a new version. After the deployment, 
 with the three pages as published. To check what someone accepted, compare the SHA-256 of their acceptance with the one in the release.
 
 To see who accepted, open Firestore in the Google Cloud console: `users` → account identifier → `terms`. To delete an account, see
-[Preferences](#preferences).
+[Account management](#account-management).
 
 ## Panels
 
 Drag a panel by its title bar and resize it by its edges. A panel cannot leave the screen: if there
 is not enough room, it returns to its position and a message says so. The "DISPOSITION" (layout)
 menu, or `LYT`, lets you load a template, save your own layouts, hide panels and lock the screen.
-Everything is kept in the browser.
+Everything is kept in the browser. The layouts you save by name are also kept with your account.
 
 ## Phones and tablets
 
@@ -258,16 +258,23 @@ shows the person's Google picture, loaded from Google by the browser, or an icon
 
 ### Preferences
 
-Each person's language is saved with their account and follows them between devices. They change it on the profile page;
-without accounts, the choice stays in the top bar and is only kept in the browser.
+Each person's language, date format, watchlist and saved layouts are kept with their account and follow them between devices. The
+language and the date format are chosen on the profile page; without accounts, the language stays in the top bar, dates follow it, and
+everything is only kept in the browser. The date format applies to full dates; months and quarters alone follow the language.
+
+- **First time on a device:** what it already has is added to the account: symbols added to the starting watchlist, and layouts
+  whose name is not already taken. After that, the account decides.
+- **Kept per device:** the panels as currently arranged, and the chart's indicators and drawings.
+- **Two devices open at once:** each reads the account when the page opens. The last change to a list replaces the whole
+  list, so reload a page left open before editing it.
 
 - **Storage:** Firestore, in the same Google Cloud project as the app, with one document per person: `users/{Auth0 user ID}`.
   It holds the preferences and a date, no name or email address. `deploy/setup-gcp.sh` creates the database and gives the app access. Previews
   share the dev project's database, separate from production.
-- **If the database does not answer**, the site still works: choices stay in the browser, and the profile page says so.
+- **If the database does not answer**, the site still works: choices stay in the browser, a message says so, and lists are sent again the next time
+  the page opens.
 - **To add a preference**, follow the note at the top of `backend/preferences.py`, and update the privacy policy.
-- **To delete an account**, delete the user in Auth0 *and* their data in the Google Cloud console (Firestore → `(default)` →
-  `users` → the document with the same ID): first its `terms` collection, then the document itself. Deleting only the document leaves `terms` behind.
+- **To delete an account**, see [Account management](#account-management).
 
 Once, in the [Auth0 dashboard](https://manage.auth0.com):
 
@@ -280,8 +287,8 @@ Once, in the [Auth0 dashboard](https://manage.auth0.com):
 3. Before opening to the public:
    - Branding → Email Provider: connect your own. Auth0's built-in one is only meant for tests and sends few messages,
      and nobody can enter without the confirmation email.
-   - Set up [Google sign-in](#google-sign-in). Until then, turn off `google-oauth2` in the Connections tab of both
-     applications, production and previews: by default it uses Auth0's test keys, which are not meant for production.
+   - Set up [Google sign-in](#google-sign-in). Until then, turn off `google-oauth2` in the application's Connections
+     tab: by default it uses Auth0's test keys, which are not meant for production.
    - Settle the data source: yfinance is not an official API and is reserved for personal use (see above).
 4. Put the application's Client ID in `AUTH0_CLIENT_ID` in `.github/workflows/deploy.yml` (it is not a secret). Give
    its Client Secret to `deploy/setup-gcp.sh`, which stores it in Secret Manager. Never put it in the repository.
@@ -291,7 +298,7 @@ address. It has no account, so it does not check the live data.
 
 Sign-in runs on `login.tradingdata.fr`, a custom domain of the Auth0 tenant `tradingdatafr.eu.auth0.com` (Auth0 →
 Settings → Custom Domains). Keep its CNAME record at the DNS host: Auth0 needs it to renew the certificate.
-`AUTH0_DOMAIN` in the two workflows is this address.
+`AUTH0_DOMAIN` in `deploy.yml` is this address. Previews use another tenant.
 
 #### Google sign-in
 
@@ -307,8 +314,7 @@ The server needs no setting: it accepts any Auth0 account whose email address is
      `https://login.tradingdata.fr/login/callback`.
 2. In Auth0, Authentication → Social → `google-oauth2`: enter that client's ID and secret, and request only the email
    address and basic profile. The secret stays in Auth0, never in the repository. Then turn the connection on in the
-   production application's Connections tab. The previews' application shares this connection and its keys: turn it on
-   there too if you want Google on previews.
+   production application's Connections tab.
 3. In a private window, sign in with Google, sign out, and sign in again. Auth0's page must no longer warn about
    development keys.
 
@@ -317,6 +323,51 @@ app without signing in, and for proof in Search Console that you own every autho
 `login.tradingdata.fr` and not on `auth0.com`.
 
 Someone who uses both a password and Google with the same address has two separate Auth0 accounts.
+
+### Account management
+
+People can change their name, and delete their account, from the profile page once the server has access to Auth0's
+[Management API](https://auth0.com/docs/api/management/v2). Without it, everything else works and the profile says to write to
+`privacy@tradingdata.fr` to delete an account. To turn it on, once:
+
+1. In the [Auth0 dashboard](https://manage.auth0.com): Applications → Create Application → **Machine to Machine Applications**,
+   for example "tradingdata.fr account management". Select **Auth0 Management API** and only these two permissions: `delete:users` and
+   `update:users`.
+2. Run `bash deploy/setup-gcp.sh YOUR_PROJECT_ID` again and give it the Client Secret of that application. It stores it in Secret
+   Manager and lets the app read it. It also makes Firestore erase the traces described below.
+3. Then put its Client ID in `AUTH0_MANAGEMENT_CLIENT_ID` in `.github/workflows/deploy.yml` and push. In this order: the
+   deployment fails, and production stays on its current version, if the secret does not exist.
+
+**Never give these credentials to previews**: code from a pull request can read a preview's secrets, so it could change or delete
+the accounts of production. [Previews](#previews) have their own application, in their own tenant.
+
+**Name and password** are only offered to accounts created with an email address; Google manages those of the others.
+
+- **Password:** the server asks Auth0 to email its usual reset link, so it never sees a password. This does not need the Management
+  API and works on previews too. It uses the connection `Username-Password-Authentication`; if yours has another name (Auth0 →
+  Authentication → Database), set `AUTH0_CONNECTION` to it. With a wrong name, Auth0 may not report any error.
+  Changing the password does not end the sessions already open on this site, which last up to 7 days.
+- **Email address:** it cannot be changed from the profile. Auth0 replaces an address before it is confirmed, so after a typo someone
+  else could reset the password and take the account. To offer it, first build a confirmation of the new address. Until then, change it
+  in Auth0 → User Management → Users, after checking who is asking.
+- Check once that the emails arrive and have the right language and sender (Auth0 → Branding → Email Templates).
+
+**Deletion** (`backend/account.py`):
+
+- The person must have signed in again less than 10 minutes ago: an unlocked computer or a stolen cookie is not enough.
+- The server erases `users/{Auth0 user ID}` and everything under it, then the Auth0 user. If a step fails, the page says that the
+  deletion is not complete, and trying again from there is safe. The logs name the step, not the person.
+- Other devices may still have a session, valid for up to 7 days. It can no longer save anything, and ends the next time the site is opened.
+  For that, `deleted/{SHA-256 of the user ID}` records the deletion and Firestore erases it after 7 days. Someone who comes back
+  with the same Google account starts from scratch.
+- A module that keeps its data under `users/{Auth0 user ID}` has nothing to do. For data kept elsewhere, register a function with
+  `@account.erases`. Before saving anything for a person, use `signed_in()` (`backend/app.py`).
+
+**To delete an account by hand**, delete the user in Auth0 *and* their data in the Google Cloud console (Firestore → `(default)` →
+`users` → the document with the same ID): first its collections, such as `terms`, then the document itself. Deleting only the document
+leaves them behind.
+
+Previews accounts are separate: people delete them from the profile page of any preview.
 
 ### Previews
 
@@ -328,23 +379,31 @@ the preview, and closing the pull request removes it.
 - Pull requests from forks get no preview, so that their code never reaches Google Cloud.
 - GitHub does not start workflows on a pull request with merge conflicts: solve them to update the preview.
 
-People sign in to previews with the same accounts as in production. Previews run in a separate Google Cloud project and
-use their own Auth0 application, so that code from a pull request never sees the production secret. To set them up, once:
+Production accounts do not work on previews: sign up there once, and the account works on every preview. Previews run in a separate
+Google Cloud project and use their own Auth0 tenant, `tradingdata-nonprod.eu.auth0.com`, so that code from a pull request can never reach
+production's secrets or accounts. To set them up, once:
 
-1. In the [Auth0 dashboard](https://manage.auth0.com), in the same tenant as production, create a second **Regular Web
+1. In the [Auth0 dashboard](https://manage.auth0.com), in a tenant separate from production's, create a **Regular Web
    Application**, for example "tradingdata.fr previews". **Never add these addresses to the production application.**
    `ojdlsfb4wa` is specific to the dev project: it is in the `run.app` address of any preview.
    - Allowed Callback URLs:
      `https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/auth/callback`
    - Allowed Logout URLs: `https://openterm-pr-*-ojdlsfb4wa-ew.a.run.app/`
 2. Create a Google Cloud project, link billing, then run the same script with `preview`. It asks for the Client Secret of
-   that second application:
+   that application:
 
    ```bash
    bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
    ```
 
-3. Set `PROJECT`, `PROJECT_NUMBER` and `AUTH0_CLIENT_ID` in `.github/workflows/preview.yml`.
+   It then asks for the Client Secret of a **Machine to Machine** application, also in that tenant: create it as described in
+   [Account management](#account-management), so that changing and deleting an account can be tried on previews.
+3. Set `PROJECT`, `PROJECT_NUMBER`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_MANAGEMENT_CLIENT_ID` in
+   `.github/workflows/preview.yml`.
+4. For Google sign-in, follow [the same steps](#google-sign-in) with a separate Google client, created in the dev project, whose
+   redirect URI is `https://tradingdata-nonprod.eu.auth0.com/login/callback`. Leave its audience in testing mode and list the people
+   who test: nobody else can then sign in with Google. Enter its ID and secret in the previews' tenant. Otherwise, turn off
+   `google-oauth2` in the application's Connections tab.
 
 ### Custom domain
 
@@ -401,6 +460,8 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 | Variable | Effect |
 |---|---|
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Personal accounts: all three, or none. The password below is then ignored |
+| `AUTH0_MANAGEMENT_DOMAIN`, `AUTH0_MANAGEMENT_CLIENT_ID`, `AUTH0_MANAGEMENT_CLIENT_SECRET` | Changing one's name, and deleting one's account: see [Account management](#account-management). Without the last two, it is not offered |
+| `AUTH0_CONNECTION` | Auth0 database connection, for password links (`Username-Password-Authentication` by default) |
 | `OPENTERM_PASSWORD` | Shared password, required without Auth0 (at home) |
 | `OPENTERM_USER` | Username (`openterm` by default) |
 | `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
@@ -474,7 +535,9 @@ coordinator/            rules and instructions of the Claude coordinator
 docs/home-screens.mjs   retakes the homepage's screenshots
 frontend/public/         homepage, terms and privacy policy in each language, readable without signing in
 backend/auth.py         sign-in with Auth0, session cookie
+backend/ledger/         transactions and the positions they give (see Modules)
 backend/preferences.py  preferences saved with each account, in Firestore
+backend/account.py      changes to an account, deletion of the account and its data
 backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/terms_text.py   version and text of the terms, checks and GitHub release
 backend/serve.py        deployment: access control, API and built interface on a single port
@@ -488,6 +551,24 @@ frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, Macr
 frontend/src/ta/        technical analysis: calculations, settings, drawings
 frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
+
+### Modules
+
+Portfolio, risk and tax are being added as modules of this app, each in its own folder of `backend/`. They all read the ledger.
+
+| Module | May use | Status |
+|---|---|---|
+| `ledger` | nothing | Calculations only: nothing is stored or shown yet (#54) |
+| `portfolio` | `ledger` | To build (#55) |
+| `risk` | `ledger`, `portfolio` | To build (#56) |
+| `tax` | `ledger` | To build (#57) |
+
+A module is used only through the names in its `__init__.py`. `backend/tests/test_modules.py` refuses any other import. A new
+module also needs a line in the `Dockerfile` and in `.dockerignore`.
+
+In the ledger, a transaction is a list of movements: a quantity of an asset, received or given, on an account. Cash is an asset
+like any other, so positions are a sum. Quantities are exact decimals, never floating point. There is no cost basis: each
+country has its own rule, and all of them must start from the same transactions.
 
 To add a source (FRED, Finnhub, CoinGecko…), create a provider with the same methods as
 `LiveProvider` in `backend/app.py`.

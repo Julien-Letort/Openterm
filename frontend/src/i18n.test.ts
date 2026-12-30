@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { setDateFormat } from './dates'
 import { httpError, errorText } from './errors'
-import { compact, day, pct, percent, price, signed } from './format'
+import { compact, dateTime, day, pct, percent, price, signed } from './format'
 import { CATALOGS, pickLang, plural, securityName, setLang, t, tenor, type Lang } from './i18n'
 import { PRESETS, resolveName, type LayoutState, type PresetName } from './layout'
 
@@ -9,7 +10,10 @@ const holes = (text: string) => [...new Set(text.match(/\{\w+\}/g))].sort()
 /** Intl utilise des espaces insécables : on les ramène à des espaces ordinaires. */
 const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ')
 
-afterEach(() => setLang('fr'))
+afterEach(() => {
+  setLang('fr')
+  setDateFormat('auto')
+})
 
 describe.each(LANGS)('fichier de langue « %s »', (lang) => {
   it('a les mêmes clés que le français', () => {
@@ -63,6 +67,20 @@ it.each([
   expect(securityName('AAPL', 'Apple Inc')).toBe('Apple Inc')
   // Une valeur qui s'arrondit à zéro n'a pas de signe.
   expect(signed(-0.001)).not.toMatch(/[+-]/)
+})
+
+it.each([
+  ['dmy', '05/12/2026', '05/12/26', '05/12/2026 09:07'],
+  ['mdy', '12/05/2026', '12/05/26', '12/05/2026 09:07'],
+  ['ymd', '2026-12-05', '2026-12-05', '2026-12-05 09:07'],
+] as const)('format de date « %s », dans toutes les langues', (format, full, short, withTime) => {
+  setDateFormat(format)
+  for (const lang of LANGS) {
+    setLang(lang)
+    expect(day('2026-12-05')).toBe(full)
+    expect(day('2026-12-05', '2-digit')).toBe(short)
+    expect(dateTime(new Date(2026, 11, 5, 9, 7).getTime() / 1000)).toBe(withTime)
+  }
 })
 
 it('accorde le nombre de titres', () => {

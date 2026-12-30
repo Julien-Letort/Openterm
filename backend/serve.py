@@ -98,6 +98,13 @@ NOTICES = {
 <span lang="es">Confirme su dirección con el enlace recibido por correo y después inicie sesión.
 <a href="{auth.LOGOUT}">Cambiar de cuenta</a></span></p>
 """,
+    "other": """<p>Vous vous êtes identifié avec un autre compte que celui de votre session. Rien n'a été modifié.
+<a href="/#profile">Retour au profil</a><br>
+<span lang="en">You signed in with a different account from the one in use. Nothing was changed.
+<a href="/#profile">Back to the profile</a></span><br>
+<span lang="es">Se ha identificado con una cuenta distinta de la que está usando. No se ha modificado nada.
+<a href="/#profile">Volver al perfil</a></span></p>
+""",
 }
 
 

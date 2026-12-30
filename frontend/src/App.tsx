@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, MOCK } from './api'
+import { api, MOCK, type Account } from './api'
 import { MAX_COMPARE, parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
 import { AccountMenu } from './components/AccountMenu'
 import { CommandBar } from './components/CommandBar'
@@ -22,10 +22,12 @@ import { Movers } from './components/screens/Movers'
 import { OptionsMonitor } from './components/screens/OptionsMonitor'
 import { VolScreen } from './components/screens/VolScreen'
 import { YieldCurve } from './components/screens/YieldCurve'
+import { errorText } from './errors'
+import { useDateFormat } from './dates'
 import { clock } from './format'
 import { leavePage, useClock, usePage, usePolling } from './hooks'
 import { sourceName, t, useLang } from './i18n'
-import { applyPreferences } from './preferences'
+import { applyPreferences, mergeWatchlists, useSynced } from './preferences'
 import { PHONE, TOUCH, useMedia } from './media'
 import { addStudy, loadSettings, saveSettings, DEFAULT_SETTINGS, type ChartSettings } from './ta/settings'
 import type { Tool } from './ta/drawings'
@@ -35,9 +37,12 @@ import {
   hidePanel,
   isPreset,
   loadLayout,
+  mergeLayouts,
   resolveName,
   saveLayout,
   showPanel,
+  toAccount,
+  withSaved,
   type Item,
   type LayoutState,
   type PanelId,
@@ -63,8 +68,9 @@ function loadWatchlist(): string[] {
   return DEFAULT_WATCHLIST
 }
 
-export default function App() {
+export default function App({ onDeleted }: { onDeleted: () => void }) {
   const lang = useLang() // toute l'interface est redessinée quand la langue change
+  useDateFormat() // de même pour le format des dates
   const [symbol, setSymbol] = useState('AAPL')
   const [newsSymbol, setNewsSymbol] = useState<string | null>('AAPL')
   const [period, setPeriod] = useState<PeriodKey>('1Y')
@@ -86,8 +92,10 @@ export default function App() {
   const now = useClock()
   const { data: me } = usePolling(api.me, 0, [])
   const page = usePage()
-  const accounts = !!me?.user
-  const profile = page === 'profile' ? me?.user : null
+  const [edited, setEdited] = useState<Partial<Account>>({}) // nom ou adresse changés depuis l'ouverture
+  const user = me?.user ? { ...me.user, ...edited } : null
+  const accounts = !!user
+  const profile = page === 'profile' ? user : null
 
   useEffect(() => localStorage.setItem(WL_KEY, JSON.stringify(watchlist)), [watchlist])
 
@@ -151,6 +159,18 @@ export default function App() {
     setMessage({ text, error })
     setTimeout(() => setMessage(null), 4000)
   }
+
+  // Gardées avec le compte. Les panneaux affichés restent propres à chaque écran.
+  const notSaved = (error: Error) => flash(errorText(error), true)
+  useSynced({
+    key: 'watchlist', value: watchlist, initial: DEFAULT_WATCHLIST, account: me?.user?.preferences?.watchlist,
+    merge: (account, device) => mergeWatchlists(account, device, DEFAULT_WATCHLIST),
+    onOpen: setWatchlist, onError: notSaved,
+  })
+  useSynced({
+    key: 'layouts', value: toAccount(layout.saved), initial: [], account: me?.user?.preferences?.layouts,
+    merge: mergeLayouts, onOpen: (layouts) => setLayout((l) => withSaved(l, layouts)), onError: notSaved,
+  })
 
   const topNews = () => {
     setNewsSymbol(null)
@@ -455,7 +475,7 @@ export default function App() {
         <span className={`src ${src === MOCK ? 'mock' : 'live'}`} title={t('app.data_source')}>
           {src ? sourceName(src) : '…'}
         </span>
-        {me?.user && <AccountMenu user={me.user} onProfile={() => setPhoneMenu(false)} />}
+        {user && <AccountMenu user={user} onProfile={() => setPhoneMenu(false)} />}
       </div>
 
       {phone ? (
@@ -501,7 +521,7 @@ export default function App() {
         </div>
       )}
 
-      {profile && <Profile user={profile} />}
+      {profile && <Profile user={profile} onDeleted={onDeleted} onEdited={(changes) => setEdited((e) => ({ ...e, ...changes }))} />}
       {help && <Help onClose={() => setHelp(false)} />}
       <TouchTips />
     </div>

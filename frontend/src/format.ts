@@ -1,3 +1,4 @@
+import { numericDate } from './dates'
 import { getLang, locale, t } from './i18n'
 
 // Créer un Intl.NumberFormat est lent : on garde ceux qui ont servi.
@@ -74,13 +75,17 @@ export function timeAgo(unix: number): string {
   return t('common.ago_days', { n: Math.round(s / 86400) })
 }
 
-/** Date AAAA-MM-JJ → « 24 déc. 2026 » ou « Dec 24, 2026 ». */
+/** Date AAAA-MM-JJ → « 24 déc. 2026 » ou « Dec 24, 2026 », ou le format choisi dans le profil. */
 export function day(iso: string, year: 'numeric' | '2-digit' = 'numeric'): string {
-  return new Date(iso + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short', year })
+  const d = new Date(iso + 'T00:00:00')
+  return numericDate(d, year === '2-digit') ?? d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year })
 }
 
 export function dateTime(unix: number): string {
-  return new Date(unix * 1000).toLocaleString(locale(), {
+  const d = new Date(unix * 1000)
+  const date = numericDate(d)
+  if (date) return `${date} ${d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
+  return d.toLocaleString(locale(), {
     day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   })
 }

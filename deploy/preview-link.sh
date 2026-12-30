@@ -9,7 +9,7 @@ else
   if [ "$DATA" = live ]; then data="live"; else data="simulated (add the \`live-data\` label for live data)"; fi
   gh pr comment "$NUMBER" --edit-last --create-if-none --body "**Preview:** $URL
 
-Commit ${COMMIT:0:7} · data: $data · sign in with your tradingdata.fr account. Removed when this pull request closes."
+Commit ${COMMIT:0:7} · data: $data · sign in with a previews account: production accounts do not work here, sign up once. Removed when this pull request closes."
 fi
 
 # The link used to be at the top of the description too: remove that line, recognised by its hidden marker.

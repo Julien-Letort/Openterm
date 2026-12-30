@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "effective": "2026-12-29",
-  "changes": "First version."
+  "changes": "The watchlist and saved layouts are now also kept with the account."
 }

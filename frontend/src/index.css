@@ -698,10 +698,10 @@ a:hover {
 .page section:has(.langs) dl {
   align-items: center;
 }
-.page .langs {
+.page :is(.langs, .choices) {
   flex-wrap: wrap;
 }
-.page .langs button {
+.page :is(.langs, .choices) button {
   padding: 4px 10px;
   border: 1px solid #444;
 }
@@ -717,6 +717,57 @@ a:hover {
   padding: 5px 12px;
   color: var(--amber);
   border: 1px solid #444;
+}
+.page-action.danger {
+  color: var(--down);
+  border-color: var(--down);
+}
+.page p {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+.page .page-error:not(:empty) {
+  margin-top: 12px;
+}
+.page-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+.page-check input {
+  flex: none;
+  margin: 3px 0 0;
+}
+.page [aria-live]:empty,
+.page [role='alert']:empty {
+  margin: 0;
+}
+.page-form {
+  margin-bottom: 16px;
+}
+.page-form label {
+  display: block;
+  margin-bottom: 12px;
+}
+.page-form input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 360px;
+  margin-top: 4px;
+  padding: 6px 8px;
+  color: inherit;
+  font: inherit;
+  background: var(--bg);
+  border: 1px solid #444;
+}
+.page-done {
+  padding-top: 80px;
+}
+.page-done h1 {
+  outline: 0;
 }
 
 /* ---------------------------------------------------------------- aide */

@@ -15,7 +15,7 @@
   <body>
     <nav><a href="/"><img class="brand" src="/logo.svg" alt="tradingdata.fr" /></a> <a href="/confidentialite.html" hreflang="fr" lang="fr">Français</a> <a href="/privacy.html" hreflang="en" lang="en">English</a></nav>
     <h1>Política de privacidad</h1>
-    <p class="dim">Última actualización: 28 de diciembre de 2026</p>
+    <p class="dim">Última actualización: 29 de diciembre de 2026</p>
 
     <p>
       tradingdata.fr (antes OpenTerm) no tiene publicidad ni medición de audiencia. Se accede con una cuenta
@@ -71,6 +71,12 @@
             <td>Hasta la eliminación de la cuenta</td>
           </tr>
           <tr>
+            <td>Rastro de una cuenta eliminada: huella de su identificador, fecha de la eliminación</td>
+            <td>Impedir que una sesión abierta en otro dispositivo vuelva a crear datos</td>
+            <td>Interés legítimo en que la eliminación sea efectiva (art. 6.1.f)</td>
+            <td>7 días; después se borra automáticamente, por lo general en 24 horas</td>
+          </tr>
+          <tr>
             <td>Registro de inicios de sesión, a cargo de Auth0: dirección IP, fecha y hora, navegador, resultado</td>
             <td>Proteger las cuentas, detectar accesos abusivos</td>
             <td>Interés legítimo en garantizar la seguridad de las cuentas (art. 6.1.f)</td>
@@ -87,7 +93,7 @@
             <td>30 días</td>
           </tr>
           <tr>
-            <td>Preferencias guardadas en su cuenta: idioma</td>
+            <td>Preferencias guardadas en su cuenta: idioma, formato de fecha, lista de seguimiento y disposiciones guardadas</td>
             <td>Aplicar sus elecciones en todos sus dispositivos</td>
             <td>Ejecución del contrato: las condiciones de uso (art. 6.1.b)</td>
             <td>Hasta la eliminación de la cuenta</td>
@@ -113,23 +119,25 @@
     <h2>3. Datos guardados en su navegador</h2>
     <p>El sitio utiliza el almacenamiento local (<code>localStorage</code>) de su navegador:</p>
     <ul>
-      <li><code>openterm.watchlist</code>: los símbolos de su lista de seguimiento;</li>
+      <li><code>openterm.watchlist</code>: los símbolos de su lista de seguimiento, guardados también en su cuenta;</li>
       <li><code>openterm.chart</code>: el tipo, la escala y los indicadores del gráfico;</li>
       <li><code>openterm.drawings</code>: sus dibujos y notas en los gráficos, por valor;</li>
-      <li><code>openterm.layout</code>: la disposición de los paneles y las que ha guardado;</li>
-      <li><code>openterm.lang</code>: el idioma que ha elegido, guardado también en su cuenta.</li>
+      <li><code>openterm.layout</code>: la disposición de los paneles, y las que ha guardado, que también se guardan en su cuenta;</li>
+      <li><code>openterm.dates</code>: el formato de fecha que ha elegido, guardado también en su cuenta;</li>
+      <li><code>openterm.lang</code>: el idioma que ha elegido, guardado también en su cuenta;</li>
+      <li><code>openterm.synced.*</code>: si la lista de seguimiento y las disposiciones de este dispositivo ya están guardadas en su cuenta.</li>
     </ul>
     <p>
       Estos elementos permanecen en su dispositivo hasta que los elimine borrando los datos de este sitio en los
-      ajustes del navegador. Salvo el idioma, no se guardan en el servidor, pero los símbolos que sigue se le envían para obtener
-      sus cotizaciones. Solo sirven para ofrecer las funciones que utiliza: por eso no se muestra ningún aviso
+      ajustes del navegador. Salvo los indicados como guardados en su cuenta, no se conservan en el servidor. Los símbolos
+      que consulta o sigue se le envían para obtener sus cotizaciones. Solo sirven para ofrecer las funciones que utiliza: por eso no se muestra ningún aviso
       de consentimiento.
     </p>
 
     <p>
       Una cookie, <code>__Host-session</code>, mantiene su sesión iniciada. Contiene su dirección de correo, su
       nombre si se facilita, la dirección de su foto de perfil de Google si inicia sesión con Google, el
-      identificador de su cuenta y la versión de las condiciones aceptada, y caduca a los 7 días o al cerrar sesión. La página de inicio de sesión de Auth0 instala sus propias cookies, necesarias para iniciar sesión y para su seguridad. Si elige Google,
+      identificador de su cuenta, la versión de las condiciones aceptada y la hora en que se identificó, y caduca a los 7 días o al cerrar sesión. La página de inicio de sesión de Auth0 instala sus propias cookies, necesarias para iniciar sesión y para su seguridad. Si elige Google,
       su página de inicio de sesión también instala las suyas.
     </p>
 
@@ -171,6 +179,15 @@
     </p>
 
     <h2>6. Sus derechos</h2>
+    <p>
+      Su perfil permite cambiar la contraseña y, cuando se ofrezca esa opción, el nombre.
+      En una cuenta de Google, estos cambios se hacen en Google.
+    </p>
+    <p>
+      Puede eliminar su cuenta desde su perfil cuando se ofrezca esa opción, o escribiéndonos. Se borran entonces la cuenta y
+      todos los datos guardados con ella, incluida la prueba de que aceptó las condiciones. Los registros se conservan
+      durante el plazo indicado más arriba.
+    </p>
     <p>
       Puede solicitar el acceso a sus datos, su rectificación, su supresión o la limitación de su tratamiento, y
       recibir una copia. También puede oponerse, por motivos relacionados con su situación, a los tratamientos

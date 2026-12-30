@@ -1,8 +1,11 @@
 /**
  * Dispositions des panneaux : une grille de 24 colonnes × 24 lignes qui remplit l'écran.
  * Chaque panneau a une position (x, y) et une taille (w, h) en cases ; un panneau absent
- * de la liste est masqué. Tout est enregistré dans le navigateur.
+ * de la liste est masqué. Tout est enregistré dans le navigateur ; les dispositions nommées
+ * le sont aussi avec le compte.
  */
+
+import type { SavedLayout } from './api'
 
 export const COLS = 24
 export const ROWS = 24
@@ -108,6 +111,26 @@ export function saveLayout(state: LayoutState) {
   } catch {
     /* navigation privée : la disposition ne sera pas conservée */
   }
+}
+
+/** Dispositions nommées, telles que le compte les garde : toujours dans le même ordre, pour les comparer. */
+export function toAccount(saved: LayoutState['saved']): SavedLayout[] {
+  return Object.keys(saved).sort().map((name) => ({
+    name, items: saved[name].map(({ i, x, y, w, h }) => ({ i, x, y, w, h })),
+  }))
+}
+
+/** Reprend celles du compte. Les panneaux affichés ne bougent pas. */
+export function withSaved(state: LayoutState, layouts: SavedLayout[]): LayoutState {
+  const saved: LayoutState['saved'] = {}
+  for (const { name, items } of layouts) if (valid(items)) saved[name] = items
+  return { ...state, saved, name: Object.hasOwn(saved, state.name) || isPreset(state.name) ? state.name : 'STANDARD' }
+}
+
+/** Celles du compte, puis celles que l'appareil a en plus. */
+export function mergeLayouts(account: SavedLayout[], device: SavedLayout[]): SavedLayout[] {
+  const names = new Set(account.map((l) => l.name))
+  return [...account, ...device.filter((l) => !names.has(l.name))].sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
 /** Nom interne d'une disposition : LYT CHART et LYT GRAPHIQUE désignent le même modèle. */
