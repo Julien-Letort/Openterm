@@ -83,6 +83,11 @@ def sign_in(client, auth0):
     return finish(client, auth0)
 
 
+def refused(response, page="/auth/failed"):
+    """Une page à sa propre adresse : celle du retour d'Auth0 ne marche qu'une fois."""
+    return (response.status_code, response.headers.get("location")) == (302, page)
+
+
 @pytest.mark.parametrize("path", [
     "/index.html", "/assets/index-abc.js", "/docs", "/openapi.json", "/inconnu", "/auth", "/auth/login/", "/auth/autre",
     "/auth/login/../../index.html", "/auth/login%2F..%2F..%2Findex.html", "//auth/login", "/terms.fr.html/",
@@ -226,45 +231,44 @@ def test_unknown_language_is_not_passed_on(client, auth0):
 ])
 def test_bad_tokens_are_refused(client, auth0, claims):
     auth0.claims = claims
-    assert sign_in(client, auth0).status_code == 403
+    assert refused(sign_in(client, auth0))
     assert client.get("/api/me").status_code == 401
 
 
 def test_token_signed_by_someone_else_is_refused(client, auth0):
     auth0.key = RSAKey.generate_key(2048, {"kid": "1"})
-    assert sign_in(client, auth0).status_code == 403
+    assert refused(sign_in(client, auth0))
     assert client.get("/api/me").status_code == 401
 
 
 def test_callback_must_match_the_browser_that_started(client, auth0):
     start(client, auth0)
-    assert finish(client, auth0, state="autre").status_code == 403
+    assert refused(finish(client, auth0, state="autre"))
     client.cookies.clear()
-    assert finish(client, auth0).status_code == 403
-    assert client.get("/auth/callback").status_code == 403
+    assert refused(finish(client, auth0))
+    assert refused(client.get("/auth/callback"))
     assert client.get("/api/me").status_code == 401
 
 
 def test_refusal_by_auth0_is_not_echoed(client, auth0):
     start(client, auth0)
     response = finish(client, auth0, error="access_denied", error_description="<script>alert(1)</script>")
-    assert response.status_code == 403 and "<script" not in response.text
-    assert "n'a pas abouti" in response.text
+    assert refused(response)
+    page = client.get("/auth/failed")
+    assert page.status_code == 403 and "<script" not in page.text and "n'a pas abouti" in page.text
 
 
 @pytest.mark.parametrize("verified", [False, None, "true"])
 def test_address_must_be_confirmed(client, auth0, verified):
     auth0.claims = {"email_verified": verified}
-    response = sign_in(client, auth0)
-    assert response.status_code == 403
-    assert "Confirmez votre adresse" in response.text and 'href="/auth/logout"' in response.text
-    assert client.get("/api/me").status_code == 401
+    assert refused(sign_in(client, auth0), "/auth/confirm")
+    assert client.get("/api/me").status_code == 401 and client.get("/index.html").status_code == 401
+    assert client.get("/terms").status_code == 401 and TERMINAL not in client.get("/").text
 
 
 def test_auth0_unreachable(client, auth0):
     auth0.down = True
-    response = client.get("/auth/login")
-    assert response.status_code == 403 and "n'a pas abouti" in response.text
+    assert refused(client.get("/auth/login"))
 
 
 def test_forged_or_expired_cookies_are_refused(client, auth0, monkeypatch):

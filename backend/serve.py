@@ -27,6 +27,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import app as api
 import auth
 import preferences
+import sign_in_pages
 import terms
 import terms_text
 from errors import detail
@@ -54,76 +55,6 @@ PUBLIC = frozenset({
 })
 # Page d'accueil dans chaque langue. Publique seulement avec Auth0 : sans comptes, elle n'aurait rien à proposer.
 HOME = {f"/home.{lang}.html": lang for lang in auth.LANGUAGES}
-# Affiché quand la connexion n'aboutit pas, à une adresse réservée, ou quand on annule la fenêtre du navigateur.
-SIGN_IN = """<!doctype html>
-<html lang="fr">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tradingdata.fr</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta property="og:title" content="tradingdata.fr">
-<meta property="og:image" content="https://tradingdata.fr/share.png">
-<meta name="twitter:card" content="summary_large_image">
-<style>
-body { background: #000; color: #e6e6e6; font: 14px/1.6 monospace; padding: 24px; color-scheme: dark }
-a { color: #4aa8ff }
-</style>
-<img src="/logo.svg" alt="tradingdata.fr" height="24">
-@notice@<h1>Authentification requise</h1>
-<p><a href="@fr@">Se connecter</a> · <a href="/terms.fr.html">Conditions d'utilisation</a> ·
-<a href="/confidentialite.html">Politique de confidentialité</a> ·
-<a href="/mentions-legales.html">Mentions légales</a></p>
-<div lang="en"><h1>Sign-in required</h1>
-<p><a href="@en@">Sign in</a> · <a href="/terms.en.html">Terms of use</a> ·
-<a href="/privacy.html">Privacy policy</a> ·
-<a href="/legal-notice.html">Legal notice</a></p></div>
-<div lang="es"><h1>Autenticación necesaria</h1>
-<p><a href="@es@">Iniciar sesión</a> · <a href="/terms.es.html">Condiciones de uso</a> ·
-<a href="/privacidad.html">Política de privacidad</a> ·
-<a href="/aviso-legal.html">Aviso legal</a></p></div>
-</html>
-"""
-
-# Ajouté au début de cette page quand la connexion n'aboutit pas.
-NOTICES = {
-    "failed": """<p>La connexion n'a pas abouti. Réessayez.<br>
-<span lang="en">Sign-in did not complete. Please try again.</span><br>
-<span lang="es">No se ha podido iniciar sesión. Inténtelo de nuevo.</span></p>
-""",
-    "unverified": f"""<p>Confirmez votre adresse avec le lien reçu par e-mail, puis connectez-vous.
-<a href="{auth.LOGOUT}">Changer de compte</a><br>
-<span lang="en">Confirm your address with the link sent by email, then sign in.
-<a href="{auth.LOGOUT}">Use another account</a></span><br>
-<span lang="es">Confirme su dirección con el enlace recibido por correo y después inicie sesión.
-<a href="{auth.LOGOUT}">Cambiar de cuenta</a></span></p>
-""",
-    "other": """<p>Vous vous êtes identifié avec un autre compte que celui de votre session. Rien n'a été modifié.
-<a href="/#profile">Retour au profil</a><br>
-<span lang="en">You signed in with a different account from the one in use. Nothing was changed.
-<a href="/#profile">Back to the profile</a></span><br>
-<span lang="es">Se ha identificado con una cuenta distinta de la que está usando. No se ha modificado nada.
-<a href="/#profile">Volver al perfil</a></span></p>
-""",
-}
-
-
-def sign_in_page(accounts: bool, status: int = 401, notice: str = "") -> HTMLResponse:
-    page = SIGN_IN.replace("@notice@", NOTICES[notice] if notice else "")
-    for lang in auth.LANGUAGES:
-        page = page.replace(f"@{lang}@", f"{auth.LOGIN}?lang={lang}" if accounts else "/")
-    return HTMLResponse(page, status_code=status, headers={"Cache-Control": "no-store"})
-
-
-def visitor_language(accepted: str) -> str:
-    """Première langue du navigateur que l'on connaît, sinon l'anglais, comme pickLang() dans l'interface.
-    Les moteurs de recherche n'en indiquent pas : ils lisent la version française."""
-    if not accepted.strip():
-        return "fr"
-    asked = (item.strip()[:2].lower() for item in accepted.split(","))
-    return next((lang for lang in asked if lang in auth.LANGUAGES), "en")
-
-
 def home_page(lang: str) -> HTMLResponse:
     page = (DIST / f"home.{lang}.html").read_text(encoding="utf-8")
     # « / » dépend de la langue et de la connexion : à redemander à chaque visite.
@@ -160,7 +91,7 @@ class BasicAuth:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and not self.allowed(scope):
-            denied = sign_in_page(accounts=False)
+            denied = sign_in_pages.required(Request(scope), accounts=False)
             denied.headers["WWW-Authenticate"] = 'Basic realm="tradingdata.fr", charset="UTF-8"'
             await denied(scope, receive, send)
             return
@@ -184,20 +115,22 @@ class Accounts:
             try:
                 response = await self.auth0.respond(Request(scope, receive))
             except auth.SignInError as error:
-                return sign_in_page(accounts=True, status=403, notice=error.reason)
+                response = RedirectResponse(sign_in_pages.PAGES[error.reason], 302)
             response.headers["Cache-Control"] = "no-store"
             return response
+        if scope["path"] in sign_in_pages.PATHS and scope["method"] in ("GET", "POST"):
+            return await sign_in_pages.respond(Request(scope, receive))
         signed_in = bool(scope["session"].get("user"))
         if scope["method"] in ("GET", "HEAD"):
             if scope["path"] in HOME:
                 return RedirectResponse("/", 302) if signed_in else home_page(HOME[scope["path"]])
             if scope["path"] == "/" and not signed_in:
-                return home_page(visitor_language(Request(scope).headers.get("accept-language", "")))
+                return home_page(sign_in_pages.browser_language(Request(scope).headers.get("accept-language", "")))
         if signed_in and self.conditions:
             if scope["path"] == terms.PATH and scope["method"] in ("GET", "POST"):
                 request = Request(scope, receive)
                 response = await self.conditions.respond(
-                    request, visitor_language(request.headers.get("accept-language", "")))
+                    request, sign_in_pages.browser_language(request.headers.get("accept-language", "")))
                 response.headers["Cache-Control"] = "no-store"
                 return response
             if self.conditions.pending(scope["session"]):
@@ -209,7 +142,7 @@ class Accounts:
             return None
         if scope["path"].startswith("/api/"):
             return JSONResponse({"detail": detail("signed_out")}, 401, {"Cache-Control": "no-store"})
-        return sign_in_page(accounts=True)
+        return sign_in_pages.required(Request(scope), accounts=True)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         refusal = await self.refusal(scope, receive) if scope["type"] == "http" else None

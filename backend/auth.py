@@ -109,12 +109,20 @@ class Auth0:
         confirm = bool(user and request.query_params.get("confirm"))
         if user and not confirm:
             return RedirectResponse("/", 302)
-        for key in [k for k in request.session if not confirm or k.startswith("_state_")]:
+        for key in [k for k in request.session if k.startswith("_state_") or not confirm and k not in ("pending", "lang")]:
             del request.session[key]  # une seule connexion en cours : le cookie reste petit
         lang = request.query_params.get("lang")
-        extra = {"ui_locales": UI_LOCALES.get(lang, lang)} if lang in LANGUAGES else {}
-        if request.query_params.get("signup"):
+        extra = {}
+        if lang in LANGUAGES:
+            extra["ui_locales"] = UI_LOCALES.get(lang, lang)
+            request.session["lang"] = lang  # pour les pages de sign_in_pages.py
+        signup = bool(request.query_params.get("signup"))
+        if signup:
             extra["screen_hint"] = "signup"  # Auth0 ouvre la création de compte plutôt que la connexion
+        if request.query_params.get("fresh"):  # sans cela, Auth0 reprendrait le compte dont l'adresse n'est pas confirmée
+            extra["prompt"] = "login"
+            if not signup and (pending := request.session.get("pending")):
+                extra["login_hint"] = pending["email"]
         if confirm:  # la personne connectée doit s'identifier à nouveau, sans perdre sa session
             request.session["confirming"] = user["id"]
             extra |= {"prompt": "login", "login_hint": user["email"]}
@@ -130,6 +138,15 @@ class Auth0:
         if confirming and claims["sub"] != confirming:
             raise SignInError("other")
         if claims.get("email_verified") is not True:
+            if confirming:  # la session en cours reste ouverte, mais rien n'est confirmé
+                raise SignInError("failed")
+            before, lang = request.session.get("pending"), request.session.get("lang")
+            request.session.clear()
+            if lang:
+                request.session["lang"] = lang
+            # « tried » : la personne revient, et son adresse n'est toujours pas confirmée.
+            request.session["pending"] = {"id": claims["sub"], "email": claims["email"],
+                                          "tried": bool(before) and before["id"] == claims["sub"]}
             raise SignInError("unverified")
         terms = request.session.get("terms") if confirming else None
         request.session.clear()

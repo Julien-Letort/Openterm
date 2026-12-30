@@ -194,3 +194,28 @@ footer a {
     display: none;
   }
 }
+/* Pages autour de la connexion (backend/sign_in_pages.py). */
+.intro p + p {
+  margin-top: 12px;
+}
+.intro strong {
+  overflow-wrap: anywhere;
+}
+.intro .notice {
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--amber);
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4aa8ff;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}

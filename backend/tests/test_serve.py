@@ -54,7 +54,7 @@ def test_privacy_policy_in_each_language(lang):
     path = json.loads((source / "locales" / f"{lang}.json").read_text(encoding="utf-8"))["privacy.page"]
     page = client.get(path).text
     assert f'<html lang="{lang}">' in page
-    assert f'href="{path}"' in client.get("/").text  # lien si l'on annule la saisie du mot de passe
+    assert f'href="{path}"' in client.get("/", headers={"Accept-Language": lang}).text  # lien si l'on annule la saisie du mot de passe
     # Rien d'autre à charger : le reste exige le mot de passe.
     assert "/logo.svg" in loaded(page) and loaded(page) <= serve.PUBLIC
     # Tout ce que l'interface garde dans le navigateur doit être décrit.
@@ -66,7 +66,7 @@ def test_privacy_policy_in_each_language(lang):
 def test_legal_notice_in_each_language(lang):
     path = LOCALES[lang]["notice.page"]
     page = client.get(path).text
-    assert f'<html lang="{lang}">' in page and f'href="{path}"' in client.get("/").text
+    assert f'<html lang="{lang}">' in page and f'href="{path}"' in client.get("/", headers={"Accept-Language": lang}).text
     assert "/logo.svg" in loaded(page) and loaded(page) <= serve.PUBLIC
     links = set(re.findall(r'href="(/[^"]+\.html)"', page))
     others = {LOCALES[other]["notice.page"] for other in LOCALES if other != lang}
@@ -108,11 +108,12 @@ def test_logo_and_icons_need_no_password():
     assert {icon["src"] for icon in client.get("/manifest.webmanifest").json()["icons"]} <= serve.PUBLIC
 
 
-def test_sign_in_page_links_to_the_terms():
-    response = client.get("/")
-    assert response.status_code == 401
+@pytest.mark.parametrize("lang", sorted(LOCALES))
+def test_sign_in_page_links_to_the_terms(lang):
+    response = client.get("/", headers={"Accept-Language": lang})
+    assert response.status_code == 401 and f'<html lang="{lang}">' in response.text
     assert response.headers["content-type"].startswith("text/html")
-    assert all(f'href="{path}"' in response.text for path in TERMS)
+    assert [path for path in TERMS if f'href="{path}"' in response.text] == [f"/terms.{lang}.html"]
 
 
 @pytest.mark.parametrize("headers", [

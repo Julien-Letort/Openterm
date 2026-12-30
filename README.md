@@ -252,6 +252,11 @@ Auth0 keeps the passwords, confirms email addresses and sends password reset lin
 keeps the person signed in for 7 days with a cookie (`backend/auth.py`). An account blocked in Auth0 can therefore keep
 its access for up to 7 days; changing the Client Secret signs everyone out.
 
+Someone who signs up with an email address must confirm it first. Until then, `/auth/confirm` tells them where the link was sent, and can send
+it again: at most once a minute and 5 times a day per person, counted in memory. This needs the
+[Management API](#account-management); without it, the page has no such button. That page and the ones shown when sign-in fails are in
+`backend/sign_in_pages.py`, one language at a time.
+
 The round button at the top right, on a computer and on a phone, leads to the profile page (`/#profile`) and to "Sign out". It
 shows the person's Google picture, loaded from Google by the browser, or an icon for other accounts. The page is
 `frontend/src/components/Profile.tsx`: add one `section` for each group of settings.
@@ -282,6 +287,8 @@ Once, in the [Auth0 dashboard](https://manage.auth0.com):
    - Allowed Callback URLs: `https://tradingdata.fr/auth/callback`
    - Allowed Logout URLs: `https://tradingdata.fr/`
    - until the domain works, add the same two addresses on the `run.app` address, separated by a comma
+   - Application Login URI: `https://tradingdata.fr/auth/login`. Auth0 then shows a button back to the site once an address is
+     confirmed or a password changed. Not on previews: it accepts one address only
 2. Anyone can create an account, from the "Sign up" link of Auth0's page: leave **Disable Sign Ups** off
    (Authentication → Database → your connection). They must confirm their address before they can enter.
 3. Before opening to the public:
@@ -493,7 +500,7 @@ All the text is in `frontend/src/locales/` (`fr.json`, `en.json`, `es.json`). Th
 `no_data`, and the interface translates them. Company profiles and news come from Yahoo and are not translated.
 
 To add a language, copy `en.json`, `frontend/public/home.en.html`, `terms.en.html`, `privacy.html` and `legal-notice.html`, translate them, add
-the new terms, privacy and legal notice pages to `PUBLIC` and to the sign-in page (`backend/serve.py`), link the new pages from the other
+the new terms, privacy and legal notice pages to `PUBLIC` (`backend/serve.py`) and to `TEXTS` (`backend/sign_in_pages.py`, translate its texts too), link the new pages from the other
 versions, retake the [homepage's screenshots](#homepage) after adding the language to `docs/home-screens.mjs`,
 and add it to `LANGUAGES` (`backend/auth.py`), `LANGUAGES`, `CATALOGS` (`frontend/src/i18n.ts`) and `SUFFIXES` (`frontend/src/format.ts`). The
 tests fail if a translation is missing.
@@ -540,6 +547,7 @@ backend/preferences.py  preferences saved with each account, in Firestore
 backend/account.py      changes to an account, deletion of the account and its data
 backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/terms_text.py   version and text of the terms, checks and GitHub release
+backend/sign_in_pages.py  address to confirm, failed sign-in, account required
 backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache

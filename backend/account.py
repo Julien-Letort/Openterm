@@ -75,19 +75,21 @@ class Management:
     """Management API d'Auth0. `domain` est l'adresse d'origine du tenant (*.auth0.com), pas le domaine personnalisé : elle
     sert d'identifiant à l'API, et un jeton n'est accepté que sur le domaine qui l'a donné."""
 
-    def __init__(self, domain: str, client_id: str, client_secret: str, **client_kwargs: Any) -> None:
+    def __init__(self, domain: str, client_id: str, client_secret: str, sign_in_client: str = "",
+                 **client_kwargs: Any) -> None:
         self.url = f"https://{domain}"
+        self.sign_in_client = sign_in_client  # Auth0 écrit au nom de cette application
         self.credentials = {"grant_type": "client_credentials", "client_id": client_id, "client_secret": client_secret,
                             "audience": f"{self.url}/api/v2/"}
         self.client_kwargs = client_kwargs
 
-    def _user(self, method: str, user_id: str, accepted: tuple[int, ...], **request: Any) -> int:
-        """Appelle /users/{user_id} et rend le code de la réponse, qui doit être dans `accepted`."""
+    def _call(self, method: str, path: str, accepted: tuple[int, ...], **request: Any) -> int:
+        """Appelle `path` et rend le code de la réponse, qui doit être dans `accepted`."""
         try:
             with httpx2.Client(timeout=SECONDS, **self.client_kwargs) as client:
                 token = client.post(f"{self.url}/oauth/token", data=self.credentials).raise_for_status().json()
                 response = client.request(
-                    method, f"{self.url}/api/v2/users/{quote(user_id, safe='')}",
+                    method, f"{self.url}/api/v2/{path}",
                     headers={"Authorization": f"Bearer {token['access_token']}"}, **request)
         except httpx2.HTTPStatusError as exc:
             raise Failed(f"jeton refusé, HTTP {exc.response.status_code}") from None
@@ -96,6 +98,14 @@ class Management:
         if response.status_code not in accepted:
             raise Failed(f"HTTP {response.status_code}")
         return response.status_code
+
+    def _user(self, method: str, user_id: str, accepted: tuple[int, ...], **request: Any) -> int:
+        return self._call(method, f"users/{quote(user_id, safe='')}", accepted, **request)
+
+    def send_confirmation(self, user_id: str) -> None:
+        """Envoie à nouveau le lien qui confirme l'adresse. Auth0 l'enverra un peu plus tard : c'est une tâche."""
+        self._call("POST", "jobs/verification-email", (201,),
+                   json={"user_id": user_id, **({"client_id": self.sign_in_client} if self.sign_in_client else {})})
 
     def delete(self, user_id: str) -> None:
         self._user("DELETE", user_id, (204, 404))  # 404 : déjà supprimé, lors d'un premier essai
@@ -153,7 +163,7 @@ def _management() -> Management | None:
     if not (domain and client_id and secret):
         raise RuntimeError("AUTH0_MANAGEMENT_DOMAIN, AUTH0_MANAGEMENT_CLIENT_ID et AUTH0_MANAGEMENT_CLIENT_SECRET "
                            "vont ensemble : il en manque.")
-    return Management(domain, client_id, secret)
+    return Management(domain, client_id, secret, os.environ.get("AUTH0_CLIENT_ID", "").strip())
 
 
 def _passwords() -> Passwords | None:
