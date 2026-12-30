@@ -35,7 +35,7 @@ class FakeTenant:
 
     def __init__(self):
         self.users, self.status, self.token_status, self.calls = {USER, "auth0|2", "google-oauth2|3"}, None, 200, []
-        self.changes = []
+        self.changes, self.sent = [], []
 
     def reply(self, request):
         assert request.url.host == TENANT
@@ -45,6 +45,9 @@ class FakeTenant:
                             "audience": f"https://{TENANT}/api/v2/"}
             return httpx2.Response(self.token_status, json={"access_token": "m2m-token"})
         assert request.headers["authorization"] == "Bearer m2m-token"
+        if request.url.path == "/api/v2/jobs/verification-email":
+            self.sent.append(json.loads(request.content))
+            return httpx2.Response(self.status or 201, json={"status": "pending"})
         prefix, user = request.url.raw_path.decode().rsplit("/", 1)
         assert prefix == "/api/v2/users"
         self.calls.append((request.method, unquote(user)))
@@ -85,7 +88,7 @@ class FakeData:
 def tenant(monkeypatch):
     fake = FakeTenant()
     monkeypatch.setattr(account, "management",
-                        account.Management(TENANT, "m2m", "m2m-secret", transport=httpx2.MockTransport(fake.reply)))
+                        account.Management(TENANT, "m2m", "m2m-secret", "client", transport=httpx2.MockTransport(fake.reply)))
     return fake
 
 
@@ -159,7 +162,9 @@ def test_an_ordinary_sign_in_is_not_a_proof(client, auth0, tenant, data):  # noq
 def test_confirming_with_another_account_changes_nothing(client, auth0, tenant, data):  # noqa: F811
     sign_in(client, auth0)
     _, response = confirm(client, auth0, sub="auth0|2", email="bob@example.com")
-    assert response.status_code == 403 and "autre compte" in response.text
+    assert response.headers["location"] == "/auth/other"
+    page = client.get("/auth/other")
+    assert page.status_code == 403 and "autre compte" in page.text and 'href="/#profile"' in page.text
     assert client.get("/api/me").json()["user"]["email"] == "ada@example.com"
     assert client.delete("/api/me").status_code == 403 and not tenant.calls
 
@@ -376,7 +381,7 @@ def test_the_address_cannot_be_changed(client, auth0, tenant):  # noqa: F811
 def test_an_unconfirmed_address_is_refused_when_confirming_too(client, auth0, tenant, data):  # noqa: F811
     sign_in(client, auth0)
     _, response = confirm(client, auth0, email_verified=False)
-    assert response.status_code == 403 and me(client)["confirmed"] is False
+    assert response.headers["location"] == "/auth/failed" and me(client)["confirmed"] is False
 
 
 @pytest.mark.parametrize("status", [400, 403, 409, 500, "down"])
