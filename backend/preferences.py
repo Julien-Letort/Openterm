@@ -1,9 +1,10 @@
-"""Préférences de chaque compte (langue, liste de suivi, dispositions enregistrées), gardées dans Firestore.
+"""Préférences de chaque compte (langue, format des dates, liste de suivi, dispositions enregistrées), gardées dans Firestore.
 
 Un document par personne : users/{identifiant Auth0} = {"preferences": {"lang": "fr", …}, "updated": date}. Ni adresse
 e-mail ni nom : ils restent chez Auth0. FIRESTORE_PROJECT désigne le projet Google Cloud ; sans lui, ou si la base ne
 répond pas, l'application marche quand même et les choix restent dans le navigateur.
 L'accord aux conditions d'utilisation est à part, dans users/{identifiant}/terms : voir terms.py.
+La suppression d'un compte est dans account.py.
 
 Pour ajouter une préférence : un champ facultatif dans Preferences, et son équivalent dans frontend/src/api.ts.
 """
@@ -49,6 +50,7 @@ class Preferences(Strict):
     """None : rien d'enregistré. Une liste vide est un choix : la personne a tout retiré."""
 
     lang: Literal["fr", "en", "es"] | None = None
+    dates: Literal["auto", "dmy", "mdy", "ymd"] | None = None
     watchlist: Annotated[list[Symbol], Field(max_length=200)] | None = None
     layouts: Annotated[list[Layout], Field(max_length=100)] | None = None
 
@@ -71,10 +73,10 @@ class Store:
         self.project = project
 
     @cached_property
-    def _users(self) -> Any:
+    def client(self) -> Any:
         from google.cloud import firestore  # long à charger, et inutile sans comptes
 
-        return firestore.Client(project=self.project).collection("users")
+        return firestore.Client(project=self.project)
 
     @cached_property
     def limits(self) -> dict[str, Any]:
@@ -85,7 +87,7 @@ class Store:
         return {"retry": again, "timeout": SECONDS}
 
     def document(self, user_id: str) -> Any:
-        return self._users.document(quote(user_id, safe="|"))  # « / » est interdit dans un identifiant
+        return self.client.collection("users").document(quote(user_id, safe="|"))  # « / » est interdit dans un identifiant
 
     def read(self, user_id: str) -> Preferences | None:
         """Choix enregistrés, vides s'il n'y en a pas ; None si la base ne répond pas."""

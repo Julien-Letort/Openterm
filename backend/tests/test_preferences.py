@@ -17,7 +17,7 @@ from preferences import Preferences, Store
 
 emulator = pytest.mark.skipif(not os.environ.get("FIRESTORE_EMULATOR_HOST"), reason="sans émulateur Firestore")
 URL = "/api/me/preferences"
-NOTHING = {"lang": None, "watchlist": None, "layouts": None}
+NOTHING = {"lang": None, "dates": None, "watchlist": None, "layouts": None}
 LAYOUT = {"name": "MATIN 2", "items": [{"i": "MAIN", "x": 0, "y": 0, "w": 24, "h": 24}]}
 
 
@@ -52,15 +52,24 @@ def test_language_is_kept_with_the_account(client, auth0, store):  # noqa: F811
     assert saved(client) == NOTHING | {"lang": "es"} and store.saved == {"auth0|1": {"lang": "es"}}
 
 
+def test_date_format_is_kept_with_the_account(client, auth0, store):  # noqa: F811
+    sign_in(client, auth0)
+    client.patch(URL, json={"lang": "es"})
+    for dates in ("dmy", "mdy", "ymd", "auto"):
+        assert client.patch(URL, json={"dates": dates}).status_code == 204
+        assert saved(client) == NOTHING | {"lang": "es", "dates": dates}
+    assert client.patch(URL, json={"dates": "dd/mm"}).status_code == 422
+
+
 def test_watchlist_and_layouts_are_kept_with_the_account(client, auth0, store):  # noqa: F811
     sign_in(client, auth0)
     symbols = ["AAPL", "MC.PA", "^GSPC", "EURUSD=X", "BRK-B"]
     assert client.patch(URL, json={"watchlist": symbols}).status_code == 204
     assert client.patch(URL, json={"layouts": [LAYOUT]}).status_code == 204
-    assert saved(client) == {"lang": None, "watchlist": symbols, "layouts": [LAYOUT]}
+    assert saved(client) == NOTHING | {"watchlist": symbols, "layouts": [LAYOUT]}
     # Une liste vide est un choix, à ne pas confondre avec « rien d'enregistré ».
     assert client.patch(URL, json={"watchlist": [], "layouts": []}).status_code == 204
-    assert saved(client) == {"lang": None, "watchlist": [], "layouts": []}
+    assert saved(client) == NOTHING | {"watchlist": [], "layouts": []}
 
 
 def test_one_person_cannot_reach_the_choices_of_another(client, auth0, store):  # noqa: F811

@@ -39,6 +39,7 @@
 
   /* iOS agrandit la page quand on entre dans un champ de moins de 16 px. */
   .cmdbar input,
+  .page-form input,
   .lyt-save input,
   .chart-tools select,
   .study-row input[type='number'],

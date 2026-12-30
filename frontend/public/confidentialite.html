@@ -71,6 +71,12 @@
             <td>Jusqu'à la suppression du compte</td>
           </tr>
           <tr>
+            <td>Trace d'un compte supprimé : empreinte de son identifiant, date de la suppression</td>
+            <td>Empêcher une session restée ouverte sur un autre appareil de recréer des données</td>
+            <td>Intérêt légitime à rendre la suppression effective (art. 6.1.f)</td>
+            <td>7 jours, puis effacement automatique, en général sous 24 heures</td>
+          </tr>
+          <tr>
             <td>Journal des connexions, tenu par Auth0 : adresse IP, date et heure, navigateur, résultat</td>
             <td>Protéger les comptes, repérer les accès abusifs</td>
             <td>Intérêt légitime à assurer la sécurité des comptes (art. 6.1.f)</td>
@@ -87,7 +93,7 @@
             <td>30 jours</td>
           </tr>
           <tr>
-            <td>Préférences enregistrées avec votre compte : langue, liste de suivi et dispositions enregistrées</td>
+            <td>Préférences enregistrées avec votre compte : langue, format des dates, liste de suivi et dispositions enregistrées</td>
             <td>Appliquer vos choix sur tous vos appareils</td>
             <td>Exécution du contrat : les conditions d'utilisation (art. 6.1.b)</td>
             <td>Jusqu'à la suppression du compte</td>
@@ -114,6 +120,7 @@
       <li><code>openterm.chart</code> : le type, l'échelle et les indicateurs du graphique ;</li>
       <li><code>openterm.drawings</code> : vos dessins et vos notes sur les graphiques, par titre ;</li>
       <li><code>openterm.layout</code> : la disposition des panneaux, et celles que vous avez enregistrées, qui le sont aussi avec votre compte ;</li>
+      <li><code>openterm.dates</code> : le format des dates que vous avez choisi, enregistré aussi avec votre compte ;</li>
       <li><code>openterm.lang</code> : la langue que vous avez choisie, enregistrée aussi avec votre compte ;</li>
       <li><code>openterm.synced.*</code> : si la liste de suivi et les dispositions de cet appareil sont déjà enregistrées avec votre compte.</li>
     </ul>
@@ -127,7 +134,7 @@
     <p>
       Un cookie, <code>__Host-session</code>, vous garde connecté. Il contient votre adresse e-mail,
       votre nom s'il est fourni, l'adresse de votre photo de profil Google si vous vous connectez avec Google,
-      l'identifiant de votre compte et la version des conditions acceptée, et expire après 7 jours ou à la déconnexion. La page de connexion d'Auth0 dépose ses propres cookies, nécessaires à la connexion et à sa sécurité. Si vous choisissez Google, sa page de
+      l'identifiant de votre compte, la version des conditions acceptée et l'heure à laquelle vous vous êtes identifié, et expire après 7 jours ou à la déconnexion. La page de connexion d'Auth0 dépose ses propres cookies, nécessaires à la connexion et à sa sécurité. Si vous choisissez Google, sa page de
       connexion dépose aussi les siens.
     </p>
 
@@ -166,6 +173,15 @@
     <p>Artware Solutions LLC est établie aux États-Unis et peut consulter les données décrites ici depuis ce pays.</p>
 
     <h2>6. Vos droits</h2>
+    <p>
+      Votre profil permet de changer votre mot de passe et, quand cette option y est proposée, votre nom.
+      Pour un compte Google, ces changements se font chez Google.
+    </p>
+    <p>
+      Vous pouvez supprimer votre compte depuis votre profil quand cette option y est proposée, ou en nous écrivant. Le compte
+      et toutes les données enregistrées avec lui sont alors effacés, y compris la preuve de votre accord aux conditions.
+      Les journaux gardent la durée indiquée plus haut.
+    </p>
     <p>
       Vous pouvez demander l'accès à vos données, leur rectification, leur effacement ou la limitation de leur
       traitement, et en recevoir une copie. Vous pouvez aussi vous opposer, pour des raisons tenant à votre
