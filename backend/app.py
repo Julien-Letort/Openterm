@@ -19,13 +19,15 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Callable
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 import account
 import auth
 import macro
 import options as opt
+import pictures
 import preferences
 import screens
 from errors import DataError, http_error, live_error
@@ -549,7 +551,7 @@ def me(request: Request) -> dict:
     if saved is not None and account.is_deleted(session):  # supprimé depuis un autre appareil
         session.clear()
         raise http_error(401, "signed_out")
-    return {"user": {"email": user["email"], "name": user.get("name"), "picture": user.get("picture"),
+    return {"user": {"email": user["email"], "name": user.get("name"), **pictures.current(user),
                      "preferences": saved and saved.model_dump(),
                      "deletable": account.can_delete(), "confirmed": account.recently_confirmed(session),
                      "password": account.has_password(user), "editable": account.can_edit(user)}}
@@ -619,6 +621,57 @@ def password_link(request: Request) -> None:
     except account.Failed as exc:
         account.log.error("Lien de mot de passe non envoyé : %s", exc)
         raise http_error(503, "password_link_failed") from None
+
+
+@app.get(pictures.PATH)
+def picture(request: Request) -> Response:
+    """Photo de la personne connectée, et d'elle seule : son identifiant vient de sa session."""
+    user = signed_in(request)
+    try:
+        image = pictures.read(user["id"]) if preferences.store else None
+    except Exception as exc:
+        pictures.log.warning("Photo illisible : %s", type(exc).__name__)
+        raise http_error(503, "picture_not_changed") from None
+    if not image:
+        return Response(status_code=404, headers={"Cache-Control": "no-store"})
+    return Response(image, media_type=pictures.TYPE,
+                    headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+
+
+def _change_picture(request: Request, content: bytes | None) -> dict:
+    """`content` : image envoyée, ou None pour retirer la photo."""
+    user = signed_in(request)
+    try:
+        image = None if content is None else pictures.redraw(content)
+    except pictures.TooLarge:
+        raise http_error(422, "picture_too_large") from None
+    except pictures.Unreadable:
+        raise http_error(422, "picture_unreadable") from None
+    if not preferences.store:
+        raise http_error(503, "picture_not_changed")
+    try:
+        if image is None:
+            pictures.remove(user["id"])
+        return pictures.shown(user, image and pictures.save(user["id"], image))
+    except Exception as exc:
+        pictures.log.error("Photo non modifiée : %s", type(exc).__name__)
+        raise http_error(503, "picture_not_changed") from None
+
+
+@app.put(pictures.PATH)
+async def change_picture(request: Request) -> dict:
+    """Le corps de la requête est l'image elle-même."""
+    content = b""
+    async for part in request.stream():
+        content += part
+        if len(content) > pictures.BYTES:
+            raise http_error(413, "picture_too_large")
+    return await run_in_threadpool(_change_picture, request, content)
+
+
+@app.delete(pictures.PATH)
+def remove_picture(request: Request) -> dict:
+    return _change_picture(request, None)
 
 
 @app.patch("/api/me/preferences", status_code=204)

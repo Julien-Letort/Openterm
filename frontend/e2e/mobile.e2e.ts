@@ -572,6 +572,85 @@ test.describe('profil', () => {
     await expect(remove(page)).toBeVisible() // mais il peut être supprimé
   })
 
+  test('ajouter, recadrer puis retirer une photo', async ({ page }) => {
+    const sent: { method: string; type?: string; body: Buffer | null }[] = []
+    let status = 503
+    await page.route('**/api/me/picture*', (route) => {
+      const asked = route.request()
+      if (asked.method() === 'GET') return route.fulfill({ contentType: 'image/jpeg', body: sent.at(-1)!.body! })
+      sent.push({ method: asked.method(), type: asked.headers()['content-type'], body: asked.postDataBuffer() })
+      if (status !== 200) return route.fulfill({ status, json: { detail: { code: 'picture_not_changed' } } })
+      return route.fulfill({ json: asked.method() === 'PUT'
+        ? { picture: '/api/me/picture?v=1', own_picture: true } : { picture: null, own_picture: false } })
+    })
+    // Une photo deux fois plus large que haute : rouge à gauche, bleue à droite.
+    const photo = Buffer.from(await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 800
+      canvas.height = 400
+      const context = canvas.getContext('2d')!
+      context.fillStyle = '#f00'
+      context.fillRect(0, 0, 400, 400)
+      context.fillStyle = '#00f'
+      context.fillRect(400, 0, 400, 400)
+      return canvas.toDataURL('image/png').split(',')[1]
+    }), 'base64')
+    const choose = async (buffer: Buffer) => {
+      const chooser = page.waitForEvent('filechooser')
+      await page.getByRole('button', { name: /^(Ajouter une|Changer la) photo$/ }).click()
+      await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer })
+    }
+    const section = page.locator('.page section').first()
+    const frame = page.getByRole('group', { name: /Recadrer/ })
+    const save = section.getByRole('button', { name: 'Enregistrer' })
+
+    await signedInAs(page, { ...PASSWORD_ACCOUNT, own_picture: false })
+    await openProfile(page)
+    await choose(Buffer.from('pas une image'))
+    await expect(section).toContainText('cette image ne peut pas être lue')
+
+    await choose(photo)
+    await expect(frame).toBeFocused()
+    await page.keyboard.press('Escape') // annule, sans quitter le profil
+    await expect(frame).toHaveCount(0)
+    await expect(title(page)).toBeVisible()
+
+    await choose(photo)
+    await expectFits(page)
+    const box = (await frame.boundingBox())!
+    await page.mouse.move(box.x + 60, box.y + 60)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 230, box.y + 60, { steps: 4 }) // montre la gauche : tout est rouge
+    await page.mouse.up()
+    await save.click()
+    await expect(section).toContainText("n'a pas pu être enregistrée")
+    status = 200
+    await save.click() // le recadrage est resté
+    await expect(section).toContainText('Photo enregistrée.')
+    expect(sent.map(({ method, type }) => [method, type])).toEqual([['PUT', 'image/jpeg'], ['PUT', 'image/jpeg']])
+    const right = await page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob())
+      const canvas = document.createElement('canvas')
+      const context = canvas.getContext('2d')!
+      canvas.width = canvas.height = 512
+      context.drawImage(image, 0, 0)
+      return [image.width, image.height, ...context.getImageData(500, 256, 1, 1).data]
+    }, sent[1].body!.toString('base64'))
+    expect(right.slice(0, 2)).toEqual([512, 512])
+    expect(right[2]).toBeGreaterThan(240)
+    expect(right[4]).toBeLessThan(15)
+    for (const place of ['.page header', '.account-btn'])
+      await expect(page.locator(`${place} .avatar img`)).toHaveAttribute('src', '/api/me/picture?v=1')
+
+    await section.getByRole('button', { name: 'Retirer la photo' }).click()
+    await expect(section).toContainText('Photo retirée.')
+    await expect(page.locator('.avatar img')).toHaveCount(0)
+
+    await signedInAs(page, { ...PASSWORD_ACCOUNT, own_picture: null }) // base en panne
+    await openProfile(page)
+    await expect(page.getByRole('button', { name: /photo/ })).toHaveCount(0)
+  })
+
   test("n'apparaît pas sans comptes", async ({ page }) => {
     await page.goto('/#profile')
     const me = page.waitForResponse('**/api/me')

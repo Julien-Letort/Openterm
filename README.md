@@ -258,8 +258,15 @@ it again: at most once a minute and 5 times a day per person, counted in memory.
 `backend/sign_in_pages.py`, one language at a time.
 
 The round button at the top right, on a computer and on a phone, leads to the profile page (`/#profile`) and to "Sign out". It
-shows the person's Google picture, loaded from Google by the browser, or an icon for other accounts. The page is
+shows the picture chosen on the profile page, else the person's Google picture, loaded from Google by the browser, else an icon. The page is
 `frontend/src/components/Profile.tsx`: add one `section` for each group of settings.
+
+### Profile picture
+
+Anyone with an account can add, change or remove a picture, Google accounts included: it replaces the Google one on this site only. The
+browser crops it to a square (`frontend/src/components/PictureEditor.tsx`); the server accepts JPEG, PNG and WebP, checked from the content,
+and keeps only a copy redrawn at 256 pixels, without the file's hidden data (`backend/pictures.py`). It is stored in Firestore
+under the account, can be read only by its owner, and is erased with the account. Without Firestore, the profile does not offer it.
 
 ### Preferences
 
@@ -557,6 +564,7 @@ backend/preferences.py  preferences saved with each account, in Firestore
 backend/account.py      changes to an account, deletion of the account and its data
 backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/terms_text.py   version and text of the terms, checks and GitHub release
+backend/pictures.py     the profile picture chosen on the site
 backend/password_changes.py  ends open sessions when a password changes
 deploy/auth0-password-changed.js  the Auth0 Action that tells the server about it
 backend/sign_in_pages.py  address to confirm, failed sign-in, account required

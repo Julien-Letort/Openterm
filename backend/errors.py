@@ -10,7 +10,8 @@ from fastapi import HTTPException
 # Tous les codes possibles : un test vérifie que chacun est traduit.
 CODES = {
     "account_not_changed", "account_not_editable", "confirm_identity", "deletion_failed", "deletion_unavailable", "empty_curve", "empty_screen", "empty_series", "live_unavailable", "no_closes", "no_data", "no_expirations",
-    "no_indicators", "no_news", "no_quotes", "no_recent_data", "no_symbol", "password_link_failed", "preferences_not_saved", "price_unavailable", "profile_not_found",
+    "no_indicators", "no_news", "no_quotes", "no_recent_data", "no_symbol", "password_link_failed", "picture_not_changed", "picture_too_large", "picture_unreadable",
+    "preferences_not_saved", "price_unavailable", "profile_not_found",
     "signed_out", "timeout", "unknown_interval", "unknown_list", "unknown_period", "unknown_region", "unknown_screen",
 }
 
