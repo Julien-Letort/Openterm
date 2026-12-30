@@ -5,6 +5,7 @@ e-mail ni nom : ils restent chez Auth0. FIRESTORE_PROJECT désigne le projet Goo
 répond pas, l'application marche quand même et les choix restent dans le navigateur.
 L'accord aux conditions d'utilisation est à part, dans users/{identifiant}/terms : voir terms.py.
 La date du dernier changement de mot de passe est à côté, dans « password_changed » : voir password_changes.py.
+La photo de profil est à part aussi, dans users/{identifiant}/pictures : voir pictures.py.
 La suppression d'un compte est dans account.py.
 
 Pour ajouter une préférence : un champ facultatif dans Preferences, et son équivalent dans frontend/src/api.ts.

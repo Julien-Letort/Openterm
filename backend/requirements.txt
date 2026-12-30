@@ -3,5 +3,6 @@ fastapi
 google-cloud-firestore
 httpx2
 itsdangerous
+pillow
 uvicorn
 yfinance

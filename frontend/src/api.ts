@@ -101,11 +101,17 @@ const get = async <T>(path: string): Promise<T> => (await request(path)).json()
 
 const q = encodeURIComponent
 
-/** Personne connectée. Le nom manque quand Auth0 n'en donne pas ; la photo vient seulement de Google. */
-export interface Account {
+/** Photo à montrer : celle choisie ici, sinon celle de Google. */
+export interface Picture {
+  picture: string | null
+  /** Elle a été choisie ici. null : elle ne peut pas être changée pour l'instant. */
+  own_picture?: boolean | null
+}
+
+/** Personne connectée. Le nom manque quand Auth0 n'en donne pas. */
+export interface Account extends Picture {
   email: string
   name: string | null
-  picture: string | null
   /** Choix gardés avec le compte ; null quand la base de données ne répond pas. */
   preferences: Preferences | null
   /** Le serveur sait supprimer le compte ; sinon, il faut écrire. */
@@ -139,6 +145,9 @@ export const api = {
   me: () => get<{ user: Account | null }>('/api/me'),
   deleteAccount: () => request('/api/me', { method: 'DELETE' }),
   changeName: (name: string) => send('/api/me/name', 'PUT', { name }),
+  changePicture: async (image: Blob): Promise<Picture> =>
+    (await request('/api/me/picture', { method: 'PUT', headers: { 'Content-Type': image.type }, body: image })).json(),
+  removePicture: async (): Promise<Picture> => (await request('/api/me/picture', { method: 'DELETE' })).json(),
   sendPasswordLink: () => request('/api/me/password', { method: 'POST' }),
   savePreferences: (changes: Partial<Preferences>) => send('/api/me/preferences', 'PATCH', changes),
   quotes: (symbols: string[]) => get<Sourced<Quote[]>>(`/api/quotes?symbols=${q(symbols.join(','))}`),

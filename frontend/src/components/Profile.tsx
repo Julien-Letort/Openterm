@@ -9,6 +9,7 @@ import { Avatar } from './Avatar'
 import { DateFormatMenu } from './DateFormatMenu'
 import { DeleteAccount } from './DeleteAccount'
 import { LanguageMenu } from './LanguageMenu'
+import { PictureEditor } from './PictureEditor'
 
 interface Props {
   user: Account
@@ -38,6 +39,7 @@ export function Profile({ user, onEdited, onDeleted }: Props) {
         </header>
         <section>
           <h2>{t('account.section')}</h2>
+          {user.own_picture != null && <PictureEditor user={user} onEdited={onEdited} />}
           <AccountDetails user={user} onEdited={onEdited} />
           <a className="page-action" href="/auth/logout">{t('account.sign_out')}</a>
         </section>
