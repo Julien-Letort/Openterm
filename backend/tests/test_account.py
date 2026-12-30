@@ -322,8 +322,8 @@ def test_previews_are_apart_from_production():
     """Le code d'une pull request peut lire les secrets d'un aperçu : il ne doit rien pouvoir sur les comptes de production."""
     preview, production = ((BACKEND.parent / ".github" / "workflows" / name).read_text(encoding="utf-8")
                            for name in ("preview.yml", "deploy.yml"))
-    assert "management" not in preview.lower()
-    for name in ("AUTH0_DOMAIN", "AUTH0_CLIENT_ID", "PROJECT"):
+    assert "AUTH0_MANAGEMENT_DOMAIN=$AUTH0_DOMAIN," in preview
+    for name in ("AUTH0_DOMAIN", "AUTH0_CLIENT_ID", "AUTH0_MANAGEMENT_CLIENT_ID", "PROJECT"):
         ours, theirs = (re.search(rf"^  {name}: (\S+)", text, re.M).group(1) for text in (preview, production))
         assert ours != theirs, name
     assert "login.tradingdata.fr" not in preview and "tradingdatafr." not in preview

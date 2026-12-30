@@ -339,7 +339,7 @@ People can change their name, and delete their account, from the profile page on
    deployment fails, and production stays on its current version, if the secret does not exist.
 
 **Never give these credentials to previews**: code from a pull request can read a preview's secrets, so it could change or delete
-the accounts of production. This is not set up on previews, where the profile therefore shows the email address.
+the accounts of production. [Previews](#previews) have their own application, in their own tenant.
 
 **Name and password** are only offered to accounts created with an email address; Google manages those of the others.
 
@@ -367,7 +367,7 @@ the accounts of production. This is not set up on previews, where the profile th
 `users` → the document with the same ID): first its collections, such as `terms`, then the document itself. Deleting only the document
 leaves them behind.
 
-If the person also used previews, delete their data in the dev project's database in the same way: production cannot reach it.
+Previews accounts are separate: people delete them from the profile page of any preview.
 
 ### Previews
 
@@ -396,7 +396,10 @@ production's secrets or accounts. To set them up, once:
    bash deploy/setup-gcp.sh YOUR_DEV_PROJECT_ID preview
    ```
 
-3. Set `PROJECT`, `PROJECT_NUMBER`, `AUTH0_DOMAIN` and `AUTH0_CLIENT_ID` in `.github/workflows/preview.yml`.
+   It then asks for the Client Secret of a **Machine to Machine** application, also in that tenant: create it as described in
+   [Account management](#account-management), so that changing and deleting an account can be tried on previews.
+3. Set `PROJECT`, `PROJECT_NUMBER`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_MANAGEMENT_CLIENT_ID` in
+   `.github/workflows/preview.yml`.
 4. For Google sign-in, follow [the same steps](#google-sign-in) with a separate Google client, created in the dev project, whose
    redirect URI is `https://tradingdata-nonprod.eu.auth0.com/login/callback`. Leave its audience in testing mode and list the people
    who test: nobody else can then sign in with Google. Enter its ID and secret in the previews' tenant. Otherwise, turn off
