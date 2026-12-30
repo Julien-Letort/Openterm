@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import time
 import uuid
+from types import SimpleNamespace
 
 import pytest
 from conftest import BACKEND
@@ -16,6 +17,7 @@ from test_preferences import emulator, store  # noqa: F401
 import account
 import password_changes
 import preferences
+import serve
 from password_changes import PATH, signature
 from sign_in_pages import CHANGED
 
@@ -58,13 +60,16 @@ def test_every_device_is_signed_out_at_once(client, auth0, store):  # noqa: F811
     assert bob.get("/api/me").status_code == 200
 
 
-def test_the_reason_is_given_once(client, auth0, store):  # noqa: F811
+def test_the_reason_is_given(client, auth0, store, monkeypatch):  # noqa: F811
     sign_in(client, auth0)
     time.sleep(0.01)
     tell(client, after=0)
-    assert client.get("/").headers["location"] == CHANGED
+    assert client.get("/api/status").status_code == client.get("/api/me").status_code == 401
+    for _ in range(3):  # le terminal se recharge à chaque refus : la page d'accueil ne doit pas remplacer l'explication
+        assert client.get("/").headers["location"] == CHANGED
     page = client.get(CHANGED)
     assert page.status_code == 200 and "Votre mot de passe a changé" in page.text and "fresh=1" in page.text
+    monkeypatch.setattr(serve, "time", SimpleNamespace(time=lambda: time.time() + 61))
     home = client.get("/")
     assert home.status_code == 200 and "/auth/login" in home.text
 

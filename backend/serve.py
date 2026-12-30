@@ -15,6 +15,7 @@ import base64
 import binascii
 import os
 import secrets
+import time
 from pathlib import Path
 
 from starlette.datastructures import MutableHeaders
@@ -126,12 +127,13 @@ class Accounts:
         signed_in = bool(scope["session"].get("user"))
         if signed_in and await password_changes.changes.ended(scope["session"], opening=scope["path"] == "/api/me"):
             scope["session"].clear()
-            scope["session"]["password_changed"] = True  # à dire une fois, à la place de la page d'accueil
+            scope["session"]["password_changed"] = time.time()  # à dire à la place de la page d'accueil
             signed_in = False
         if scope["method"] in ("GET", "HEAD"):
             if scope["path"] in HOME:
                 return RedirectResponse("/", 302) if signed_in else home_page(HOME[scope["path"]])
-            if scope["path"] == "/" and not signed_in and scope["session"].pop("password_changed", None):
+            # Pendant une minute, et non une seule fois : le terminal se recharge plusieurs fois de suite, et dans chaque onglet.
+            if scope["path"] == "/" and not signed_in and time.time() - scope["session"].get("password_changed", 0) < 60:
                 return RedirectResponse(sign_in_pages.CHANGED, 302, {"Cache-Control": "no-store"})
             if scope["path"] == "/" and not signed_in:
                 return home_page(sign_in_pages.browser_language(Request(scope).headers.get("accept-language", "")))
