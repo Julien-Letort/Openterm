@@ -63,22 +63,20 @@ if [ -z "$(gc secrets versions list "$SECRET" --filter=state=ENABLED --format='v
   printf %s "$value" | gc secrets versions add "$SECRET" --data-file=-
 fi
 
-# Optional, and only in production: this secret can change or delete any account of the production Auth0 tenant.
+# Optional. This secret can change or delete any account of its Auth0 tenant: previews must have another one than production.
 MANAGEMENT="auth0-management-secret"
 management=false
-if [ "$WORKFLOW" = deploy.yml ]; then
-  step "Optional secret: $MANAGEMENT, so that people can change or delete their account"
-  if [ -n "$(gc secrets versions list "$MANAGEMENT" --filter=state=ENABLED --format='value(name)' 2>/dev/null || true)" ]; then
+step "Optional secret: $MANAGEMENT, so that people can change or delete their account"
+if [ -n "$(gc secrets versions list "$MANAGEMENT" --filter=state=ENABLED --format='value(name)' 2>/dev/null || true)" ]; then
+  management=true
+else
+  read -rsp "Client Secret of the Auth0 machine-to-machine application for $AUTH0_APP (press Enter to skip): " value
+  echo
+  if [ -n "$value" ]; then
+    gc secrets describe "$MANAGEMENT" >/dev/null 2>&1 ||
+      retry gc secrets create "$MANAGEMENT" --replication-policy=automatic
+    printf %s "$value" | gc secrets versions add "$MANAGEMENT" --data-file=-
     management=true
-  else
-    read -rsp "Client Secret of the Auth0 machine-to-machine application (press Enter to skip): " value
-    echo
-    if [ -n "$value" ]; then
-      gc secrets describe "$MANAGEMENT" >/dev/null 2>&1 ||
-        retry gc secrets create "$MANAGEMENT" --replication-policy=automatic
-      printf %s "$value" | gc secrets versions add "$MANAGEMENT" --data-file=-
-      management=true
-    fi
   fi
 fi
 
