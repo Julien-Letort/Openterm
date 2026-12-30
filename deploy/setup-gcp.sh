@@ -50,7 +50,7 @@ gc services enable run.googleapis.com artifactregistry.googleapis.com secretmana
   iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com cloudresourcemanager.googleapis.com
 NUMBER="$(gc projects describe "$PROJECT" --format='value(projectNumber)')"
 
-# Previews have their own Auth0 application: code from a pull request can read this secret.
+# Previews have their own Auth0 tenant: code from a pull request can read this secret.
 SECRET="auth0-client-secret"
 if [ "$WORKFLOW" = deploy.yml ]; then AUTH0_APP="production"; else AUTH0_APP="previews"; fi
 step "Secret: $SECRET"
@@ -63,7 +63,7 @@ if [ -z "$(gc secrets versions list "$SECRET" --filter=state=ENABLED --format='v
   printf %s "$value" | gc secrets versions add "$SECRET" --data-file=-
 fi
 
-# Optional, and only in production: this secret can change or delete any account of the Auth0 tenant, which previews share.
+# Optional, and only in production: this secret can change or delete any account of the production Auth0 tenant.
 MANAGEMENT="auth0-management-secret"
 management=false
 if [ "$WORKFLOW" = deploy.yml ]; then

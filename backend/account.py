@@ -21,8 +21,8 @@ Un module dont les données sont sous users/{identifiant} n'a rien à faire. Pou
 Et avant toute écriture au nom d'une personne : account.is_deleted(request.session).
 
 Auth0 : une application « Machine to Machine » qui a les droits de MANAGEMENT_SCOPES, dans les variables
-AUTH0_MANAGEMENT_*. Sans elles, le site marche et le profil dit d'écrire à l'adresse de contact. Jamais sur les aperçus :
-le tenant Auth0 est le même qu'en production, et le code d'une pull request pourrait y supprimer n'importe qui.
+AUTH0_MANAGEMENT_*. Sans elles, le site marche et le profil dit d'écrire à l'adresse de contact. Jamais celles de la
+production sur les aperçus : le code d'une pull request pourrait y supprimer n'importe qui.
 """
 
 from __future__ import annotations

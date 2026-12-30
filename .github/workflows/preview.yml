@@ -16,9 +16,9 @@ env:
   PROJECT_NUMBER: "4696742069"  # printed by deploy/setup-gcp.sh
   REGION: europe-west1
   SERVICE: openterm-pr-${{ github.event.number }}
-  # The previews' own Auth0 application, never the production one: code from a pull request can read its secret.
-  AUTH0_DOMAIN: login.tradingdata.fr  # custom domain of the Auth0 tenant tradingdatafr.eu.auth0.com
-  AUTH0_CLIENT_ID: uZtttA5VltM89wbVCHqTa3pxRsJwYk8E  # shown by Auth0 in the application's settings, not a secret
+  # The previews' own Auth0 tenant, with its own accounts, never the production one: code from a pull request can read its secret.
+  AUTH0_DOMAIN: tradingdata-nonprod.eu.auth0.com
+  AUTH0_CLIENT_ID: EgFWjoyEoSfp36HbOKq4njIkcmpxhSub  # shown by Auth0 in the application's settings, not a secret
 
 jobs:
   preview:
