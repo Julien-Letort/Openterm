@@ -24,7 +24,7 @@ LOGIN, CALLBACK, LOGOUT = PATHS = ("/auth/login", "/auth/callback", "/auth/logou
 COOKIE = "__Host-session"
 # Après ce délai, on repasse par Auth0 : un compte supprimé ou bloqué garde donc l'accès au plus une semaine.
 SESSION_SECONDS = 7 * 24 * 3600
-# Supprimer son compte ou changer d'adresse demande de s'être identifié chez Auth0 depuis moins longtemps que ceci.
+# Supprimer son compte demande de s'être identifié chez Auth0 depuis moins longtemps que ceci.
 CONFIRMED_SECONDS = 10 * 60
 LANGUAGES = ("fr", "en", "es")
 NAME_CHARS = 100  # le nom vient du compte : une limite garde le cookie petit
@@ -129,9 +129,7 @@ class Auth0:
         confirming = request.session.pop("confirming", None)
         if confirming and claims["sub"] != confirming:
             raise SignInError("other")
-        # Déjà connectée, une personne qui attend la confirmation de sa nouvelle adresse doit pouvoir la corriger.
-        verified = claims.get("email_verified") is True
-        if not verified and not confirming:
+        if claims.get("email_verified") is not True:
             raise SignInError("unverified")
         terms = request.session.get("terms") if confirming else None
         request.session.clear()
@@ -140,8 +138,6 @@ class Auth0:
             user["name"] = name
         if picture := google_picture(claims):
             user["picture"] = picture
-        if not verified:
-            user["unconfirmed"] = True
         request.session["user"] = user
         request.session["since"] = time.time()
         if not confirming:

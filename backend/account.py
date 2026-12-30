@@ -1,8 +1,10 @@
-"""Gestion d'un compte : changer le nom, l'adresse ou le mot de passe, et supprimer le compte.
+"""Gestion d'un compte : changer le nom ou le mot de passe, et supprimer le compte.
 
-Les mots de passe restent chez Auth0, qui envoie un lien pour en choisir un autre. Changer l'adresse la remplace aussitôt
-chez Auth0, qui envoie un lien de confirmation à la nouvelle : sans confirmation, la prochaine connexion est refusée
-(auth.py). Un compte Google n'a rien de tout cela ici : son nom et son adresse viennent de Google à chaque connexion.
+Les mots de passe restent chez Auth0, qui envoie un lien pour en choisir un autre. Un compte Google n'a rien de tout cela
+ici : son nom vient de Google à chaque connexion.
+
+L'adresse ne se change pas ici : Auth0 la remplace avant qu'elle soit confirmée. Après une faute de frappe, une autre
+personne pourrait donc demander un nouveau mot de passe et prendre le compte. Il faudrait confirmer d'abord.
 
 Suppression : les données dans Firestore, puis la personne chez Auth0. Ordre, choisi pour qu'une panne au milieu se rattrape en recommençant :
 1. noter la suppression : dès lors, les sessions déjà ouvertes, même sur un autre appareil, ne peuvent plus rien écrire ;
@@ -50,10 +52,6 @@ class Failed(Exception):
     """L'opération n'a pas abouti, ou on ne sait pas si elle a abouti."""
 
 
-class Refused(Exception):
-    """Auth0 a compris la demande et ne l'accepte pas."""
-
-
 class Passwords:
     """Demande à Auth0 d'envoyer un lien pour changer de mot de passe, comme « Mot de passe oublié » sur sa page. Sans
     secret : cette adresse est publique. `connection` est la base de comptes d'Auth0 (Authentication → Database)."""
@@ -77,10 +75,8 @@ class Management:
     """Management API d'Auth0. `domain` est l'adresse d'origine du tenant (*.auth0.com), pas le domaine personnalisé : elle
     sert d'identifiant à l'API, et un jeton n'est accepté que sur le domaine qui l'a donné."""
 
-    def __init__(self, domain: str, client_id: str, client_secret: str, sign_in_client: str = "",
-                 **client_kwargs: Any) -> None:
+    def __init__(self, domain: str, client_id: str, client_secret: str, **client_kwargs: Any) -> None:
         self.url = f"https://{domain}"
-        self.sign_in_client = sign_in_client
         self.credentials = {"grant_type": "client_credentials", "client_id": client_id, "client_secret": client_secret,
                             "audience": f"{self.url}/api/v2/"}
         self.client_kwargs = client_kwargs
@@ -106,16 +102,6 @@ class Management:
 
     def rename(self, user_id: str, name: str) -> None:
         self._user("PATCH", user_id, (200,), json={"name": name})
-
-    def change_email(self, user_id: str, email: str) -> None:
-        """Remplace l'adresse, à confirmer, et fait envoyer le lien de confirmation. Auth0 présente ce
-        message au nom de l'application donnée : celle où la personne se connecte."""
-        body = {"email": email, "email_verified": False, "verify_email": True}
-        if self.sign_in_client:
-            body["client_id"] = self.sign_in_client
-        status = self._user("PATCH", user_id, (200, 400, 409), json=body)
-        if status != 200:  # déjà prise par un autre compte, par exemple
-            raise Refused
 
 
 class Data:
@@ -167,7 +153,7 @@ def _management() -> Management | None:
     if not (domain and client_id and secret):
         raise RuntimeError("AUTH0_MANAGEMENT_DOMAIN, AUTH0_MANAGEMENT_CLIENT_ID et AUTH0_MANAGEMENT_CLIENT_SECRET "
                            "vont ensemble : il en manque.")
-    return Management(domain, client_id, secret, os.environ.get("AUTH0_CLIENT_ID", "").strip())
+    return Management(domain, client_id, secret)
 
 
 def _passwords() -> Passwords | None:

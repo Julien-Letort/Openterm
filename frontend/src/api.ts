@@ -114,10 +114,8 @@ export interface Account {
   confirmed?: boolean
   /** Compte avec un mot de passe ; faux pour un compte Google. */
   password?: boolean
-  /** Le nom et l'adresse peuvent être changés ici. */
+  /** Le nom peut être changé ici. */
   editable?: boolean
-  /** Nouvelle adresse, pas encore confirmée. */
-  unconfirmed?: boolean
 }
 
 /** null : rien d'enregistré. Une liste vide est un choix. */
@@ -141,7 +139,6 @@ export const api = {
   me: () => get<{ user: Account | null }>('/api/me'),
   deleteAccount: () => request('/api/me', { method: 'DELETE' }),
   changeName: (name: string) => send('/api/me/name', 'PUT', { name }),
-  changeEmail: (email: string) => send('/api/me/email', 'PUT', { email }),
   sendPasswordLink: () => request('/api/me/password', { method: 'POST' }),
   savePreferences: (changes: Partial<Preferences>) => send('/api/me/preferences', 'PATCH', changes),
   quotes: (symbols: string[]) => get<Sourced<Quote[]>>(`/api/quotes?symbols=${q(symbols.join(','))}`),

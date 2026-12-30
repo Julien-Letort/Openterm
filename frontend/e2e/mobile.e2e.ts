@@ -547,43 +547,6 @@ test.describe('profil', () => {
     await expect(menu(page)).toContainText('Ada Lovelace')
   })
 
-  test("changer d'adresse demande de l'écrire deux fois, puis de la confirmer", async ({ page }) => {
-    let status = 409
-    const sent: unknown[] = []
-    await page.route('**/api/me/email', (route) => {
-      sent.push(route.request().postDataJSON())
-      return route.fulfill(status === 204 ? { status } : { status, json: { detail: { code: 'email_refused' } } })
-    })
-    await signedInAs(page, PASSWORD_ACCOUNT)
-    await openProfile(page)
-    await page.getByRole('button', { name: "Modifier l'adresse e-mail" }).click()
-    const save = page.getByRole('button', { name: 'Enregistrer' })
-    await page.getByLabel('Nouvelle adresse e-mail').fill('new@example.com')
-    await expect(save).toBeDisabled()
-    await page.getByLabel('Nouvelle adresse, une seconde fois').fill('nex@example.com')
-    await expect(page.getByText('Les deux adresses sont différentes.')).toBeVisible()
-    await expect(save).toBeDisabled()
-    await page.getByLabel('Nouvelle adresse, une seconde fois').fill('new@example.com')
-    await expectFits(page)
-    await save.click()
-    await expect(page.locator('.page')).toContainText('cette adresse ne peut pas être utilisée')
-    await expect(page.locator('.page dl').first()).toContainText('ada@example.com')
-    status = 204
-    await save.click()
-    await expect(page.getByRole('note')).toContainText('new@example.com')
-    await expect(page.locator('.page dl').first()).not.toContainText('ada@example.com')
-    await expect(page.getByRole('button', { name: 'Recevoir un lien pour le changer' })).toHaveCount(0)
-    expect(sent).toEqual([{ email: 'new@example.com' }, { email: 'new@example.com' }])
-  })
-
-  test("changer d'adresse demande de s'identifier à nouveau", async ({ page }) => {
-    await signedInAs(page, { ...PASSWORD_ACCOUNT, confirmed: false })
-    await openProfile(page)
-    await page.getByRole('button', { name: "Modifier l'adresse e-mail" }).click()
-    await expect(page.locator('.page-form').getByRole('link', { name: "S'identifier à nouveau" })).toBeVisible()
-    await expect(page.getByLabel('Nouvelle adresse e-mail')).toHaveCount(0)
-  })
-
   test('le lien de mot de passe est annoncé seulement quand Auth0 a accepté', async ({ page }) => {
     let status = 503
     await page.route('**/api/me/password', (route) => route.fulfill(
@@ -604,7 +567,7 @@ test.describe('profil', () => {
     await signedInAs(page, { ...ADA, name: 'Ada', password: false, editable: false, confirmed: true, deletable: true })
     await openProfile(page)
     await expect(page.locator('.page')).toContainText('se changent chez Google')
-    for (const name of ['Modifier le nom', "Modifier l'adresse e-mail", 'Recevoir un lien pour le changer'])
+    for (const name of ['Modifier le nom', 'Recevoir un lien pour le changer'])
       await expect(page.getByRole('button', { name })).toHaveCount(0)
     await expect(remove(page)).toBeVisible() // mais il peut être supprimé
   })

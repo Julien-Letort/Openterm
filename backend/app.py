@@ -552,8 +552,7 @@ def me(request: Request) -> dict:
     return {"user": {"email": user["email"], "name": user.get("name"), "picture": user.get("picture"),
                      "preferences": saved and saved.model_dump(),
                      "deletable": account.can_delete(), "confirmed": account.recently_confirmed(session),
-                     "password": account.has_password(user), "editable": account.can_edit(user),
-                     "unconfirmed": user.get("unconfirmed", False)}}
+                     "password": account.has_password(user), "editable": account.can_edit(user)}}
 
 
 def signed_in(request: Request) -> dict:
@@ -591,13 +590,6 @@ class NewName(BaseModel):
                                            pattern=r"^[^<>@:/\\\x00-\x1f\x7f]+$")]
 
 
-class NewEmail(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    # Auth0 vérifie mieux : ceci n'écarte que les fautes de frappe évidentes.
-    email: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254,
-                                            pattern=r"^[^\s@<>,;:\"]+@[^\s@<>,;:\"]+\.[^\s@<>,;:\".]+$")]
-
-
 def editable(request: Request) -> dict:
     user = signed_in(request)
     if not account.can_edit(user):
@@ -616,33 +608,12 @@ def change_name(request: Request, new: NewName) -> None:
     request.session["user"] = {**user, "name": new.name}
 
 
-@app.put("/api/me/email", status_code=204)
-def change_email(request: Request, new: NewEmail) -> None:
-    """Remplace l'adresse et fait envoyer un lien de confirmation. Qui a l'adresse peut changer le mot de passe : comme
-    pour la suppression, il faut s'être identifié depuis peu."""
-    user = editable(request)
-    if not account.recently_confirmed(request.session):
-        raise http_error(403, "confirm_identity")
-    if new.email == user["email"].lower():
-        raise http_error(409, "email_refused")
-    try:
-        account.management.change_email(user["id"], new.email)
-    except account.Refused:
-        raise http_error(409, "email_refused") from None
-    except account.Failed as exc:
-        account.log.error("Adresse non modifiée : %s", exc)
-        raise http_error(503, "account_not_changed") from None
-    request.session["user"] = {**user, "email": new.email, "unconfirmed": True}
-
-
 @app.post("/api/me/password", status_code=204)
 def password_link(request: Request) -> None:
     """Fait envoyer un lien pour changer de mot de passe, à l'adresse du compte et à aucune autre."""
     user = signed_in(request)
     if not account.passwords or not account.has_password(user):
         raise http_error(403, "account_not_editable")
-    if user.get("unconfirmed"):  # si elle est mal écrite, une autre personne recevrait le lien
-        raise http_error(409, "email_unconfirmed")
     try:
         account.passwords.send_link(user["email"])
     except account.Failed as exc:

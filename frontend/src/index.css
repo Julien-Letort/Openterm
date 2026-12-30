@@ -740,9 +740,6 @@ a:hover {
   flex: none;
   margin: 3px 0 0;
 }
-.page-note {
-  color: var(--amber);
-}
 .page [aria-live]:empty,
 .page [role='alert']:empty {
   margin: 0;

@@ -327,7 +327,7 @@ Someone who uses both a password and Google with the same address has two separa
 
 ### Account management
 
-People can change their name and email address, and delete their account, from the profile page once the server has access to Auth0's
+People can change their name, and delete their account, from the profile page once the server has access to Auth0's
 [Management API](https://auth0.com/docs/api/management/v2). Without it, everything else works and the profile says to write to
 `privacy@tradingdata.fr` to delete an account. To turn it on, once:
 
@@ -343,15 +343,15 @@ People can change their name and email address, and delete their account, from t
 environments share the Auth0 tenant and code from a pull request can read a preview's secrets, so it could change or delete the accounts of
 production. In previews, the profile therefore shows the email address.
 
-**Name, address and password** are only offered to accounts created with an email address; Google manages those of the others.
+**Name and password** are only offered to accounts created with an email address; Google manages those of the others.
 
 - **Password:** the server asks Auth0 to email its usual reset link, so it never sees a password. This does not need the Management
   API and works on previews too. It uses the connection `Username-Password-Authentication`; if yours has another name (Auth0 →
   Authentication → Database), set `AUTH0_CONNECTION` to it. With a wrong name, Auth0 may not report any error.
   Changing the password does not end the sessions already open on this site, which last up to 7 days.
-- **Email address:** the person must have signed in again less than 10 minutes ago. Auth0 replaces the address at once and emails a
-  confirmation link to the new one. Until it is opened, that account cannot sign in; whoever is still signed in can correct the
-  address. The old address is not notified. If someone is locked out by a misspelled address, correct it in Auth0 → User Management → Users.
+- **Email address:** it cannot be changed from the profile. Auth0 replaces an address before it is confirmed, so after a typo someone
+  else could reset the password and take the account. To offer it, first build a confirmation of the new address. Until then, change it
+  in Auth0 → User Management → Users, after checking who is asking.
 - Check once that the emails arrive and have the right language and sender (Auth0 → Branding → Email Templates).
 
 **Deletion** (`backend/account.py`):
@@ -454,7 +454,7 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 | Variable | Effect |
 |---|---|
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Personal accounts: all three, or none. The password below is then ignored |
-| `AUTH0_MANAGEMENT_DOMAIN`, `AUTH0_MANAGEMENT_CLIENT_ID`, `AUTH0_MANAGEMENT_CLIENT_SECRET` | Changing one's name and address, and deleting one's account: see [Account management](#account-management). Without the last two, it is not offered |
+| `AUTH0_MANAGEMENT_DOMAIN`, `AUTH0_MANAGEMENT_CLIENT_ID`, `AUTH0_MANAGEMENT_CLIENT_SECRET` | Changing one's name, and deleting one's account: see [Account management](#account-management). Without the last two, it is not offered |
 | `AUTH0_CONNECTION` | Auth0 database connection, for password links (`Username-Password-Authentication` by default) |
 | `OPENTERM_PASSWORD` | Shared password, required without Auth0 (at home) |
 | `OPENTERM_USER` | Username (`openterm` by default) |

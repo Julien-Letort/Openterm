@@ -84,7 +84,7 @@ class FakeData:
 def tenant(monkeypatch):
     fake = FakeTenant()
     monkeypatch.setattr(account, "management",
-                        account.Management(TENANT, "m2m", "m2m-secret", "client", transport=httpx2.MockTransport(fake.reply)))
+                        account.Management(TENANT, "m2m", "m2m-secret", transport=httpx2.MockTransport(fake.reply)))
     return fake
 
 
@@ -338,7 +338,7 @@ def mailer(monkeypatch):
     return fake
 
 
-NAME, EMAIL, PASSWORD = "/api/me/name", "/api/me/email", "/api/me/password"
+NAME, PASSWORD = "/api/me/name", "/api/me/password"
 
 
 def me(client):  # noqa: F811
@@ -359,58 +359,27 @@ def test_bad_names_are_refused(client, auth0, tenant, name):  # noqa: F811
     assert not tenant.calls and me(client)["name"] is None
 
 
-def test_changing_the_address(client, auth0, tenant):  # noqa: F811
-    sign_in(client, auth0)
-    assert code(client.put(EMAIL, json={"email": "new@example.com"})) == (403, "confirm_identity") and not tenant.calls
-    confirm(client, auth0)
-    assert client.put(EMAIL, json={"email": " New@Example.com "}).status_code == 204
-    # Jamais déclarée confirmée par nous : c'est le lien envoyé par Auth0 qui le fait.
-    assert tenant.changes == [(USER, {"email": "new@example.com", "email_verified": False, "verify_email": True,
-                                      "client_id": "client"})]
-    assert me(client)["email"] == "new@example.com" and me(client)["unconfirmed"] is True
-
-
-def test_an_unconfirmed_address_cannot_sign_in_but_can_be_corrected(client, auth0, tenant, mailer):  # noqa: F811
+def test_the_address_cannot_be_changed(client, auth0, tenant):  # noqa: F811
     sign_in(client, auth0)
     confirm(client, auth0)
-    client.put(EMAIL, json={"email": "typo@example.com"})
-    assert code(client.post(PASSWORD)) == (409, "email_unconfirmed") and not mailer.sent
-    auth0.claims = {"email": "typo@example.com", "email_verified": False}
-    _, response = confirm(client, auth0)
-    assert response.status_code == 302 and me(client)["unconfirmed"] is True and me(client)["confirmed"] is True
-    assert client.put(EMAIL, json={"email": "good@example.com"}).status_code == 204
-
-    other = TestClient(client.app, base_url="https://tradingdata.fr", follow_redirects=False)
-    assert sign_in(other, auth0).status_code == 403 and other.get("/api/me").status_code == 401
-    auth0.claims = {"email": "good@example.com", "email_verified": True}
-    sign_in(other, auth0)
-    assert me(other)["unconfirmed"] is False
+    assert client.put("/api/me/email", json={"email": "new@example.com"}).status_code in (404, 405)
+    assert client.put(NAME, json={"name": "Ada", "email": "new@example.com"}).status_code == 422
+    assert not tenant.calls and me(client)["email"] == "ada@example.com"
 
 
-@pytest.mark.parametrize("email", ["", "x", "a@b", "a b@example.com", "a@example.com,b@example.com", "a@b.c@d.e",
-                                   "x" * 250 + "@example.com", "<a@example.com>", None])
-def test_bad_addresses_are_refused(client, auth0, tenant, email):  # noqa: F811
+def test_an_unconfirmed_address_is_refused_when_confirming_too(client, auth0, tenant, data):  # noqa: F811
     sign_in(client, auth0)
-    confirm(client, auth0)
-    assert client.put(EMAIL, json={"email": email}).status_code == 422 and not tenant.calls
+    _, response = confirm(client, auth0, email_verified=False)
+    assert response.status_code == 403 and me(client)["confirmed"] is False
 
 
-@pytest.mark.parametrize("status, expected", [(400, (409, "email_refused")), (409, (409, "email_refused")),
-                                              (403, (503, "account_not_changed")), ("down", (503, "account_not_changed"))])
-def test_a_change_refused_by_auth0_is_not_shown_as_done(client, auth0, tenant, status, expected, caplog):  # noqa: F811
+@pytest.mark.parametrize("status", [400, 403, 409, 500, "down"])
+def test_a_change_refused_by_auth0_is_not_shown_as_done(client, auth0, tenant, status, caplog):  # noqa: F811
     sign_in(client, auth0)
-    confirm(client, auth0)
     before, tenant.status = me(client), status
     with caplog.at_level(logging.INFO, "uvicorn.error"):
-        assert code(client.put(EMAIL, json={"email": "new@example.com"})) == expected
         assert code(client.put(NAME, json={"name": "Ada"})) == (503, "account_not_changed")
-    assert me(client) == before and "new@" not in caplog.text and "auth0" not in caplog.text
-
-
-def test_the_current_address_is_not_a_change(client, auth0, tenant):  # noqa: F811
-    sign_in(client, auth0)
-    confirm(client, auth0)
-    assert code(client.put(EMAIL, json={"email": "ADA@example.com"})) == (409, "email_refused") and not tenant.calls
+    assert me(client) == before and "Ada" not in caplog.text and "auth0" not in caplog.text
 
 
 def test_the_password_link_goes_to_the_address_of_the_account(client, auth0, mailer):  # noqa: F811
@@ -426,21 +395,18 @@ def test_google_accounts_are_managed_by_google(client, auth0, tenant, mailer):  
     sign_in(client, auth0)
     confirm(client, auth0)
     assert me(client)["password"] is False and me(client)["editable"] is False
-    for response in (client.put(NAME, json={"name": "Ada"}), client.put(EMAIL, json={"email": "new@example.com"}),
-                     client.post(PASSWORD)):
+    for response in (client.put(NAME, json={"name": "Ada"}), client.post(PASSWORD)):
         assert code(response) == (403, "account_not_editable")
     assert not tenant.calls and not mailer.sent
 
 
 def test_nobody_can_change_someone_else(client, auth0, tenant, mailer):  # noqa: F811
-    for response in (client.put(NAME, json={"name": "Eve"}), client.put(EMAIL, json={"email": "eve@example.com"}),
-                     client.post(PASSWORD)):
+    for response in (client.put(NAME, json={"name": "Eve"}), client.post(PASSWORD)):
         assert code(response) == (401, "signed_out")
     sign_in(client, auth0)
     confirm(client, auth0)
     for key in ("id", "user_id", "sub"):
         assert client.put(NAME, json={"name": "Eve", key: "auth0|2"}).status_code == 422
-        assert client.put(EMAIL, json={"email": "eve@example.com", key: "auth0|2"}).status_code == 422
         assert client.put(f"{NAME}?{key}=auth0|2", json={"name": "Eve"}).status_code == 204
     assert {user for user, _ in tenant.changes} == {USER}
 

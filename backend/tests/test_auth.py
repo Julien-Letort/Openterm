@@ -177,7 +177,7 @@ def test_signing_in_and_out(client, auth0):
     assert client.get("/").status_code == 200
     assert client.get("/api/me").json() == {"user": {"email": "ada@example.com", "name": None, "picture": None,
                                                       "preferences": None, "deletable": False, "confirmed": False,
-                                                      "password": True, "editable": False, "unconfirmed": False}}
+                                                      "password": True, "editable": False}}
     assert client.get("/api/quotes?symbols=AAPL").status_code == 200
     assert client.get("/auth/login").headers["location"] == "/"
 
