@@ -15,6 +15,7 @@
   "account.sign_in_again": "Sign in again",
   "account.password": "Password",
   "account.password_link": "Get a link to change it",
+  "account.password_effect": "Changing your password signs you out on all your devices.",
   "account.password_sent": "Request sent. The link will arrive by email at {email}; check your spam folder too.",
   "account.by_google": "Your account comes from Google: change your name, address and password there.",
   "account.change": "Change",

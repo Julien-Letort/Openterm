@@ -4,6 +4,7 @@ Un document par personne : users/{identifiant Auth0} = {"preferences": {"lang": 
 e-mail ni nom : ils restent chez Auth0. FIRESTORE_PROJECT désigne le projet Google Cloud ; sans lui, ou si la base ne
 répond pas, l'application marche quand même et les choix restent dans le navigateur.
 L'accord aux conditions d'utilisation est à part, dans users/{identifiant}/terms : voir terms.py.
+La date du dernier changement de mot de passe est à côté, dans « password_changed » : voir password_changes.py.
 La suppression d'un compte est dans account.py.
 
 Pour ajouter une préférence : un champ facultatif dans Preferences, et son équivalent dans frontend/src/api.ts.
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import datetime, timezone
 from functools import cached_property
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
@@ -113,6 +115,15 @@ class Store:
             log.warning("Préférences non enregistrées : %s", type(exc).__name__)
             return False
         return True
+
+    def password_changed_at(self, user_id: str) -> float:
+        """Date du dernier changement de mot de passe (password_changes.py), 0 si aucun. Lève une exception en cas de panne."""
+        saved = (self.document(user_id).get(["password_changed"], **self.limits).to_dict() or {}).get("password_changed")
+        return saved.timestamp() if saved else 0.0
+
+    def save_password_change(self, user_id: str, at: float) -> None:
+        self.document(user_id).set({"password_changed": datetime.fromtimestamp(at, timezone.utc)},
+                                   merge=["password_changed"], **self.limits)
 
 
 store = Store(os.environ["FIRESTORE_PROJECT"]) if os.environ.get("FIRESTORE_PROJECT") else None

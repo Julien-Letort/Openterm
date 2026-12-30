@@ -75,6 +75,7 @@ class Auth0:
     def __init__(self, domain: str, client_id: str, client_secret: str, **client_kwargs: Any) -> None:
         self.domain = domain
         self.client_id = client_id
+        self.client_secret = client_secret
         # Changer le secret dans Auth0 déconnecte donc tout le monde.
         self.session_key = hmac.new(client_secret.encode(), b"openterm session", hashlib.sha256).hexdigest()
         self.client = OAuth().register(
