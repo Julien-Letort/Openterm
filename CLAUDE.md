@@ -67,6 +67,8 @@ interface in a browser: build first, and run `npx playwright install chromium` o
     accept again, and the terms promise 30 days' notice by email. Read "Terms of use" in the README, and let your user
     choose between major and minor.
   - Privacy policy: update it, and its date, when the app handles personal data differently.
+- **Personal data:** deleting an account must erase everything saved for that person. Keep it under their document in
+  Firestore, or register a function that erases it. Read "Account management" in the README before saving anything new.
 - **Data:** never show simulated data as if it were real. yfinance is reserved for personal use, and the choice of
   sources for a public service is still open (#21).
 - **One app with modules** (markets, portfolio, risk, tax…), under the name tradingdata.fr, not separate apps: they share
