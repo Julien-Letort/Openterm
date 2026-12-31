@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, MOCK, type Account } from './api'
 import { MAX_COMPARE, parse, type MacroRegion, type MoverKind, type Panel, type PeriodKey, type Region, type ScreenName, type View } from './commands'
 import { AccountMenu } from './components/AccountMenu'
+import { Clocks } from './components/Clocks'
 import { CommandBar } from './components/CommandBar'
 import { Chart } from './components/Chart'
 import { Description } from './components/Description'
@@ -24,8 +25,7 @@ import { VolScreen } from './components/screens/VolScreen'
 import { YieldCurve } from './components/screens/YieldCurve'
 import { errorText } from './errors'
 import { useDateFormat } from './dates'
-import { clock } from './format'
-import { leavePage, useClock, usePage, usePolling } from './hooks'
+import { leavePage, usePage, usePolling } from './hooks'
 import { sourceName, t, useLang } from './i18n'
 import { applyPreferences, mergeWatchlists, useSynced } from './preferences'
 import { PHONE, TOUCH, useMedia } from './media'
@@ -50,13 +50,6 @@ import {
 
 const DEFAULT_WATCHLIST = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'TSLA', 'MC.PA', 'TTE.PA', 'AIR.PA', 'ASML.AS', 'SAP.DE']
 const WL_KEY = 'openterm.watchlist'
-
-const CLOCKS: [string, string][] = [
-  ['NY', 'America/New_York'],
-  ['LDN', 'Europe/London'],
-  ['PAR', 'Europe/Paris'],
-  ['TKY', 'Asia/Tokyo'],
-]
 
 function loadWatchlist(): string[] {
   try {
@@ -89,7 +82,6 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const [source, setSource] = useState('')
   const input = useRef<HTMLInputElement>(null)
-  const now = useClock()
   const { data: me } = usePolling(api.me, 0, [])
   const page = usePage()
   const [edited, setEdited] = useState<Partial<Account>>({}) // nom ou adresse changés depuis l'ouverture
@@ -427,16 +419,6 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
       <span className="fk">{k}</span> {label}
     </button>
   ))
-  const clocks = (
-    <span className="clocks">
-      {CLOCKS.map(([label, tz]) => (
-        <span key={label}>
-          {label}{' '}
-          <b>{clock(now, tz)}</b>
-        </span>
-      ))}
-    </span>
-  )
   const legal = (
     <span className="legal">
       <a href={`/terms.${lang}.html`} target="_blank" rel="noopener">{t('app.terms')}</a>
@@ -468,7 +450,7 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
               onLock={toggleLock}
               onReset={resetLayout}
             />}
-            {clocks}
+            <Clocks />
             {me && !accounts && <LanguageMenu />}
           </>
         )}
@@ -514,7 +496,7 @@ export default function App({ onDeleted }: { onDeleted: () => void }) {
         <div className="phone-menu">
           <div className="fkeys" onClick={() => setPhoneMenu(false)}>{functionButtons}</div>
           {me && !accounts && <div className="phone-settings"><LanguageMenu /></div>}
-          {clocks}
+          <Clocks />
           <p className="dim">{t('phone.hint')}</p>
           <p className="dim">{t('app.disclaimer')}</p>
           {legal}

@@ -1,0 +1,207 @@
+/* Ce que la démo ajoute aux modules : son bandeau et la fenêtre « Créer un compte ». */
+
+.demo {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo-top {
+  display: flex;
+  flex-direction: column;
+}
+.demo main {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.demo-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 8px;
+  font-size: 13px;
+  background: #1a1204;
+  border-bottom: 1px solid #6b4a12;
+}
+.demo-banner b {
+  padding: 2px 8px;
+  color: #000;
+  background: var(--amber);
+}
+.demo-banner span {
+  flex: 1;
+}
+.demo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  color: var(--text);
+  background: #0b0b0b;
+  border: 1px solid #444;
+  white-space: nowrap;
+}
+.demo-btn:hover {
+  border-color: var(--amber);
+  text-decoration: none;
+}
+.demo-btn.main {
+  color: #000;
+  background: var(--amber);
+  border-color: var(--amber);
+  font-weight: 700;
+}
+.demo-btn.main:hover {
+  background: #ffb95c;
+}
+.demo-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--text);
+  background: #111;
+  border: 1px solid #666;
+  font-size: 16px;
+}
+.demo-close:hover {
+  text-decoration: none;
+  border-color: var(--amber);
+}
+.demo a:focus-visible,
+.demo button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.demo-view {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px;
+}
+.demo-view h1 {
+  margin: 0;
+  font-size: 16px;
+}
+.demo-soon {
+  margin: 0;
+  padding: 10px;
+  font-size: 13px;
+  background: #1a1204;
+  border: 1px solid #6b4a12;
+}
+.demo main > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 8px;
+  color: var(--dim);
+  border-top: 1px solid var(--line);
+}
+.demo-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.sign-up {
+  width: 480px;
+  max-width: 100%;
+  margin: 90px auto auto;
+  padding: 16px;
+  color: var(--text);
+  background: #0b0b0b;
+  border: 1px solid var(--amber);
+  font-size: 13px;
+}
+.sign-up::backdrop {
+  background: rgb(0 0 0 / 72%);
+}
+.sign-up form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sign-up header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sign-up h1,
+.sign-up p,
+.sign-up dl,
+.sign-up dd {
+  margin: 0;
+}
+.sign-up h1 {
+  font-size: 16px;
+}
+.sign-up dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #1c1c1c;
+}
+.sign-up dd {
+  text-align: right;
+}
+.sign-up dd.ticker {
+  font-weight: 400;
+}
+.sign-up-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sign-up-actions > * {
+  flex: 1 1 auto;
+  min-height: 36px;
+}
+
+@media (pointer: coarse) {
+  .demo-btn,
+  .sign-up-actions > * {
+    min-height: 44px;
+  }
+  .demo-close {
+    width: 44px;
+    height: 44px;
+  }
+  .demo-legal a,
+  .sign-up form > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* Comme dans la maquette : la recherche, puis le bandeau, qui reste visible. */
+.demo.phone .demo-banner {
+  order: 1;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 4px 12px;
+}
+.demo.phone .topbar {
+  grid-area: auto;
+  padding: 6px 12px;
+}
+.demo.phone .demo-banner b {
+  padding: 0;
+  color: var(--amber);
+  background: none;
+}
+.demo.phone .cmdbar {
+  min-height: 44px;
+}
+.phone .sign-up {
+  width: 100%;
+  margin: auto 0 0;
+}

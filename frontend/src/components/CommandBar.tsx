@@ -5,10 +5,11 @@ import { TOUCH } from '../media'
 interface Props {
   message: { text: string; error?: boolean } | null
   onSubmit: (input: string) => void
+  placeholder?: string
 }
 
 /** Ligne de commande avec historique (flèches haut / bas). */
-export const CommandBar = forwardRef<HTMLInputElement, Props>(function CommandBar({ message, onSubmit }, ref) {
+export const CommandBar = forwardRef<HTMLInputElement, Props>(function CommandBar({ message, onSubmit, placeholder = t('command.placeholder') }, ref) {
   const [value, setValue] = useState('')
   const [history, setHistory] = useState<string[]>([])
   const [cursor, setCursor] = useState(-1)
@@ -32,7 +33,8 @@ export const CommandBar = forwardRef<HTMLInputElement, Props>(function CommandBa
         autoCorrect="off"
         autoCapitalize="characters"
         enterKeyHint="go"
-        placeholder={t('command.placeholder')}
+        placeholder={placeholder}
+        aria-label={placeholder}
         onChange={(e) => setValue(e.target.value.toUpperCase())}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && value.trim()) {
