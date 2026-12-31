@@ -542,5 +542,14 @@
   "fkey.compare": "COMPARE",
   "fkey.top": "TOP NEWS",
   "phone.hint": "Press and hold an item for details.",
-  "phone.layout": "Layouts are available on a larger screen."
+  "phone.layout": "Layouts are available on a larger screen.",
+  "demo.idea.asml": "Buy on a dip: orders are recovering.",
+  "demo.idea.asml_wrong": "The next results show falling orders.",
+  "demo.idea.nvda": "Demand for data centres.",
+  "demo.idea.nvda_lesson": "I sold a third after a strong rise. The price kept going up.",
+  "demo.idea.tte": "High dividend, stable cash flow.",
+  "demo.news.chips": "Chip demand: suppliers raise forecasts",
+  "demo.news.ecb": "ECB: rate decision weighs on European stocks",
+  "demo.news.oil": "Oil: OPEC+ keeps output unchanged",
+  "demo.tax.note": "Ask the accountant about Kraken."
 }

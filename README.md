@@ -578,6 +578,7 @@ frontend/src/commands.ts command line parser
 frontend/src/components/ one component per panel (Markets, Chart, Watchlist, Description, News)
 frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
 frontend/src/ta/        technical analysis: calculations, settings, drawings
+frontend/src/demo/       example data of the demo, and the mock backend that serves it (see Demo)
 frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
 
@@ -606,6 +607,22 @@ chooses the identifiers, so sending the same request twice adds nothing. Quantit
 These tests need a local Firestore, as CI does; without it they are skipped:
 `gcloud emulators firestore start --host-port=localhost:8085`, then
 `FIRESTORE_EMULATOR_HOST=localhost:8085 python -m pytest backend/tests`.
+
+### Demo
+
+The demo (#75) will show the four modules to anyone, with example data. Only its data exists for now, in
+`frontend/src/demo/`: no screen or address uses it yet.
+
+`createDemo()` in `backend.ts` is a mock backend that runs in the browser. It has one asynchronous method per screen, calls neither
+the API nor a data source, and stores nothing. A test refuses any request, and any import from the rest of the terminal other
+than the type of the texts.
+
+- `ledger.json` holds the transactions of an invented person, in the format of `/api/ledger`. A test reads it with the real ledger.
+- `data.ts` holds the rest: prices, rates, ideas, orders, news, tax profile. Its texts are in `frontend/src/locales/`, under `demo.`.
+- `portfolio.ts` and `strategy.ts` compute every figure from them, so that all screens agree.
+
+Dates are written as if today were 31 December 2026. When shown, each becomes the same number of trading days before the
+latest one, so the example never looks old. Prices are simulated, and always pass through those of the transactions.
 
 To add a source (FRED, Finnhub, CoinGecko…), create a provider with the same methods as
 `LiveProvider` in `backend/app.py`.
