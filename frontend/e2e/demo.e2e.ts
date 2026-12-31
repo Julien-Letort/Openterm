@@ -65,8 +65,10 @@ test('compte et monnaie changent le total, et restent choisis d’une vue à l�
   await expect(total).toHaveText(/^22\s511,00$/)
   await page.getByLabel('Totaux en').selectOption('USD')
   await expect(total).toHaveText(/^24\s482,96$/) // 22 511 × 1,0876
-  await page.getByRole('link', { name: 'Risque' }).click()
-  await expect(title(page)).toHaveText('Portefeuille · Risque')
+  await page.getByRole('link', { name: 'Résultat' }).click()
+  await expect(title(page)).toHaveText('Portefeuille · Résultat')
+  await expect(total).toHaveText(/^\+676,70$/) // 622,20 × 1,0876
+  await page.getByRole('link', { name: 'Positions' }).click()
   await expect(total).toHaveText(/^24\s482,96$/)
   await page.reload()
   await expect(total).toHaveText(/^63\s835,45$/)
@@ -108,4 +110,54 @@ test('au doigt, tout est assez grand', async ({ page }) => {
     all.filter((el) => el.getBoundingClientRect().height < 36).map((el) => el.textContent))
   expect(small).toEqual([])
   if (isPhone()) await expect(page.locator('.module-tabs')).toBeInViewport({ ratio: 1 })
+})
+
+test('positions : prix dans leur monnaie, titre sans prix signalé', async ({ page }) => {
+  await module(page, 'Portefeuille').click()
+  const rows = page.locator(isPhone() ? '.holding-list li' : '.figures tbody tr')
+  await expect(rows).toHaveCount(10)
+  await page.getByLabel('Totaux en').selectOption('GBP')
+  await expect(rows.first()).toContainText(/100\s817,54 USD/)
+  await expect(rows.filter({ hasText: 'ALNEO' })).toContainText('Sans prix')
+  await expectFits(page)
+})
+
+test('résultat et risque : la période change les chiffres, sans changer l’autre vue', async ({ page }) => {
+  await page.goto('/demo.html#portfolio/pnl')
+  const own = page.locator('.way strong').first()
+  const year = await own.textContent()
+  await page.getByRole('button', { name: 'Tout' }).click()
+  await expect(page.getByRole('heading', { name: 'Performance, depuis le début' })).toBeVisible()
+  await expect(own).not.toHaveText(year!)
+  await page.getByRole('link', { name: 'Risque' }).click()
+  await expect(page.getByRole('button', { name: '1A' })).toHaveAttribute('aria-pressed', 'true')
+  const volatility = page.locator('.summary-tiles strong').first()
+  const before = await volatility.textContent()
+  await page.locator('.cmdbar input').fill('risk 3y')
+  await page.locator('.cmdbar input').press('Enter')
+  await expect(page.getByRole('button', { name: '3A' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(volatility).not.toHaveText(before!)
+  await expectFits(page)
+})
+
+test('toucher ou survoler une courbe donne ses valeurs', async ({ page }) => {
+  await page.goto('/demo.html#portfolio/pnl')
+  const chart = page.locator('.line-chart svg')
+  await chart.scrollIntoViewIfNeeded()
+  const at = { position: { x: 120, y: 80 } }
+  await (isTouch() ? chart.tap(at) : chart.hover(at))
+  await expect(page.locator('.line-chart .tip')).toContainText('Euro Stoxx 50')
+})
+
+test('chaque compte s’affiche dans les trois vues', async ({ page }) => {
+  await module(page, 'Portefeuille').click()
+  for (const account of ['PEA', 'IBKR', 'Kraken', 'ISA']) {
+    await page.getByRole('combobox', { name: 'Compte' }).selectOption(account)
+    for (const [view, shown] of [['Positions', '.total'], ['Résultat', '.way'], ['Risque', '.summary-tiles']]) {
+      await page.getByRole('link', { name: view }).click()
+      await expect(page.locator(shown).first()).toBeVisible()
+      await expect(page.locator('main')).not.toContainText(/NaN|Infinity|undefined/)
+      await expectFits(page)
+    }
+  }
 })

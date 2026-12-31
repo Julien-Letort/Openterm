@@ -17,6 +17,14 @@ export interface Route {
   view: ViewId
 }
 
+/** Périodes proposées par les vues qui en ont. */
+export const PERIODS = {
+  holdings: ['YTD', '1Y', 'ALL'], pnl: ['1M', 'YTD', '1Y', 'ALL'], risk: ['6M', '1Y', '3Y'],
+} as const
+export type PeriodView = keyof typeof PERIODS
+export type PeriodId = (typeof PERIODS)[PeriodView][number]
+export const periodsOf = (view: ViewId): readonly PeriodId[] => (Object.hasOwn(PERIODS, view) ? PERIODS[view as PeriodView] : [])
+
 export const MODULE_IDS = Object.keys(MODULES) as ModuleId[]
 export const viewsOf = (module: ModuleId): readonly ViewId[] => MODULES[module].views
 export const moduleName = (module: ModuleId): Key => `module.${module}`
@@ -47,10 +55,21 @@ const COMMANDS: Record<string, string> = {
   TAX: 'tax', IMPOTS: 'tax', IMPÔTS: 'tax', IMPUESTOS: 'tax',
 }
 
-/** Ce que demande une commande ; null si elle n'est pas connue. « PORT PEA » choisit aussi un compte. */
-export function command(input: string, accounts: { id: string; name: string }[]): { route: Route; account?: string } | null {
+interface Command {
+  route: Route
+  account?: string
+  period?: PeriodId
+}
+
+/** Ce que demande une commande ; null si elle n'est pas connue. « PORT PEA » choisit un compte, « RISK 3Y » une période. */
+export function command(input: string, accounts: { id: string; name: string }[]): Command | null {
   const text = input.trim().toUpperCase().replace(/\s+/g, ' ')
   if (Object.hasOwn(COMMANDS, text)) return { route: route(COMMANDS[text]) }
   const account = accounts.find((a) => text === `PORT ${a.name.toUpperCase()}`)
-  return account ? { route: route('portfolio'), account: account.id } : null
+  if (account) return { route: route('portfolio'), account: account.id }
+  const [, start, last] = /^(.+) (\S+)$/.exec(text) ?? []
+  if (!start || !Object.hasOwn(COMMANDS, start)) return null
+  const asked = route(COMMANDS[start])
+  const period = periodsOf(asked.view).find((p) => p === last)
+  return period ? { route: asked, period } : null
 }
