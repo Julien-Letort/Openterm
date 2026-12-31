@@ -55,10 +55,14 @@ const SUFFIXES = {
   es: ['\u00a0bill.', '\u00a0mil\u00a0M', '\u00a0M', '\u00a0k'],
 }
 
+// Même arrondi que num(), mais relisible comme un nombre quelle que soit la langue.
+const rounding = new Intl.NumberFormat('en', { maximumFractionDigits: 2, useGrouping: false })
+
 /** 1 234 567 890 → « 1.23B » en anglais, « 1,23 Md » en français, « 1,23 mil M » en espagnol. */
 export function compact(v: number | null | undefined): string {
   if (missing(v)) return '—'
-  const i = [1e12, 1e9, 1e6, 1e3].findIndex((div) => Math.abs(v) >= div)
+  // On choisit l'unité après l'arrondi : 999 999 999 donne « 1.00B », pas « 1,000.00M ».
+  const i = [1e9, 1e6, 1e3, 1].findIndex((below) => Number(rounding.format(Math.abs(v) / below)) >= 1000)
   if (i < 0) return num(v)
   return num(v / 10 ** (12 - 3 * i)) + SUFFIXES[getLang()][i]
 }
