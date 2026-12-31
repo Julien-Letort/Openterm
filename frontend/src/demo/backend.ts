@@ -1,0 +1,193 @@
+/**
+ * Serveur fictif de la démo (#75). Il répond comme un serveur, mais dans le navigateur : la démo n'appelle ni l'API, ni
+ * une source de cours, et n'a rien à envoyer. Les écrans reçoivent leurs données de lui ; les vrais modules (#55, #56,
+ * #57, #74) leur en donneront de vraies.
+ *
+ * Il renvoie des codes et des clés de traduction, jamais une phrase.
+ */
+import { lastSession, rank, sessions, TIME } from './calendar'
+import * as data from './data'
+import type { Ticker } from './data'
+import { currencyOf, ledger as readLedger, moved, type Event, type Ledger } from './ledger'
+import { breakdown, cents, performance, portfolio, risk, start, type Period, type Portfolio } from './portfolio'
+import { closes, rates } from './prices'
+import { aboveAverage } from './strategy'
+
+const INDEX = '^STOXX50E'
+/** Un fichier de courtier couvre une année : autant de séances. */
+const FILE_SESSIONS = 261
+
+export type Currency = 'EUR' | 'USD' | 'GBP'
+export interface Shown {
+  /** Comptes affichés ; tous si absent. */
+  accounts?: string[]
+}
+
+const last = (symbol: string) => closes(symbol)!.at(-1)!
+const quote = (symbol: Ticker) => {
+  const [before, price] = closes(symbol)!.slice(-2)
+  return { symbol, name: data.SECURITIES[symbol].name, currency: data.SECURITIES[symbol].currency, price,
+    changePct: (price / before - 1) * 100 }
+}
+
+/** Effet d'une idée d'achat ou de vente, aux cours du jour et avant les frais. */
+export function effect(now: Portfolio, idea: Pick<data.Idea, 'symbol' | 'side' | 'account' | 'entry' | 'quantity' | 'stop' | 'target'>) {
+  const { currency } = data.SECURITIES[idea.symbol]
+  const rate = rates(currency!).at(-1)!
+  const sign = idea.side === 'buy' ? 1 : -1
+  const added = sign * idea.quantity * last(idea.symbol) * rate
+  const paid = sign * idea.quantity * idea.entry
+  const value = now.value + added - paid * rate
+  const held = now.positions.filter((p) => p.symbol === idea.symbol)
+  const weight = (amount: number, whole: number) => (amount / whole) * 100
+  const before = held.reduce((sum, p) => sum + (p.value ?? 0), 0)
+  const shares = breakdown(now).type.find((s) => s.code === 'stock')?.value ?? 0
+  const cash = now.positions.find((p) => p.account === idea.account && p.type === 'cash' && p.currency === currency)?.quantity ?? 0
+  const outcome = (price?: number) =>
+    price === undefined ? null : cents(sign * (price - idea.entry) * idea.quantity * rate)
+  const [atStop, atTarget] = [outcome(idea.stop), outcome(idea.target)]
+  const rivals = now.positions.filter((p) => p.type !== 'cash' && p.symbol !== idea.symbol && (p.value ?? 0) > before + added)
+  return {
+    amount: cents(Math.abs(paid)), currency: currency!,
+    /** En euros. */
+    atStop, atTarget, atStopPct: atStop === null ? null : weight(atStop, now.value),
+    ratio: atStop && atTarget !== null ? atTarget / -atStop : null,
+    weight: [weight(before, now.value), weight(before + added, value)],
+    shares: [weight(shares, now.value), weight(shares + (data.typeOf(idea.symbol) === 'stock' ? added : 0), value)],
+    cash: [cash, cents(cash - paid)], rank: rivals.length + 1,
+  }
+}
+
+/** Année à déclarer : celle qui se termine dans le mois, sinon la dernière terminée. */
+export const taxYear = (today: string) => Number(today.slice(0, 4)) - (today.slice(5, 7) === '12' ? 0 : 1)
+
+export function createDemo(now: Date = new Date()) {
+  const days = sessions(lastSession(now))
+  const today = days.at(-1)!
+  const day = (designDay: string) => days[rank(designDay)]
+  const ledger: Ledger = readLedger(days)
+  const whole = portfolio(ledger, days)
+  const rateMissing = moved({ id: data.RATE_MISSING }, days).id
+  const event = (id: string) => moved({ id }, days).id
+
+  /** Euros pour une unité, à la date d'une opération, et si ce taux a dû être saisi à la main. */
+  const rateOf = (e: Event, currency: string) => rates(currency)[days.indexOf(e.when.slice(0, 10))]
+
+  const orders = data.ORDERS.map((order) => {
+    const filled = order.fills.reduce((sum, fill) => sum + fill.quantity, 0)
+    const price = last(order.symbol)
+    const open = order.status === 'waiting' || order.status === 'partly_filled'
+    return {
+      ...order, currency: data.SECURITIES[order.symbol].currency!, filled,
+      placed: order.placed ? day(order.placed) : null, done: order.done ? day(order.done) : null,
+      averagePrice: filled ? order.fills.reduce((sum, fill) => sum + fill.quantity * fill.price, 0) / filled : null,
+      /** Pour un ordre à suivre : écart entre le cours et la limite, en % du cours. */
+      price: open ? price : null, distancePct: open ? (Math.abs(order.limit - price) / price) * 100 : null,
+      fills: order.fills.map((fill) => ({ ...fill, day: day(fill.day), event: fill.event ? event(fill.event) : null })),
+    }
+  })
+
+  return {
+    /** À afficher sur chaque écran : « Données d'exemple ». */
+    example: true as const,
+    /** Dernière séance, et heure de Paris des cours. */
+    day: today,
+    time: TIME,
+    person: data.PERSON,
+    days,
+
+    /** Même forme que /api/ledger. */
+    ledger: async () => ledger,
+
+    /** Euros pour une unité. Seuls les totaux sont convertis : un cours reste dans sa monnaie. */
+    rates: async (): Promise<Record<Currency, number>> => ({ EUR: 1, USD: rates('USD').at(-1)!, GBP: rates('GBP').at(-1)! }),
+
+    markets: async () => ({
+      groups: data.MARKETS.map(({ code, symbols }) => ({ code, rows: symbols.map(quote) })),
+      watchlist: data.WATCHLIST.map((symbol) => ({ ...quote(symbol), held: whole.positions.some((p) => p.symbol === symbol) })),
+      news: data.NEWS.map((item) => ({ ...item, held: item.about.some((s) => whole.positions.some((p) => p.symbol === s)) })),
+    }),
+
+    history: async (symbol: Ticker, period: Period) => {
+      const first = start(days, period)
+      return { ...quote(symbol), days: days.slice(first), closes: closes(symbol)!.slice(first) }
+    },
+
+    holdings: async ({ accounts }: Shown = {}) => {
+      const shown = accounts ? portfolio(ledger, days, accounts) : whole
+      return { ...shown, breakdown: breakdown(shown) }
+    },
+
+    accounts: async () =>
+      ledger.accounts.map((account) => ({ ...account, value: portfolio(ledger, days, [account.id]).value })),
+
+    performance: async (period: Period, { accounts }: Shown = {}) => performance(ledger, days, period, INDEX, accounts),
+
+    risk: async (period: '6M' | '1Y' | '3Y', { accounts }: Shown = {}) =>
+      risk(accounts ? portfolio(ledger, days, accounts) : whole, days, period, INDEX),
+
+    /** Opérations sur un titre, de la plus récente à la plus ancienne, sans les frais ni l'impôt. */
+    transactions: async (asset: string) =>
+      ledger.events.filter((e) => e.about === asset || e.movements.some((m) => m.asset === asset)).map((e) => {
+        const cash = e.movements.find((m) => m.role === 'main' && currencyOf(m.asset))!
+        const moves = e.movements.find((m) => m.asset === asset)
+        const [quantity, currency] = [moves ? Number(moves.quantity) : null, currencyOf(cash.asset)!]
+        const [amount, rate] = [Number(cash.quantity), rateOf(e, currency)]
+        return { id: e.id, day: e.when.slice(0, 10), kind: e.kind, account: cash.account, quantity, currency, amount, rate,
+          price: quantity ? Math.abs(amount / quantity) : null, amountEur: cents(amount * rate),
+          rateMissing: e.id === rateMissing }
+      }).reverse(),
+
+    trades: async () => {
+      const ideas = data.IDEAS.map((idea) => {
+        const price = last(idea.symbol)
+        return { ...idea, currency: data.SECURITIES[idea.symbol].currency!, price, closed: idea.closed ? day(idea.closed) : null,
+          sinceEntryPct: idea.status === 'in_progress' ? (price / idea.entry - 1) * 100 : null,
+          /** Une idée déjà exécutée ne change plus rien : ses titres sont dans le portefeuille. */
+          effect: idea.status === 'waiting' ? effect(whole, idea) : null,
+          order: orders.find((o) => o.id === idea.id) ?? null,
+          realised: idea.status === 'filled' ? whole.results.find((r) => r.asset === idea.id.split('-')[0])!.realised : null }
+      })
+      return { open: ideas.filter((i) => !i.closed), closed: ideas.filter((i) => i.closed), orders }
+    },
+
+    strategies: async () => data.STRATEGIES.map((strategy) => ({
+      ...strategy,
+      test: strategy.tested ? aboveAverage(strategy.symbol, days, strategy.average, strategy.fee, strategy.years) : null,
+    })),
+
+    tax: async () => {
+      const year = taxYear(today)
+      const count = (...kinds: string[]) => ledger.events.filter((e) => kinds.includes(e.kind)).length
+      return {
+        year, usPerson: data.TAX.usPerson,
+        residence: data.TAX.residence.map(({ country, from, to }) => ({ country, from: `${year}-${from}`, to: `${year}-${to}` })),
+        points: data.TAX.points.map((point) => ({ ...point })),
+        /** Lignes de chaque fichier : tout l'historique, dont un conseiller a besoin pour les prix d'achat. */
+        files: { transactions: ledger.events.length, sales: count('sell'), income: count('dividend', 'interest'),
+          accounts: ledger.accounts.length },
+        ratesMissing: [rateMissing],
+      }
+    },
+
+    /** Exemple de fichier à importer : ce qu'un relevé d'IBKR contiendrait, et ce que le journal en a déjà. */
+    importFile: async () => {
+      const known = data.ALREADY_THERE.map(event)
+      const read = ledger.events.filter((e) => e.kind !== 'transfer' && e.movements.some((m) => m.account === 'ibkr')
+        && days.indexOf(e.when.slice(0, 10)) >= days.length - FILE_SESSIONS)
+      const lines = read.map((e, i) => ({
+        line: i + 1, event: e,
+        status: e.id === rateMissing ? 'to_check' as const : known.includes(e.id) ? 'already_there' as const : 'new' as const,
+      }))
+      const count = (status: string) => lines.filter((l) => l.status === status).length
+      const unreadable = data.UNREADABLE.reduce((sum, u) => sum + u.lines, 0)
+      return {
+        name: 'ibkr.csv', account: 'ibkr', lines, unreadable: data.UNREADABLE, rateMissing,
+        counts: { all: lines.length + unreadable, new: count('new'), alreadyThere: count('already_there'),
+          toCheck: count('to_check') + unreadable },
+        after: whole.positions.filter((p) => p.account === 'ibkr').map(({ symbol, type, quantity }) => ({ symbol, type, quantity })),
+      }
+    },
+  }
+}
+export type Demo = ReturnType<typeof createDemo>

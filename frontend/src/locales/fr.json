@@ -542,5 +542,14 @@
   "fkey.compare": "COMPARER",
   "fkey.top": "À LA UNE",
   "phone.hint": "Appui long sur un élément : détails.",
-  "phone.layout": "Les dispositions s'utilisent sur un écran plus large."
+  "phone.layout": "Les dispositions s'utilisent sur un écran plus large.",
+  "demo.idea.asml": "Acheter sur repli : les commandes repartent.",
+  "demo.idea.asml_wrong": "Les prochains résultats montrent des commandes en baisse.",
+  "demo.idea.nvda": "Demande des centres de données.",
+  "demo.idea.nvda_lesson": "J’ai vendu un tiers après une forte hausse. Le cours a continué de monter.",
+  "demo.idea.tte": "Dividende élevé, trésorerie stable.",
+  "demo.news.chips": "Semi-conducteurs : les fournisseurs relèvent leurs prévisions",
+  "demo.news.ecb": "BCE : la décision sur les taux pèse sur les actions européennes",
+  "demo.news.oil": "Pétrole : l’OPEP+ maintient sa production",
+  "demo.tax.note": "Demander au comptable pour Kraken."
 }
