@@ -25,11 +25,13 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 import account
 import auth
+import ledger_api
 import macro
 import options as opt
 import pictures
 import preferences
 import screens
+from account import signed_in
 from errors import DataError, http_error, live_error
 
 MODE = os.environ.get("TERMINAL_DATA", "auto").lower()
@@ -517,6 +519,7 @@ def fetch(method: str, *args: Any) -> tuple[Any, str]:
 # --------------------------------------------------------------------------- API
 
 app = FastAPI(title="Terminal API")
+app.include_router(ledger_api.router)
 
 
 def _symbols(raw: str) -> list[str]:
@@ -555,16 +558,6 @@ def me(request: Request) -> dict:
                      "preferences": saved and saved.model_dump(),
                      "deletable": account.can_delete(), "confirmed": account.recently_confirmed(session),
                      "password": account.has_password(user), "editable": account.can_edit(user)}}
-
-
-def signed_in(request: Request) -> dict:
-    """Personne connectée. À appeler avant d'écrire en son nom : refuse la session d'un compte supprimé."""
-    session = request.scope.get("session", {})
-    if account.is_deleted(session):
-        session.clear()
-    if not session.get("user"):
-        raise http_error(401, "signed_out")
-    return session["user"]
 
 
 @app.delete("/api/me", status_code=204)
