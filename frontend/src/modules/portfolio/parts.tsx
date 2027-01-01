@@ -40,12 +40,13 @@ export function Headline({ title, value, unit, children }:
 
 export const NoPrice = () => <b className="no-price">{t('portfolio.no_price')}</b>
 
-export function LeftOut({ symbols, text }: { symbols: string[]; text: Key }) {
+export function LeftOut({ symbols, text, children }: { symbols: string[]; text: Key; children?: ReactNode }) {
   if (!symbols.length) return null
   return (
     <p className="notice">
       <b aria-hidden="true">!</b>
       <span>{rich(text, { symbols: <strong>{symbols.join(', ')}</strong> })}</span>
+      {children}
     </p>
   )
 }

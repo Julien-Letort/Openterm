@@ -619,3 +619,29 @@ test('Trades : tester une stratégie, la changer, en créer une', async ({ page 
   await expect(trades.locator('.figures')).toContainText('Pire baisse')
   await expectFits(page)
 })
+
+test('Portefeuille : saisir le prix d’un titre non coté', async ({ page }) => {
+  const portfolio = page.locator('.portfolio')
+  await page.evaluate(() => { location.hash = 'portfolio/holdings/alneo' })
+  await page.getByRole('link', { name: 'Saisir un prix' }).click()
+  await page.getByRole('button', { name: 'Enregistrer le prix' }).click()
+  await expect(page.getByLabel("Prix d'un titre, EUR")).toBeFocused()
+  await page.getByLabel("Prix d'un titre, EUR").fill('4,20')
+  await page.getByLabel("D'où il vient").fill('Dernière levée')
+  await expect(portfolio.locator('.effect')).toContainText('050,00 EUR')
+  await expect(portfolio.locator('.effect')).toContainText('1,6 %')
+  await expectFits(page)
+  if (isTouch()) {
+    expect(await portfolio.evaluate((el) => [...el.querySelectorAll('button, .action, .back, input')]
+      .map((x) => x.getBoundingClientRect().height).filter((h) => h > 0 && h < 36))).toEqual([])
+  }
+  await page.getByRole('button', { name: 'Enregistrer le prix' }).click()
+  await expect(portfolio).toContainText('Prix enregistré')
+  await expect(portfolio).toContainText('Dernière levée')
+  await page.evaluate(() => { location.hash = 'portfolio' })
+  await expect(portfolio).toContainText(/Saisi par vous/i)
+  await expect(portfolio).not.toContainText('Sans prix')
+  await expectFits(page)
+  await page.evaluate(() => { location.hash = 'portfolio/risk' })
+  await expect(portfolio.locator('.notice')).toContainText('ALNEO')
+})

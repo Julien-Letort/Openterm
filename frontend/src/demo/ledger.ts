@@ -25,6 +25,13 @@ export interface Ledger {
   accounts: typeof file.accounts
   instruments: typeof file.instruments
   events: Event[]
+  /** Prix saisis par le visiteur pour des titres que rien ne cote, par actif. */
+  prices?: Record<string, EnteredPrice>
+}
+export interface EnteredPrice {
+  price: number
+  day: string
+  source?: string
 }
 
 /** Opérations ajoutées par un visiteur, à leur date et après celles du même jour. */

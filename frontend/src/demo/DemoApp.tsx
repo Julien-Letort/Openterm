@@ -19,10 +19,11 @@ import { ScopeMenu } from '../modules/ScopeMenu'
 import type { TaxState } from '../modules/tax/Tax'
 import { createDemo, startingTrades } from './backend'
 import { STRATEGIES, WATCHLIST, type Ticker, type Trading } from './data'
-import type { Event } from './ledger'
+import type { EnteredPrice, Event } from './ledger'
 import { DemoHolding } from './DemoHolding'
 import { DemoMarkets } from './DemoMarkets'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
+import { DemoPrice } from './DemoPrice'
 import { DemoStrategies } from './DemoStrategies'
 import { DemoTrades } from './DemoTrades'
 import { DemoTax } from './DemoTax'
@@ -41,7 +42,8 @@ export function DemoApp() {
   const [added, setAdded] = useState<Event[]>([])
   const [trading, setTrading] = useState<Trading>(() => startingTrades(now))
   const [strategies, setStrategies] = useState(STRATEGIES)
-  const demo = useMemo(() => createDemo(now, added, trading), [now, added, trading])
+  const [prices, setPrices] = useState<Record<string, EnteredPrice>>({})
+  const demo = useMemo(() => createDemo(now, added, trading, { prices }), [now, added, trading, prices])
   const book = useMemo(() => demo.book(), [demo])
   const [saved, setSaved] = useState<{ text: string; at: string } | null>(null)
   const [scope, setScope] = useState<Scope>({ account: null, currency: 'EUR' })
@@ -162,6 +164,11 @@ export function DemoApp() {
             {current.add ? (
               <AddTransaction key={address} initial={current.add} account={scope.account} phone={phone}
                 book={{ ...names, splitNote: t('demo.split_note') }} onSave={(entry, then, text) => { record([entry]); confirm(then, text) }} />
+            ) : current.price ? (
+              <DemoPrice key={address} demo={demo} asset={current.price} phone={phone} onSave={(price) => {
+                setPrices({ ...prices, [current.price!]: price })
+                confirm({ module: 'portfolio', view: 'holdings', asset: current.price }, t('price.saved'))
+              }} />
             ) : current.asset ? (
               <DemoHolding demo={demo} asset={current.asset} scope={scope} accounts={accounts ?? []} phone={phone} />
             ) : (

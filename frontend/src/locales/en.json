@@ -1132,5 +1132,22 @@
   "strategy.averages_cross.else": "stay in cash",
   "strategy.monthly.buy": "a month starts, same amount each time",
   "strategy.monthly.sell": "never",
-  "strategy.monthly.else": "the rest waits in cash"
+  "strategy.monthly.else": "the rest waits in cash",
+  "price.title": "Enter a price",
+  "price.no_source": "No source gives a price for this security.",
+  "price.held": "You hold",
+  "price.held_in": "{n} in {account}",
+  "price.of_one": "Price of one share, {currency}",
+  "price.before": "Until now: {price}",
+  "price.day": "Date of this price",
+  "price.source": "Where it comes from, optional",
+  "price.save": "Save the price",
+  "price.value_of": "Value of {symbol}",
+  "price.good_to_know": "Good to know",
+  "price.note": "This price is marked “Entered by you” wherever it is used. Change it when you have a newer one.",
+  "price.by_you": "Entered by you",
+  "price.entered": "Price entered by you, dated {day}",
+  "price.enter": "Enter a price",
+  "price.change": "Change it",
+  "price.saved": "Price saved."
 }

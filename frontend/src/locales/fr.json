@@ -1132,5 +1132,22 @@
   "strategy.averages_cross.else": "rester en liquidités",
   "strategy.monthly.buy": "un mois commence, du même montant à chaque fois",
   "strategy.monthly.sell": "jamais",
-  "strategy.monthly.else": "le reste attend en liquidités"
+  "strategy.monthly.else": "le reste attend en liquidités",
+  "price.title": "Saisir un prix",
+  "price.no_source": "Aucune source ne donne de cours pour ce titre.",
+  "price.held": "Vous détenez",
+  "price.held_in": "{n} sur {account}",
+  "price.of_one": "Prix d'un titre, {currency}",
+  "price.before": "Jusqu'ici : {price}",
+  "price.day": "Date de ce prix",
+  "price.source": "D'où il vient, facultatif",
+  "price.save": "Enregistrer le prix",
+  "price.value_of": "Valeur de {symbol}",
+  "price.good_to_know": "Bon à savoir",
+  "price.note": "Ce prix porte la mention « Saisi par vous » partout où il sert. Changez-le quand vous en avez un plus récent.",
+  "price.by_you": "Saisi par vous",
+  "price.entered": "Prix saisi par vous, du {day}",
+  "price.enter": "Saisir un prix",
+  "price.change": "Le changer",
+  "price.saved": "Prix enregistré."
 }

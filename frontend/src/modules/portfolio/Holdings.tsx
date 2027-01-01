@@ -2,6 +2,7 @@ import { num, pct, percent, price, signed, tone } from '../../format'
 import { t } from '../../i18n'
 import { href, PERIODS, route } from '../routes'
 import { COLORS } from './colors'
+import { priceLink } from './links'
 import { LineChart } from './LineChart'
 import { Box, Headline, LeftOut, Name, NoPrice, Periods, Signed, Slices } from './parts'
 import type { Account, Performance, Portfolio, Position, Split, Unit } from './types'
@@ -52,6 +53,7 @@ export function Holdings({ portfolio, performance, accounts, unit, period, onPer
                   <small>
                     {p.value === null ? `${quantity(p.quantity)} · ${t('portfolio.not_counted')}`
                       : p.type === 'cash' ? quoted(p) : `${quantity(p.quantity)} × ${quoted(p)}`}
+                    {p.entered && ` · ${t('price.by_you')}`}
                   </small>
                   <small><Signed value={p.unrealised} unit={unit} /></small>
                 </>
@@ -72,7 +74,11 @@ export function Holdings({ portfolio, performance, accounts, unit, period, onPer
   return (
     <>
       <div className="with-actions">{head}{add}</div>
-      <LeftOut symbols={leftOut} text="portfolio.left_out_total" />
+      <LeftOut symbols={leftOut} text="portfolio.left_out_total">
+        {positions.filter((p, i) => p.value === null && positions.findIndex((o) => o.asset === p.asset) === i).map((p) => (
+          <a key={p.asset} className="action" href={priceLink(p.asset)}>{t('price.enter')}{leftOut.length > 1 && ` · ${p.symbol}`}</a>
+        ))}
+      </LeftOut>
       <div className="holdings-grid">
         <Box code="PORT" title={t('view.holdings')} right={t('portfolio.cost_method')}>
           <div className="scroll-x">
@@ -95,7 +101,10 @@ export function Holdings({ portfolio, performance, accounts, unit, period, onPer
                     <th scope="row"><Name of={p} link={link(p)} /></th>
                     <td>{accounts.find((a) => a.id === p.account)?.name ?? p.account}</td>
                     <td>{p.type === 'cash' ? '' : quantity(p.quantity)}</td>
-                    <td>{p.price === null ? <NoPrice /> : quoted(p)}</td>
+                    <td>
+                      {p.price === null ? <NoPrice /> : quoted(p)}
+                      {p.entered && <small>{t('price.by_you')}</small>}
+                    </td>
                     <td>{p.dayPct === null ? '—' : <span className={tone(p.dayPct)}>{pct(p.dayPct)}</span>}</td>
                     <td>{amount(p.value, unit)}</td>
                     <td>{percent(p.weight, 1)}</td>

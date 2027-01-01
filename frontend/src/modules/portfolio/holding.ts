@@ -1,5 +1,5 @@
 import { gains, type Gain } from './gains'
-import type { Portfolio, Position } from './types'
+import type { Entered, Portfolio, Position } from './types'
 
 export interface Held {
   symbol: string
@@ -16,6 +16,7 @@ export interface Held {
   rank: number | null
   count: number
   gain: Gain | null
+  entered?: Entered
 }
 
 /** Un titre, tous comptes affichés réunis ; null s'ils ne le contiennent pas. */
@@ -29,11 +30,11 @@ export function holding(portfolio: Portfolio, asset: string): Held | null {
   const sum = (of: Position[], pick: (p: Position) => number) => of.reduce((total, p) => total + pick(p), 0)
   const quantity = sum(lots, (p) => p.quantity)
   const values = [...securities.values()].filter((of) => of[0].value !== null).map((of) => sum(of, (p) => p.value!))
-  const [{ symbol, name, currency, price, dayPct }] = lots
+  const [{ symbol, name, currency, price, dayPct, entered }] = lots
   const known = lots[0].value !== null
   const value = known ? sum(lots, (p) => p.value!) : null
   return {
-    symbol, name, currency, price, dayPct, quantity, value,
+    symbol, name, currency, price, dayPct, quantity, value, entered,
     averageCost: sum(lots, (p) => p.averageCost * p.quantity) / quantity,
     weight: known ? sum(lots, (p) => p.weight!) : null,
     rank: value === null ? null : values.filter((v) => v > value).length + 1, count: values.length,

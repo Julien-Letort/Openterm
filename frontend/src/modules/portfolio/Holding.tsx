@@ -4,6 +4,7 @@ import { label, t } from '../../i18n'
 import { href, route } from '../routes'
 import { COLORS } from './colors'
 import { holding, type Held } from './holding'
+import { priceLink } from './links'
 import { LineChart } from './LineChart'
 import { IdeaRange } from './IdeaRange'
 import { Box, Headline, Name, NoPrice, Signed } from './parts'
@@ -140,7 +141,11 @@ export function Holding({ portfolio, asset, history, transactions, ideas, news, 
   const size = held.price === null ? `${t('portfolio.quantity')} ${quantity(held.quantity)}` : `${quantity(held.quantity)} × ${price(held.price)} ${currency}`
   const title = <h2><Name of={{ ...held, type: 'security' }} /></h2>
   const noPrice = value === null && (
-    <p className="notice"><b aria-hidden="true">!</b><span>{t('holding.no_price', { symbol })}</span></p>
+    <p className="notice"><b aria-hidden="true">!</b><span>{t('holding.no_price', { symbol })}</span><a className="action" href={priceLink(asset)}>{t('price.enter')}</a></p>
+  )
+  const entered = held.entered && (
+    <p className="notice info"><span>{t('price.entered', { day: day(held.entered.day) })}{held.entered.source && ` · ${held.entered.source}`}</span>
+      <a className="action" href={priceLink(asset)}>{t('price.change')}</a></p>
   )
   const chart = history && (
     <LineChart days={history.days} tick={quantity} read={(v) => `${price(v)} ${currency}`} lines={[
@@ -159,7 +164,7 @@ export function Holding({ portfolio, asset, history, transactions, ideas, news, 
           {size}
           {dayPct !== null && <> · <span className={tone(dayPct)}>{pct(dayPct)}</span> {t('portfolio.today')}</>}
         </Headline>
-        {noPrice}
+        {noPrice}{entered}
         {chart}
         {gain ? <Box code="PNL" title={t('holding.origin')}>{origin}</Box>
           : <p>{t('holding.average_cost')} {cost}</p>}
@@ -181,7 +186,7 @@ export function Holding({ portfolio, asset, history, transactions, ideas, news, 
   return (
     <>
       <div className="with-actions"><div className="holding-head">{title}{back}</div><span className="add-actions">{chartLink}{add}</span></div>
-      {noPrice}
+      {noPrice}{entered}
       <dl className="summary-tiles">
         {tiles.map(([name, shown, note]) => (
           <div key={name}><dt>{name}</dt><dd><strong>{shown}</strong></dd><dd>{note}</dd></div>

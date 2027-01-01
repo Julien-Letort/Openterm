@@ -8,7 +8,7 @@
 import { lastSession, rank, sessions, TIME, upTo } from './calendar'
 import * as data from './data'
 import type { Ticker } from './data'
-import { currencyOf, ledger as readLedger, moved, withAdded, type Event, type Ledger } from './ledger'
+import { currencyOf, ledger as readLedger, moved, withAdded, type EnteredPrice, type Event, type Ledger } from './ledger'
 import { breakdown, cents, performance, portfolio, risk, start, type Period, type Portfolio } from './portfolio'
 import { closes, isSymbol, rates } from './prices'
 import { test } from './strategy'
@@ -72,12 +72,18 @@ export function startingTrades(now: Date = new Date()): data.Trading {
   }
 }
 
-/** `added` et `trading` : ce que le visiteur a ajouté ou changé, oublié quand il recharge la page. */
-export function createDemo(now: Date = new Date(), added: Event[] = [], trading: data.Trading = startingTrades(now)) {
+/** Ce que le visiteur a saisi en plus des opérations. */
+export interface Entered {
+  prices?: Ledger['prices']
+}
+
+/** `added`, `trading` et `entered` : ce que le visiteur a ajouté ou changé, oublié quand il recharge la page. */
+export function createDemo(now: Date = new Date(), added: Event[] = [], trading: data.Trading = startingTrades(now),
+  entered: Entered = {}) {
   const days = sessions(lastSession(now))
   const today = days.at(-1)!
   const original = readLedger(days)
-  const ledger: Ledger = withAdded(original, added, data.MORE)
+  const ledger: Ledger = { ...withAdded(original, added, data.MORE), prices: entered.prices }
   const whole = portfolio(ledger, days)
   const rateMissing = moved({ id: data.RATE_MISSING }, days).id
   const event = (id: string) => moved({ id }, days).id
@@ -137,6 +143,9 @@ export function createDemo(now: Date = new Date(), added: Event[] = [], trading:
       const shown = accounts ? portfolio(ledger, days, accounts) : whole
       return { ...shown, breakdown: breakdown(shown) }
     },
+
+    /** Le portefeuille si ce titre avait ce prix. Répond tout de suite : il sert à chaque frappe. */
+    priced: (asset: string, price: EnteredPrice) => portfolio({ ...ledger, prices: { ...ledger.prices, [asset]: price } }, days),
 
     accounts: async () =>
       ledger.accounts.map((account) => ({ ...account, value: portfolio(ledger, days, [account.id]).value })),

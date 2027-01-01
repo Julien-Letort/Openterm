@@ -55,7 +55,7 @@ export function DemoPortfolio({ demo, view, scope, accounts, periods, onPeriods,
       onPeriod={(pnl) => onPeriods({ ...periods, pnl })} phone={phone} />
   }
   if (view === 'risk') {
-    return <Risk risk={data.risk} leftOut={portfolio.leftOut} index={demo.index} names={names} unit={unit}
+    return <Risk risk={data.risk} leftOut={[...portfolio.leftOut, ...new Set(portfolio.positions.filter((p) => p.entered).map((p) => p.symbol))]} index={demo.index} names={names} unit={unit}
       period={data.periods.risk} onPeriod={(risk) => onPeriods({ ...periods, risk })} phone={phone} />
   }
   return <Holdings portfolio={portfolio} performance={data.value} accounts={accounts} unit={unit} period={data.periods.holdings}
