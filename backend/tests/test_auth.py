@@ -91,7 +91,7 @@ def refused(response, page="/auth/failed"):
 @pytest.mark.parametrize("path", [
     "/index.html", "/assets/index-abc.js", "/docs", "/openapi.json", "/inconnu", "/auth", "/auth/login/", "/auth/autre",
     "/auth/login/../../index.html", "/auth/login%2F..%2F..%2Findex.html", "//auth/login", "/terms.fr.html/",
-    "/home.fr.html/", "/home.fr.html/../index.html", "/home.fr.html%2F..%2Findex.html", "/home.de.html"])
+    "/demo.html", "/home.fr.html/", "/home.fr.html/../index.html", "/home.fr.html%2F..%2Findex.html", "/home.de.html"])
 def test_pages_require_an_account(client, path):
     response = client.get(path)
     assert response.status_code == 401

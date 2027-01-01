@@ -578,7 +578,8 @@ frontend/src/commands.ts command line parser
 frontend/src/components/ one component per panel (Markets, Chart, Watchlist, Description, News)
 frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
 frontend/src/ta/        technical analysis: calculations, settings, drawings
-frontend/src/demo/       example data of the demo, and the mock backend that serves it (see Demo)
+frontend/src/modules/    navigation of the modules: Markets, Trades, Portfolio, Tax (see Demo)
+frontend/src/demo/       the demo: its page, its example data and the mock backend that serves it (see Demo)
 frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
 
@@ -610,8 +611,15 @@ These tests need a local Firestore, as CI does; without it they are skipped:
 
 ### Demo
 
-The demo (#75) will show the four modules to anyone, with example data. Only its data exists for now, in
-`frontend/src/demo/`: no screen or address uses it yet.
+The demo (#75) will show the four modules to anyone, with example data. It is at `/demo.html`, a page separate from the
+terminal. For now nothing links to it, it requires an account like the terminal, and it only holds the navigation: each
+screen says that it is coming soon.
+
+- `frontend/src/modules/` holds what the real modules will use too, and receives its data from outside: the modules, their
+  views, addresses (`#portfolio/pnl`) and commands (`PORT PNL`) in `routes.ts`, the bar of modules (at the top on a
+  computer, at the bottom on a phone), the choice of account and display currency.
+- `frontend/src/demo/DemoApp.tsx` puts them around the example data, with the "Example data" banner and the window that
+  says what an account opens today. What a visitor chooses is forgotten when the page is reloaded.
 
 `createDemo()` in `backend.ts` is a mock backend that runs in the browser. It has one asynchronous method per screen, calls neither
 the API nor a data source, and stores nothing. A test refuses any request, and any import from the rest of the terminal other
