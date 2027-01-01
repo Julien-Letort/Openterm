@@ -52,6 +52,11 @@ export function DemoApp() {
   useEffect(() => {
     if (main.current) main.current.scrollTop = 0
   }, [address])
+  // Sur un téléphone, la confirmation peut être hors de l'écran, surtout après « Et en ajouter une ».
+  const savedNote = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (saved?.at === address) savedNote.current?.scrollIntoView({ block: 'nearest' })
+  }, [saved, address])
 
   const giveFeedback = () => {
     setMessage(null)
@@ -115,7 +120,7 @@ export function DemoApp() {
         {current.module === 'portfolio' ? (
           <div className="portfolio">
             <h1 className="sr-only">{`${title} · ${view}`}</h1>
-            <p role="status" className="saved-note">{saved?.at === address && <>✓ {saved.text} {t('demo.kept')}</>}</p>
+            <p ref={savedNote} role="status" className="saved-note">{saved?.at === address && <>✓ {saved.text} {t('demo.kept')}</>}</p>
             {current.add ? (
               <AddTransaction key={address} initial={current.add} account={scope.account} onSave={save} phone={phone}
                 book={{ ...book, securities: book.securities.map((s) => ({ ...s, name: label(`demo.name.${s.symbol}`, s.name) })) }} />
