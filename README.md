@@ -596,7 +596,7 @@ Portfolio, risk and tax are being added as modules of this app, each in its own 
 | Module | May use | Status |
 |---|---|---|
 | `ledger` | nothing | Stores transactions and computes positions; no screen yet (#54) |
-| `portfolio` | `ledger` | To build (#55) |
+| `portfolio` | `ledger` | Values the ledger and calculates gains; no address or screen yet (#55) |
 | `risk` | `ledger`, `portfolio` | To build (#56) |
 | `tax` | `ledger` | To build (#57) |
 
@@ -606,6 +606,13 @@ module also needs a line in the `Dockerfile` and in `.dockerignore`.
 In the ledger, a transaction is a list of movements: a quantity of an asset, received or given, on an account. Cash is an asset
 like any other, so positions are a sum. Quantities are exact decimals, never floating point. There is no cost basis: each
 country has its own rule, and all of them must start from the same transactions.
+
+`portfolio.value()` gives the value and the gains of a ledger on a day, in the display currency. Each transaction counts at the
+exchange rate of its date: nothing is calculated in euros and converted afterwards. The cost is a weighted average per account,
+without fees, which are shown apart; it is not a tax calculation. Cash in another currency can gain or lose too. A reward costs
+nothing, and a transfer between accounts keeps its cost. A swap counts at the market value of what is received. When a price
+or a rate is missing, the amount is unknown and each total names the assets it leaves out. It receives its prices from outside:
+they must be real, and those of the time, not adjusted for later splits.
 
 Each person's ledger is in Firestore, under their account (`backend/ledger/store.py`), and is erased with it. `backend/ledger_api.py` gives
 access to it under `/api/ledger`: accounts, instruments, transactions (`events`), positions at any date, export and deletion. The caller
