@@ -16,6 +16,10 @@ export interface Event {
   about: string | null
   settles: string | null
   sequence: number
+  /** Division : chaque lot de `old` titres en devient `new`. Le mouvement en est déduit. */
+  split?: { new: number; old: number }
+  /** Échange de cryptos : sa valeur en euros. */
+  value?: number
 }
 export interface Ledger {
   accounts: typeof file.accounts
@@ -26,6 +30,20 @@ export interface Ledger {
 /** Opérations ajoutées par un visiteur, à leur date et après celles du même jour. */
 export function withAdded(ledger: Ledger, added: Event[], instruments: Ledger['instruments']): Ledger {
   const events = [...ledger.events, ...added].sort((a, b) => a.when.slice(0, 10).localeCompare(b.when.slice(0, 10)))
+  // Seul le rapport d'une division est sûr : un achat plus ancien, ajouté après elle, change ce qu'elle donne.
+  const held = new Map<string, number>()
+  for (const [i, event] of events.entries()) {
+    if (event.split) {
+      const [move] = event.movements
+      const before = held.get(`${move.account} ${move.asset}`) ?? 0
+      const received = (before * (event.split.new / event.split.old - 1)).toFixed(8)
+      events[i] = { ...event, movements: [{ ...move, quantity: received }] }
+    }
+    for (const m of events[i].movements) {
+      const key = `${m.account} ${m.asset}`
+      held.set(key, Number(((held.get(key) ?? 0) + Number(m.quantity)).toFixed(8)))
+    }
+  }
   const used = instruments.filter((i) => added.some((e) => e.movements.some((m) => m.asset === i.id)))
   return { ...ledger, events, instruments: [...ledger.instruments, ...used] }
 }

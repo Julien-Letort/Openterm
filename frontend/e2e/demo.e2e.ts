@@ -326,10 +326,12 @@ test('ajouter une vente : trop, puis une autre ; la saisie dit ce qui ne va pas'
 test('chaque type d’opération tient dans la largeur, dans les trois langues', async ({ page }) => {
   for (const lang of ['fr', 'en', 'es']) {
     await page.locator(`.langs [lang=${lang}]`).click()
-    for (const kind of ['buy/aapl', 'sell/aapl', 'dividend/aapl', 'interest', 'fee', 'deposit', 'withdrawal']) {
+    for (const kind of ['buy/aapl', 'sell/aapl', 'dividend/aapl', 'interest', 'fee', 'deposit', 'withdrawal',
+      'transfer', 'exchange', 'split', 'swap']) {
       await page.evaluate((hash) => { location.hash = hash }, `portfolio/add/${kind}`)
       await expect(page.locator('.kinds [aria-pressed=true]')).toBeVisible()
-      await page.locator('.entries input[inputmode=decimal]').first().fill('1')
+      await page.locator('.entries input[inputmode=decimal]').first().fill(kind === 'swap' ? '0.02' : '2')
+      if (kind === 'swap') await page.locator('.entries input[inputmode=decimal]').nth(1).fill('0.5')
       await expect(page.locator('.effect dl')).toBeVisible()
       await expect(page.locator('main')).not.toContainText(/NaN|Infinity|undefined/)
       await expectFits(page)
@@ -355,4 +357,48 @@ test('un compte que l’on vide reste lisible dans les trois vues', async ({ pag
     await expect(page.locator('main')).not.toContainText(/NaN|Infinity|undefined/)
     await expectFits(page)
   }
+})
+
+test('une division et un échange de cryptos donnent les chiffres de la maquette', async ({ page }) => {
+  await page.goto('/demo.html#portfolio/add')
+  const more = page.getByRole('button', { name: /^Plus/ })
+  if (await more.isVisible()) await more.click()
+  await page.getByRole('button', { name: 'Division', exact: true }).click()
+  await expect(page.getByLabel('Titre', { exact: true })).toHaveValue('alneo')
+  await page.getByLabel('Vous recevez').fill('10')
+  const effect = page.locator('.effect')
+  await expect(effect).toContainText(/250 → 2\s500/)
+  await expect(effect).toContainText('Divisé par 10')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page).toHaveURL(/holdings\/alneo$/)
+  await expect(page.locator('.portfolio')).toContainText(/\+2\s250/)
+  await expectFits(page)
+
+  await page.evaluate(() => { location.hash = 'portfolio/add/swap' })
+  await page.getByLabel('Vous avez donné').fill('0,02')
+  await expect(page.getByLabel('Valeur à cette date, EUR')).toHaveValue('1853,95')
+  await page.getByLabel('Vous avez reçu').fill('0,559')
+  await expect(effect).toContainText('0,12 → 0,1')
+  await expect(effect).toContainText('0 → 0,559')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page).toHaveURL(/holdings\/eth$/)
+  await expect(page.locator('.portfolio')).toContainText('+0,559')
+  await expectFits(page)
+})
+
+test('un change propose le taux du jour, et un virement un autre compte', async ({ page }) => {
+  await page.goto('/demo.html#portfolio/add/exchange')
+  await page.getByLabel('Devise donnée').selectOption('USD')
+  await page.locator('.entries').getByLabel('Compte').selectOption('ibkr')
+  await page.getByLabel('Devise donnée').selectOption('USD')
+  await page.getByLabel('Vous avez donné').fill('100')
+  await expect(page.getByLabel('Vous avez reçu')).toHaveValue('91,95')
+  await page.getByLabel('Vous avez reçu').fill('91')
+  await expect(page.locator('.effect')).toContainText('1 USD = 0,9100 EUR')
+  await page.evaluate(() => { location.hash = 'portfolio/add/transfer' })
+  await page.getByLabel('Du compte').selectOption('ibkr')
+  await expect(page.getByLabel('Vers le compte')).toHaveValue('pea')
+  await page.getByLabel('Vers le compte').selectOption('kraken')
+  await page.getByLabel('Montant').fill('1')
+  await expect(page.locator('.effect')).toContainText('Liquidités sur Kraken')
 })

@@ -24,6 +24,9 @@ interface Props {
 
 const BACK = href(route('portfolio'))
 const kindOf = ({ kind }: Transaction) => label(`transaction.${kind}`, kind)
+/** Le type dit si l'on a reçu ou donné, sauf pour une division et un échange. */
+const moved = ({ kind, quantity: n }: Transaction) => n === null ? '—'
+  : (kind === 'split' || kind === 'swap') ? `${n > 0 ? '+' : '−'}${quantity(Math.abs(n))}` : quantity(Math.abs(n))
 /** Un prix de six chiffres ne tient pas au bout d'une courbe avec ses décimales. */
 const end = (value: number) => (value < 10_000 ? price(value) : num(value, 0))
 
@@ -83,17 +86,17 @@ function Transactions({ all, currency, accounts, phone }:
       ))}
     </>
   )
-  const euros = (tx: Transaction) => <Signed value={tx.amountEur} unit={{ currency: 'EUR', rate: 1 }} />
+  const euros = (tx: Transaction) => tx.amountEur === null ? '—' : <Signed value={tx.amountEur} unit={{ currency: 'EUR', rate: 1 }} />
   if (phone) {
     return (
       <>
         <ul className="holding-list">
           {all.map((tx) => (
             <li key={tx.id} className="list-row">
-              <b>{kindOf(tx)} {tx.quantity !== null && quantity(Math.abs(tx.quantity))}</b>
-              <span>{tx.price !== null ? `${price(tx.price)} ${tx.currency}` : foreign && `${num(tx.amount)} ${tx.currency}`}</span>
+              <b>{kindOf(tx)} {tx.quantity !== null && moved(tx)}</b>
+              <span>{tx.price !== null ? `${price(tx.price)} ${tx.currency}` : foreign && tx.amount !== null && `${num(tx.amount)} ${tx.currency}`}</span>
               <small>{day(tx.day)}{several && ` · ${nameOf(tx.account)}`}</small>
-              <small>{tx.rateMissing && <b className="no-price" aria-hidden="true">!</b>} {euros(tx)} EUR</small>
+              <small>{tx.rateMissing && <b className="no-price" aria-hidden="true">!</b>} {euros(tx)}{tx.amountEur !== null && ' EUR'}</small>
             </li>
           ))}
         </ul>
@@ -122,7 +125,7 @@ function Transactions({ all, currency, accounts, phone }:
                 <th scope="row">{day(tx.day)}</th>
                 <td>{kindOf(tx)}</td>
                 {several && <td>{nameOf(tx.account)}</td>}
-                <td>{tx.quantity === null ? '—' : quantity(Math.abs(tx.quantity))}</td>
+                <td>{moved(tx)}</td>
                 <td>{price(tx.price)}</td>
                 {foreign && <td>{tx.rateMissing && <b className="no-price" aria-hidden="true">!</b>} {num(tx.rate, 4)}</td>}
                 <td>{euros(tx)}</td>
@@ -144,7 +147,7 @@ export function Holding({ portfolio, asset, history, transactions, ideas, news, 
 
   const add = <a className="action main" href={href({ ...route('portfolio'), add: { kind: 'buy', asset } })}>+ {t('add.button')}</a>
   const { symbol, currency, averageCost, value, dayPct, gain } = held
-  const sold = transactions.reduce((sum, tx) => (tx.kind === 'sell' ? sum + Math.abs(tx.quantity ?? 0) : sum), 0)
+  const sold = transactions.reduce((sum, tx) => (tx.kind === 'sell' || tx.kind === 'swap' ? sum + Math.max(-(tx.quantity ?? 0), 0) : sum), 0)
   const cost = `${price(averageCost)} ${currency}`
   const size = held.price === null ? `${t('portfolio.quantity')} ${quantity(held.quantity)}` : `${quantity(held.quantity)} × ${price(held.price)} ${currency}`
   const title = <h2><Name of={{ ...held, type: 'security' }} /></h2>

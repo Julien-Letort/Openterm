@@ -493,11 +493,15 @@
 .add-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto 1fr;
   gap: 6px;
 }
 .add-grid > :first-child {
-  grid-row: span 2;
+  grid-row: span 3;
+}
+.notice.info {
+  background: #0a1626;
+  border-color: #2a4d7a;
 }
 .add-grid form {
   display: flex;
@@ -560,6 +564,9 @@
 @media (max-width: 800px) {
   .add-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .add-grid > :first-child {
+    grid-row: auto;
   }
 }
 
@@ -685,6 +692,9 @@
 .phone .add-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+}
+.phone .add-grid > :first-child {
+  grid-row: auto;
 }
 .phone .add-grid > :first-child > .panel-head,
 .phone .add-grid .recent {

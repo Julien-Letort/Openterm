@@ -1,9 +1,9 @@
 /** Saisie d'une opération : ce qui manque ou ne va pas, puis les mouvements à écrire dans le journal et leur effet. */
 
-export const KINDS = ['buy', 'sell', 'dividend', 'interest', 'fee', 'deposit', 'withdrawal'] as const
+export const KINDS = ['buy', 'sell', 'dividend', 'interest', 'fee', 'deposit', 'withdrawal', 'transfer', 'exchange', 'split', 'swap'] as const
 export type Kind = (typeof KINDS)[number]
 /** Opérations sur un titre ; les autres ne touchent que l'argent d'un compte. */
-export const ON_SECURITY: readonly Kind[] = ['buy', 'sell', 'dividend']
+export const ON_SECURITY: readonly Kind[] = ['buy', 'sell', 'dividend', 'split', 'swap']
 
 /** Ce que la saisie a besoin de savoir du journal et des cours. Dates AAAA-MM-JJ. */
 export interface Book {
@@ -11,12 +11,18 @@ export interface Book {
   last: string
   accounts: { id: string; name: string; currency: string }[]
   currencies: string[]
-  securities: { asset: string; symbol: string; name: string; currency: string }[]
+  securities: { asset: string; symbol: string; name: string; currency: string; type: string }[]
+  /** Titres que l'on peut diviser ; `splitNote` explique pourquoi il en manque. Tous par défaut. */
+  splittable?: string[]
+  splitNote?: string
   price: (asset: string, day: string) => number | null
   /** Euros pour une unité. */
   rate: (currency: string, day: string) => number
-  /** Quantité à la fin d'un jour, et la plus petite depuis. L'argent est « cash:EUR ». */
-  held: (account: string, asset: string, day: string) => { then: number; least: number }
+  /**
+   * Quantité à la fin d'un jour, et la plus petite depuis, en titres de ce jour-là. L'argent est « cash:EUR ».
+   * `factor` : ce qu'un titre de ce jour-là est devenu depuis, après les divisions.
+   */
+  held: (account: string, asset: string, day: string) => { then: number; least: number; factor: number }
   recent: (account: string) => { id: string; day: string; kind: string; symbol: string; quantity: number | null }[]
 }
 /** Nombres tapés : null pour un champ vide, NaN pour un texte illisible. */
@@ -32,14 +38,23 @@ export interface Draft {
   fees: number | null
   amount: number | null
   tax: number | null
+  /** L'autre côté : compte d'un virement, monnaie d'un change, crypto d'un échange. */
+  to: string
+  /** Somme ou quantité reçue ; pour une division, titres reçus pour `each` anciens. */
+  received: number | null
+  each: number | null
+  /** Valeur d'un échange de cryptos, en euros. */
+  value: number | null
 }
-export type Field = 'asset' | 'day' | 'quantity' | 'price' | 'fees' | 'amount' | 'tax'
-export type Problem = 'required' | 'number' | 'number_or_zero' | 'date' | 'held' | 'held_later' | 'cash' | 'cash_later' | 'tax'
+export type Field = 'asset' | 'day' | 'quantity' | 'price' | 'fees' | 'amount' | 'tax' | 'received' | 'each' | 'value'
+export type Problem = 'required' | 'number' | 'number_or_zero' | 'date' | 'held' | 'held_later' | 'cash' | 'cash_later' | 'tax' | 'split' | 'split_later'
 export interface Entry {
   kind: Kind
   when: string
   movements: { account: string; asset: string; quantity: string; role: string }[]
   about: string | null
+  split?: { new: number; old: number }
+  value?: number
 }
 export interface Review {
   currency: string
@@ -47,14 +62,14 @@ export interface Review {
   /** null tant qu'il y a une erreur. */
   result: {
     entry: Entry
-    /** Argent reçu ou payé, et sa valeur en euros au taux de la date. */
+    /** Argent reçu ou payé dans `currency`, et sa valeur en euros au taux de la date. */
     total: number
     totalEur: number
     rate: number
     /** Avant l'impôt retenu, en euros. */
     grossEur: number
-    cash: [before: number, after: number]
-    held: [before: number, after: number] | null
+    /** Ce que chaque compte contient aujourd'hui, avant et après. */
+    changes: { account: string; asset: string; before: number; after: number }[]
   } | null
 }
 
@@ -64,12 +79,12 @@ const cents = (value: number) => Math.round((value + Math.sign(value) * 1e-9) * 
 const exact = (value: number) => Number(value.toFixed(8))
 
 export function review(draft: Draft, book: Book): Review {
-  const { kind, account, asset, day } = draft
+  const { kind, account, asset, day, to } = draft
   const errors: Review['errors'] = {}
   const security = ON_SECURITY.includes(kind) ? book.securities.find((s) => s.asset === asset) : undefined
   const currency = security?.currency ?? draft.currency
-  const above = (field: 'quantity' | 'price' | 'amount') => {
-    const value = draft[field]
+  const above = (field: Field) => {
+    const value = draft[field as 'quantity']
     if (value === null) errors[field] = { code: 'required' }
     else if (!(value > 0 && value < MAX)) errors[field] = { code: 'number' }
     return value ?? 0
@@ -79,55 +94,111 @@ export function review(draft: Draft, book: Book): Review {
     if (!(value >= 0 && value < MAX)) errors[field] = { code: 'number_or_zero' }
     return cents(value)
   }
+  /** Arrondi à zéro : une quantité ou une somme trop petite pour compter. */
+  const counts = (field: Field, value: number) => {
+    if (!errors[field] && !value) errors[field] = { code: 'number' }
+    return value
+  }
+  const money = (field: Field) => counts(field, cents(above(field)))
 
   if (ON_SECURITY.includes(kind) && !security) errors.asset = { code: 'required' }
   if (!day) errors.day = { code: 'required' }
   else if (day < book.first || day > book.last) errors.day = { code: 'date' }
+  const dated = !errors.day && !errors.asset
 
-  const trade = kind === 'buy' || kind === 'sell'
-  const quantity = trade ? exact(above('quantity')) : 0
-  const gross = cents(trade ? quantity * above('price') : above('amount'))
-  const amount = trade ? 'quantity' : 'amount'
-  // Arrondi à zéro : une quantité ou une somme trop petite pour compter.
-  if (!errors[amount] && !errors.price && !gross) errors[amount] = { code: 'number' }
-  const fees = trade ? optional('fees') : 0
-  const tax = kind === 'dividend' ? optional('tax') : 0
-  if (!errors.tax && !errors.amount && tax > gross) errors.tax = { code: 'tax' }
-
-  const main = ['buy', 'fee', 'withdrawal'].includes(kind) ? -gross : gross
-  const total = cents(main - fees - tax)
   const cash = `cash:${currency}`
-  if (!errors.day && !errors.asset) {
-    const own = trade ? book.held(account, asset, day) : null
-    if (kind === 'sell' && !errors.quantity && quantity > own!.least) {
-      errors.quantity = quantity > own!.then ? { code: 'held', n: own!.then } : { code: 'held_later', n: own!.least }
+  const moves: { account: string; asset: string; change: number; role: string }[] = []
+  const move = (what: string, change: number, role = 'main', where = account) => {
+    if (change) moves.push({ account: where, asset: what, change, role })
+  }
+  /** Champ à corriger quand le compte ne contient pas assez. */
+  let source: Field = 'amount'
+  let gross = 0
+  let extra: Pick<Entry, 'split' | 'value'> = {}
+  switch (kind) {
+    case 'buy':
+    case 'sell': {
+      source = 'quantity'
+      const quantity = exact(above('quantity'))
+      gross = cents(quantity * above('price'))
+      if (!errors.price) counts('quantity', gross)
+      const sign = kind === 'buy' ? 1 : -1
+      move(asset, sign * quantity)
+      move(cash, -sign * gross)
+      move(cash, -optional('fees'), 'fee')
+      break
     }
-    const money = book.held(account, cash, day)
-    if (!Object.keys(errors).length && total < 0 && cents(money.least + total) < 0) {
-      errors[amount] = money.then + total < -0.005 ? { code: 'cash', n: money.then } : { code: 'cash_later', n: Math.max(money.least, 0) }
+    case 'dividend': {
+      gross = money('amount')
+      const tax = optional('tax')
+      if (!errors.tax && !errors.amount && tax > gross) errors.tax = { code: 'tax' }
+      move(cash, gross)
+      move(cash, -tax, 'tax')
+      break
     }
+    case 'transfer':
+      gross = money('amount')
+      move(cash, -gross)
+      move(cash, gross, 'main', to)
+      break
+    case 'exchange':
+      gross = money('amount')
+      move(cash, -gross)
+      move(`cash:${to}`, money('received'))
+      break
+    case 'split': {
+      source = 'received'
+      const ratio = { new: above('received'), old: above('each') }
+      if (!errors.received && !errors.each && ratio.new === ratio.old) errors.received = { code: 'split' }
+      const then = dated ? book.held(account, asset, day).then : 0
+      if (dated && !(then > 0)) errors.day = { code: 'held', n: 0 }
+      move(asset, exact(then * (ratio.new / ratio.old - 1)))
+      extra = { split: ratio }
+      break
+    }
+    case 'swap':
+      source = 'quantity'
+      move(asset, -counts('quantity', exact(above('quantity'))))
+      move(to, counts('received', exact(above('received'))))
+      extra = { value: money('value') }
+      break
+    default:
+      gross = money('amount')
+      move(cash, kind === 'interest' || kind === 'deposit' ? gross : -gross, kind === 'fee' ? 'fee' : 'main')
+  }
+
+  /** Changement de chaque contenu, l'opération entière comprise. */
+  const changes = new Map<string, { account: string; asset: string; change: number }>()
+  for (const m of moves) {
+    const key = `${m.account} ${m.asset}`
+    changes.set(key, { account: m.account, asset: m.asset, change: exact((changes.get(key)?.change ?? 0) + m.change) })
+  }
+  for (const { asset: what, change, ...m } of changes.values()) {
+    if (Object.keys(errors).length || change >= 0) continue
+    const { then, least } = book.held(m.account, what, day)
+    if (exact(least + change) >= 0) continue
+    const code = what.startsWith('cash:') ? 'cash' : 'held'
+    errors[source] = kind === 'split' ? { code: 'split_later' }
+      : exact(then + change) < 0 ? { code, n: then } : { code: `${code}_later`, n: Math.max(least, 0) }
   }
   if (Object.keys(errors).length) return { currency, errors, result: null }
 
   const rate = book.rate(currency, day)
-  const before = (what: string) => book.held(account, what, book.last).then
-  const move = (what: string, value: string, role: string) => ({ account, asset: what, quantity: value, role })
-  const signed = kind === 'sell' ? -quantity : quantity
+  const total = changes.get(`${account} ${cash}`)?.change ?? 0
+  const written = (m: (typeof moves)[number]) =>
+    m.asset.startsWith('cash:') ? m.change.toFixed(2) : m.change.toFixed(8).replace(/\.?0+$/, '')
   return {
     currency, errors,
     result: {
       entry: {
         kind, when: `${day}T20:00:00Z`, about: kind === 'dividend' ? asset : null,
-        movements: [
-          ...(trade ? [move(asset, signed.toFixed(8).replace(/\.?0+$/, ''), 'main')] : []),
-          move(cash, main.toFixed(2), kind === 'fee' ? 'fee' : 'main'),
-          ...(fees ? [move(cash, (-fees).toFixed(2), 'fee')] : []),
-          ...(tax ? [move(cash, (-tax).toFixed(2), 'tax')] : []),
-        ],
+        movements: moves.map((m) => ({ account: m.account, asset: m.asset, quantity: written(m), role: m.role })), ...extra,
       },
       total, totalEur: cents(total * rate), rate, grossEur: cents(gross * rate),
-      cash: [cents(before(cash)), cents(before(cash) + total)],
-      held: trade ? [before(asset), exact(before(asset) + signed)] : null,
+      changes: [...changes.values()].map(({ change, ...m }) => {
+        const before = book.held(m.account, m.asset, book.last).then
+        return { ...m, before, after: exact(before + change * book.held(m.account, m.asset, day).factor) }
+      }),
     },
   }
 }

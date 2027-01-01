@@ -122,7 +122,27 @@ export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): 
     const received = sum(main.map(euros))
     if (EXTERNAL.includes(event.kind)) paidIn += received
     if (event.kind === 'interest') interest += received
+    // Écart entre le taux obtenu et celui du jour.
+    if (event.kind === 'exchange') currencyRealised += received
     if (event.kind === 'dividend') of(event.about!).dividends += received
+    if (event.kind === 'split') {
+      // Ni gain ni perte : le même prix payé, pour un autre nombre de titres.
+      for (const m of movements) at(`${m.account} ${m.asset}`).quantity += Number(m.quantity)
+    }
+    if (event.kind === 'swap') {
+      // Une vente puis un achat, à la valeur du jour.
+      const [given, got] = [...movements].sort((a, b) => Number(a.quantity) - Number(b.quantity))
+      const worth = event.value!
+      const [from, to] = [at(`${given.account} ${given.asset}`), at(`${got.account} ${got.asset}`)]
+      const part = -Number(given.quantity) / from.quantity
+      of(given.asset).realised += worth - from.costEur * part
+      from.cost *= 1 - part
+      from.costEur *= 1 - part
+      from.quantity += Number(given.quantity)
+      to.cost += worth / rates(ledger.instruments.find((i) => i.id === got.asset)!.currency)[index]
+      to.costEur += worth
+      to.quantity += Number(got.quantity)
+    }
     if (!TRADES.includes(event.kind)) continue
     const security = movements.find((m) => m.role === 'main' && !currencyOf(m.asset))!
     const lot = at(`${security.account} ${security.asset}`)

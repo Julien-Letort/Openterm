@@ -81,6 +81,8 @@ const KIND_WORDS: Record<string, Kind> = {
   INTERETS: 'interest', INTERESES: 'interest', FEE: 'fee', FRAIS: 'fee', COMISIÓN: 'fee', COMISION: 'fee',
   DEPOSIT: 'deposit', DÉPÔT: 'deposit', DEPOT: 'deposit', INGRESO: 'deposit',
   WITHDRAWAL: 'withdrawal', RETRAIT: 'withdrawal', RETIRADA: 'withdrawal',
+  TRANSFER: 'transfer', VIREMENT: 'transfer', TRASPASO: 'transfer', EXCHANGE: 'exchange', CHANGE: 'exchange', CAMBIO: 'exchange',
+  SPLIT: 'split', DIVISION: 'split', DIVISIÓN: 'split', SWAP: 'swap', ÉCHANGE: 'swap', ECHANGE: 'swap', PERMUTA: 'swap',
 }
 
 interface Command {
