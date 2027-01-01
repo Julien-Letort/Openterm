@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDemo, effect, taxYear } from './backend'
+import { createDemo, effect, startingTrades, taxYear } from './backend'
 import { DESIGN_DAY, isSession, lastSession, rank, sessions } from './calendar'
 import { IDEAS, NEWS, RATES, SECURITIES } from './data'
 import { currencyOf } from './ledger'
@@ -237,6 +237,21 @@ describe('les calculs', () => {
       ['2026-05-14', 'exchange', ['cash:USD', -400], ['cash:EUR', 366.68]]), days)
     expect(p.realised).toBe(6.68)
     expect(p.positions.find((x) => x.symbol === 'USD')!.unrealised).toBe(round(600 / 1.0876 - 540))
+  })
+
+  it('une idée suit son ordre : passé, exécuté, annulé', async () => {
+    const now = new Date(`${DESIGN_DAY}T20:00:00Z`)
+    const base = startingTrades(now)
+    const order = { ...base.orders[0], id: 'o', idea: 'asml', symbol: 'ASML.AS' as const, side: 'buy' as const, quantity: 6, limit: 680 }
+    const asml = async (change: Partial<typeof order>) => {
+      const { open, closed } = await createDemo(now, [], { ...base, orders: [{ ...order, ...change }, ...base.orders] }).trades()
+      const { status, order: found, effect: left, sinceEntryPct } = [...open, ...closed].find((i) => i.id === 'asml')!
+      return [status, found?.id, !!left, sinceEntryPct && round(sinceEntryPct)]
+    }
+    const fills = [{ day: DESIGN_DAY, quantity: 6, price: 690, event: null }]
+    expect(await asml({})).toEqual(['waiting', 'o', true, null])
+    expect(await asml({ status: 'filled', fills })).toEqual(['in_progress', 'o', false, round((694.43 / 690 - 1) * 100)])
+    expect(await asml({ status: 'cancelled' })).toEqual(['waiting', undefined, true, null])
   })
 
   it('une vente a l’effet inverse d’un achat', async () => {

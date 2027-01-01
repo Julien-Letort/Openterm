@@ -40,7 +40,7 @@ export function DemoHolding({ demo, asset, scope, accounts, phone }: Props) {
   // Certains noms inventés se traduisent.
   const positions = data.portfolio.positions.map((p) => ({ ...p, name: label(`demo.name.${p.symbol}`, p.name) }))
   return <Holding {...data} portfolio={{ ...data.portfolio, positions }} accounts={accounts} phone={phone}
-    ideas={data.ideas.map((idea) => ({ ...idea, reason: idea.reason ? t(idea.reason) : '' }))}
+    ideas={data.ideas.map((idea) => ({ ...idea, reason: idea.reason ? label(idea.reason, idea.reason) : '' }))}
     news={data.news.map(({ title, minutes }) => (
       { title: t(title), note: `${t('demo.feed')} · ${t('common.ago_minutes', { n: minutes })}` }))} />
 }

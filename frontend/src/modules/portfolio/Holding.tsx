@@ -5,6 +5,7 @@ import { href, route } from '../routes'
 import { COLORS } from './colors'
 import { holding, type Held } from './holding'
 import { LineChart } from './LineChart'
+import { IdeaRange } from './IdeaRange'
 import { Box, Headline, Name, NoPrice, Signed } from './parts'
 import type { Account, Idea, Portfolio, Transaction, Unit } from './types'
 import { amount, quantity } from './values'
@@ -49,25 +50,9 @@ function Origin({ gain, sold, unit }: { gain: Held['gain']; sold: number; unit: 
   )
 }
 
-/** Où en est le cours entre le stop et l'objectif. */
-function IdeaRange({ stop, target, entry, price: now }: Idea) {
-  if (stop === undefined || target === undefined) return null
-  const at = (value: number) => `${Math.min(Math.max((value - stop) / (target - stop), 0), 1) * 100}%`
-  const points = [['stop', stop], ['entry', entry], ['target', target]] as const
-  return (
-    <div className="idea-range">
-      <div className="idea-track" role="img" aria-label={`${t('idea.now')} ${price(now)}`}>
-        <i className="idea-entry" style={{ left: at(entry) }} />
-        <i className="idea-now" style={{ left: at(now) }} />
-      </div>
-      <p>{points.map(([code, value]) => <span key={code}>{t(`idea.${code}`)} <b>{price(value)}</b></span>)}</p>
-    </div>
-  )
-}
-
 const IdeaCard = ({ idea }: { idea: Idea }) => (
   <div className="idea">
-    <p><span>{idea.reason}</span> <b className="status">{label(`idea.${idea.status}`, idea.status)}</b></p>
+    <p><a href={href({ module: 'trades', view: 'ideas', asset: idea.id })}>{idea.reason || t('trades.plan')}</a> <b className="status">{label(`idea.${idea.status}`, idea.status)}</b></p>
     <IdeaRange {...idea} />
   </div>
 )

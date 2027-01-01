@@ -1,0 +1,129 @@
+/* Trades : il reprend les cadres, les tableaux et les champs du portefeuille. */
+
+.trades p {
+  margin: 0;
+}
+.trades .with-actions h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+.trades .with-actions {
+  padding: 6px 8px;
+}
+.trades .own {
+  padding: 0 8px;
+}
+.trades-grid {
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+}
+@media (max-width: 1150px) {
+  .trades-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.trades .figures th:first-child {
+  white-space: normal;
+}
+.trades tr.current {
+  background: #14100a;
+}
+.trades .action.current {
+  color: #000;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+.status.todo {
+  color: #000;
+  background: var(--amber);
+  border-color: var(--amber);
+}
+.steps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  flex: 1 1 auto;
+  padding-top: 6px;
+  color: var(--dim);
+  border-top: 4px solid #444;
+  font-size: 12px;
+}
+.steps li.on {
+  border-color: var(--amber);
+}
+.steps li[aria-current] {
+  color: var(--text);
+  font-weight: 700;
+}
+.trades .summary-tiles dd {
+  overflow-wrap: anywhere;
+}
+.trades .summary-tiles strong {
+  font-size: 17px;
+}
+.lines dt small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.lines dt small.warn {
+  color: var(--amber);
+}
+.lines dd {
+  text-align: right;
+}
+.idea-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  color: var(--text);
+  border: 1px solid #333;
+}
+.idea-card:hover {
+  text-decoration: none;
+}
+.idea-card > p:first-child {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trades .list-row .status {
+  align-self: center;
+}
+.as-link {
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .as-link {
+    min-width: 44px;
+    min-height: 44px;
+    text-align: left;
+  }
+}
+.trades .entry textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+}
+.phone .trades .with-actions {
+  padding: 0;
+}
+.phone .trades .own {
+  padding: 0;
+}
+.phone .trades .ways,
+.phone .trades .summary-tiles {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+}

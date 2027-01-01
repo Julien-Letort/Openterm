@@ -147,26 +147,34 @@ export const IDEAS: Idea[] = [
 
 export interface Order {
   id: string
+  idea?: string
   symbol: Ticker
   side: 'buy' | 'sell'
   account: string
   quantity: number
-  limit: number
-  status: 'waiting' | 'partly_filled' | 'filled' | 'expired'
+  type: 'limit' | 'market' | 'stop'
+  limit: number | null
+  status: 'waiting' | 'partly_filled' | 'filled' | 'expired' | 'cancelled'
   placed?: string
   /** Fin d'un ordre exécuté ou expiré. */
   done?: string
   /** `event` : l'opération du journal, quand l'exécution y est déjà. */
   fills: { day: string; quantity: number; price: number; event?: string }[]
 }
+/** Ce que le visiteur peut changer : mêmes idées et ordres, aux dates affichées. */
+export interface Trading {
+  ideas: (Omit<Idea, 'reason' | 'wrongIf' | 'lesson' | 'closed'> & { reason?: string; wrongIf?: string; lesson?: string; closed: string | null })[]
+  orders: (Omit<Order, 'placed' | 'done' | 'fills'> & { placed: string | null; done: string | null
+    fills: { day: string; quantity: number; price: number; fees?: number; event: string | null }[] })[]
+}
 export const ORDERS: Order[] = [
-  { id: 'mc', symbol: 'MC.PA', side: 'sell', account: 'pea', quantity: 4, limit: 680, status: 'waiting',
+  { id: 'mc', symbol: 'MC.PA', side: 'sell', account: 'pea', quantity: 4, type: 'limit', limit: 680, status: 'waiting',
     placed: '2026-12-28', fills: [] },
-  { id: 'vusa', symbol: 'VUSA', side: 'buy', account: 'isa', quantity: 10, limit: 82.5, status: 'partly_filled',
+  { id: 'vusa', symbol: 'VUSA', side: 'buy', account: 'isa', quantity: 10, type: 'limit', limit: 82.5, status: 'partly_filled',
     placed: '2026-12-22', fills: [{ day: '2026-12-23', quantity: 4, price: 82.48 }] },
-  { id: 'nvda-sell', symbol: 'NVDA', side: 'sell', account: 'ibkr', quantity: 30, limit: 135, status: 'filled',
+  { id: 'nvda-sell', idea: 'nvda-sell', symbol: 'NVDA', side: 'sell', account: 'ibkr', quantity: 30, type: 'limit', limit: 135, status: 'filled',
     done: '2026-05-14', fills: [{ day: '2026-05-14', quantity: 30, price: 134.79, event: '2026-05-14-ibkr-nvda' }] },
-  { id: 'air', symbol: 'AIR.PA', side: 'buy', account: 'pea', quantity: 15, limit: 150, status: 'expired',
+  { id: 'air', idea: 'air', symbol: 'AIR.PA', side: 'buy', account: 'pea', quantity: 15, type: 'limit', limit: 150, status: 'expired',
     done: '2026-11-30', fills: [] },
 ]
 

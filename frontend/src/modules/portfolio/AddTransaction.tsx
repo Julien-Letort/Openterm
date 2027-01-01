@@ -1,7 +1,8 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { day as date, num, signed } from '../../format'
 import { label, t } from '../../i18n'
 import { href, route, type Route } from '../routes'
+import { Entered } from './Entered'
 import { Box } from './parts'
 import { accountFor, KINDS, ON_SECURITY, review, type Book, type Entry, type Field, type Kind } from './transaction'
 import { proposed, quantity, typed } from './values'
@@ -21,22 +22,6 @@ const EMPTY: Texts = { quantity: '', fees: '', amount: '', tax: '', each: '1' }
 /** Les plus courantes, seules visibles d'abord sur un téléphone. */
 const COMMON: readonly Kind[] = ['buy', 'sell', 'dividend', 'deposit', 'withdrawal']
 const HOLDINGS = route('portfolio')
-
-/** Un champ, son nom, et dessous une aide ou ce qui ne va pas. */
-function Entered({ name, hint, error, wide, children }: {
-  name: string; hint?: ReactNode; error?: string; wide?: boolean
-  children: (props: { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string }) => ReactNode
-}) {
-  const id = useId()
-  const note = error ?? hint
-  return (
-    <div className={`entry ${wide ? 'wide' : ''}`}>
-      <label htmlFor={id}>{name}</label>
-      {children({ id, 'aria-invalid': !!error, 'aria-describedby': note ? `${id}-note` : undefined })}
-      {note && <small id={`${id}-note`} className={error ? 'wrong' : ''}>{error && <span aria-hidden="true">⚠ </span>}{note}</small>}
-    </div>
-  )
-}
 
 export function AddTransaction({ book, initial, account: shown, onSave, phone }: Props) {
   const [kind, setKind] = useState(initial.kind)

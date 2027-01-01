@@ -17,12 +17,13 @@ import { command, href, moduleName, route, viewName, type Route } from '../modul
 import type { Scope } from '../modules/scope'
 import { ScopeMenu } from '../modules/ScopeMenu'
 import type { TaxState } from '../modules/tax/Tax'
-import { createDemo } from './backend'
-import { WATCHLIST, type Ticker } from './data'
+import { createDemo, startingTrades } from './backend'
+import { WATCHLIST, type Ticker, type Trading } from './data'
 import type { Event } from './ledger'
 import { DemoHolding } from './DemoHolding'
 import { DemoMarkets } from './DemoMarkets'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
+import { DemoTrades } from './DemoTrades'
 import { DemoTax } from './DemoTax'
 import { FeedbackNotice } from './FeedbackNotice'
 import { isSymbol } from './prices'
@@ -37,7 +38,8 @@ export function DemoApp() {
   const current = route(usePage())
   const [now] = useState(() => new Date())
   const [added, setAdded] = useState<Event[]>([])
-  const demo = useMemo(() => createDemo(now, added), [now, added])
+  const [trading, setTrading] = useState<Trading>(() => startingTrades(now))
+  const demo = useMemo(() => createDemo(now, added, trading), [now, added, trading])
   const book = useMemo(() => demo.book(), [demo])
   const [saved, setSaved] = useState<{ text: string; at: string } | null>(null)
   const [scope, setScope] = useState<Scope>({ account: null, currency: 'EUR' })
@@ -96,14 +98,21 @@ export function DemoApp() {
     location.hash = href(found.route)
   }
 
-  const save = (entry: Entry, then: Route, text: string) => {
-    setAdded((all) => [...all, { ...entry, id: `${entry.when.slice(0, 10)}-added-${all.length}`, settles: null, sequence: 0 }])
-    // Ce que l'on vient d'ajouter se voit, quel que soit le compte affiché.
-    setScope((s) => (s.account && entry.movements.every((m) => m.account !== s.account) ? { ...s, account: null } : s))
+  const confirm = (then: Route, text: string) => {
     setSaved({ text, at: href(then) })
     location.hash = href(then)
   }
+  const record = (entries: Entry[]) => {
+    const events = entries.map((entry, i) => (
+      { ...entry, id: `${entry.when.slice(0, 10)}-added-${added.length + i}`, settles: null, sequence: 0 }))
+    setAdded([...added, ...events])
+    // Ce que l'on vient d'ajouter se voit, quel que soit le compte affiché.
+    setScope((s) => (s.account && events.every((e) => e.movements.every((m) => m.account !== s.account)) ? { ...s, account: null } : s))
+    return events.map((e) => e.id)
+  }
+  const names = { ...book, securities: book.securities.map((s) => ({ ...s, name: label(`demo.name.${s.symbol}`, s.name) })) }
 
+  const note = <p ref={savedNote} role="status" className="saved-note">{saved?.at === address && <>✓ {saved.text} {t('demo.kept')}</>}</p>
   const createAccount = <button className="demo-btn main" onClick={() => signUp.current?.showModal()}>{t('demo.sign_up')}</button>
   return (
     <div className={`app demo ${phone ? 'phone' : ''}`}>
@@ -147,10 +156,10 @@ export function DemoApp() {
         ) : current.module === 'portfolio' ? (
           <div className="portfolio">
             <h1 className="sr-only">{`${title} · ${view}`}</h1>
-            <p ref={savedNote} role="status" className="saved-note">{saved?.at === address && <>✓ {saved.text} {t('demo.kept')}</>}</p>
+            {note}
             {current.add ? (
-              <AddTransaction key={address} initial={current.add} account={scope.account} onSave={save} phone={phone}
-                book={{ ...book, splitNote: t('demo.split_note'), securities: book.securities.map((s) => ({ ...s, name: label(`demo.name.${s.symbol}`, s.name) })) }} />
+              <AddTransaction key={address} initial={current.add} account={scope.account} phone={phone}
+                book={{ ...names, splitNote: t('demo.split_note') }} onSave={(entry, then, text) => { record([entry]); confirm(then, text) }} />
             ) : current.asset ? (
               <DemoHolding demo={demo} asset={current.asset} scope={scope} accounts={accounts ?? []} phone={phone} />
             ) : (
@@ -162,6 +171,13 @@ export function DemoApp() {
           <div className="portfolio tax">
             <h1 className="sr-only">{title}</h1>
             <DemoTax demo={demo} state={tax} onChange={setTax} open={current.asset} phone={phone} />
+          </div>
+        ) : current.view !== 'strategies' ? (
+          <div className="portfolio trades">
+            <h1 className="sr-only">{`${title} · ${view}`}</h1>
+            {note}
+            <DemoTrades demo={demo} book={names} view={current.view} open={current.asset} trading={trading} phone={phone}
+              onChange={(next) => setTrading(next as Trading)} onRecord={record} onDone={confirm} />
           </div>
         ) : (
           <div className="demo-view">
