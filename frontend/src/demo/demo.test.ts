@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDemo, effect, startingTrades, taxYear } from './backend'
 import { DESIGN_DAY, isSession, lastSession, rank, sessions } from './calendar'
 import { IDEAS, NEWS, RATES, SECURITIES, STRATEGIES } from './data'
-import { currencyOf } from './ledger'
+import { currencyOf, type Event } from './ledger'
 import file from './ledger.json'
 import { correlation, covariance, falls, performance, portfolio } from './portfolio'
 import { closes, rates } from './prices'
@@ -123,16 +123,54 @@ describe('les écrans sont d’accord entre eux', () => {
     expect(watchlist.filter((w) => w.held).map((w) => w.symbol)).toEqual(['NVDA', 'AAPL', 'MC.PA', 'ASML.AS', 'TTE.PA'])
   })
 
-  it('le fichier importé et l’export comptent les opérations du journal', async () => {
-    const [{ counts, lines, after }, { files }, { events }] = [await demo.importFile(), await demo.tax(), await demo.ledger()]
-    expect(counts.new + counts.alreadyThere + counts.toCheck).toBe(counts.all)
-    expect(counts).toMatchObject({ alreadyThere: 3, toCheck: 5 })
-    expect(lines.every((l) => events.includes(l.event))).toBe(true)
-    expect(after.map((p) => [p.symbol, p.quantity])).toEqual([['AAPL', 40], ['NVDA', 60], ['USD', 3_180]])
+  it('l’export compte les opérations du journal', async () => {
+    const [{ files }, { events }] = [await demo.tax(), await demo.ledger()]
     expect(files).toEqual({ transactions: events.length, sales: 2, income: 31, accounts: 4 })
     for (const [file, lines] of Object.entries(files)) expect(demo.taxFile(file as keyof typeof files)).toHaveLength(lines)
     expect(demo.taxFile('sales')[0]).toMatchObject({ account: 'IBKR', security: 'NVDA', quantity: 30, price: 134.79, currency: 'USD', eur_rate: 0.9167 })
     expect(demo.taxFile('income').filter((l) => l.rate_source)).toMatchObject([{ security: 'AAPL', kind: 'dividend' }])
+  })
+})
+
+describe('le fichier importé', () => {
+  const all = { security: 'air', rate: 0.92, spin_off: null }
+  const move = { account: 'ibkr', quantity: '-5', role: 'main' }
+  const sale: Event = { id: 'sale', kind: 'sell', when: '2026-12-31', about: null, settles: null, sequence: 0,
+    movements: [{ ...move, asset: 'msft' }, { ...move, asset: 'cash:USD', quantity: '2200' }] }
+
+  it('distingue ce qui est nouveau, déjà là et à vérifier', () => {
+    const { counts, lines } = demo.importFile()
+    expect(counts).toEqual({ all: 14, new: 4, alreadyThere: 5, toCheck: 5, leftOut: 0 })
+    expect(demo.importFile(all).counts).toEqual({ all: 14, new: 8, alreadyThere: 5, toCheck: 0, leftOut: 1 })
+    // Les prix du fichier sont ceux des cours d'exemple, pour qu'un titre bien choisi se reconnaisse.
+    for (const { symbol, price, day } of lines.filter((l) => l.price && l.kind === 'buy')) {
+      const asset = { MSFT: 'msft', AMZN: 'amzn', XS0000000001: 'air' }[symbol!]!
+      expect(Math.abs(price! / demo.book().price(asset, day)! - 1)).toBeLessThan(0.01)
+    }
+  })
+
+  it('change le portefeuille de ce qu’il annonçait, sans rien inventer', async () => {
+    const before = await demo.holdings()
+    for (const settled of [{}, all, { security: 'xs0000000001', rate: null }]) {
+      const after = createDemo(DESIGN, [], undefined, { imported: settled })
+      const { positions, gain, taxWithheld, paidIn, value, leftOut } = await after.holdings({ accounts: ['ibkr'] })
+      expect(positions.map(({ symbol, quantity }) => [symbol, quantity])).toEqual(demo.importFile(settled).after.map((p) => [p.symbol, p.quantity]))
+      expect((await after.ledger()).events).toHaveLength((await demo.ledger()).events.length + demo.importFile(settled).counts.new)
+      expect((await after.holdings()).paidIn).toBeCloseTo(before.paidIn + 5_300, 2)
+      // Un titre sans prix manque à la valeur : ce qu'il a coûté manque au compte.
+      if (leftOut.length) expect(leftOut).toEqual(['XS0000000001'])
+      else expect(Math.abs(paidIn + gain + taxWithheld - value)).toBeLessThan(0.1)
+    }
+    expect((await createDemo(DESIGN, [], undefined, { imported: all }).transactions('msft'))[0]).toMatchObject({ kind: 'dividend', rate: 0.92, amountEur: 4.19 })
+  })
+
+  it('s’annule, sauf si une vente en dépend', () => {
+    expect(createDemo(DESIGN, [], undefined, { imported: all }).importFile().canUndo).toBe(true)
+    expect(createDemo(DESIGN, [sale], undefined, { imported: all }).importFile().canUndo).toBe(false)
+  })
+
+  it.each(['2027-01-04T16:00:00Z', '2027-08-15T16:00:00Z'])('garde ses lignes le %s', (now) => {
+    expect(createDemo(new Date(now)).importFile().counts).toEqual(demo.importFile().counts)
   })
 })
 

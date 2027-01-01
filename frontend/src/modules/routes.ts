@@ -25,10 +25,10 @@ export interface Route {
   add?: { kind: Kind; asset?: string }
   /** Titre dont on saisit le prix : « #portfolio/price/alneo ». */
   price?: string
-  /** Écran du portefeuille sans titre : « #portfolio/account » ajoute un compte. */
+  /** Écran du portefeuille sans titre : « #portfolio/account » ajoute un compte, « #portfolio/import » un fichier. */
   screen?: Screen
 }
-const SCREENS = ['account'] as const
+const SCREENS = ['account', 'import', 'import/check', 'import/lines'] as const
 export type Screen = (typeof SCREENS)[number]
 
 /** Périodes proposées par les vues qui en ont. */
@@ -89,6 +89,7 @@ const COMMANDS: Record<string, string> = {
   PNL: 'portfolio/pnl', 'P&L': 'portfolio/pnl', 'PORT PNL': 'portfolio/pnl', RÉSULTAT: 'portfolio/pnl',
   RESULTAT: 'portfolio/pnl', RESULTADO: 'portfolio/pnl',
   RISK: 'portfolio/risk', 'PORT RISK': 'portfolio/risk', RISQUE: 'portfolio/risk', RIESGO: 'portfolio/risk',
+  IMP: 'portfolio/import', IMPORT: 'portfolio/import', IMPORTER: 'portfolio/import', IMPORTAR: 'portfolio/import',
   TAX: 'tax', IMPOTS: 'tax', IMPÔTS: 'tax', IMPUESTOS: 'tax',
 }
 

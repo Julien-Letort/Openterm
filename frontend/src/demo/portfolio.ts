@@ -125,7 +125,8 @@ export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): 
     const day = event.when.slice(0, 10)
     // Un jour sans séance a les cours de la précédente.
     const index = upTo(days, day)
-    const euros = (m: Movement) => cents(Number(m.quantity) * rates(currencyOf(m.asset)!)[index])
+    const rateOf = (m: Movement) => (event.rate && currencyOf(m.asset) !== 'EUR' ? event.rate : rates(currencyOf(m.asset)!)[index])
+    const euros = (m: Movement) => cents(Number(m.quantity) * rateOf(m))
     for (const m of movements.filter((m) => currencyOf(m.asset))) {
       const key = `${m.account} ${m.asset}`
       if (cash.get(key)?.day !== day) settle(key)
@@ -133,6 +134,11 @@ export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): 
     }
     fees += sum(money(movements, 'fee').map(euros))
     taxWithheld += sum(money(movements, 'tax').map(euros))
+    // L'argent reçu entre en caisse au taux du jour : l'écart avec un taux saisi est un effet de change.
+    if (event.rate) {
+      currencyRealised += sum(movements.filter((m) => currencyOf(m.asset))
+        .map((m) => cents(Number(m.quantity) * rates(currencyOf(m.asset)!)[index]) - euros(m)))
+    }
     const main = money(movements, 'main')
     const received = sum(main.map(euros))
     if (EXTERNAL.includes(event.kind)) paidIn += received

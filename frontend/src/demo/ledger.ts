@@ -20,6 +20,8 @@ export interface Event {
   split?: { new: number; old: number }
   /** Échange de cryptos : sa valeur en euros. */
   value?: number
+  /** Euros pour une unité de sa devise, saisis faute de taux connu à cette date. */
+  rate?: number
 }
 export interface Account {
   id: string
