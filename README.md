@@ -615,8 +615,8 @@ The demo (#75) will show the four modules to anyone, with example data. It is at
 terminal. For now nothing links to it, and it requires an account like the terminal. Markets and the three views of
 Portfolio are there, a security opens from either, a transaction can be added and the watchlist edited. Tax lists what
 to check for the countries someone lived in, and writes files for an accountant; it calculates no tax. Trades
-follows ideas and the orders placed at a broker: a fill can be added to the holdings. Testing a strategy and importing a file
-come later.
+follows ideas and the orders placed at a broker: a fill can be added to the holdings. Strategies
+tests a simple rule on the example prices. Importing a file comes later.
 
 - `frontend/src/modules/` holds what the real modules will use too, and receives its data from outside: the modules, their
   views, addresses (`#portfolio/pnl`, `#portfolio/holdings/nvda`) and commands (`PORT PNL`, `PORT NVDA`) in `routes.ts`, the bar of modules (at the top on a

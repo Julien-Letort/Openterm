@@ -87,7 +87,7 @@ export function rich(key: Key, params: Record<string, ReactNode>): ReactNode[] {
 }
 
 /** Forme au singulier ou au pluriel : clés « base.one » et « base.other ». */
-export function plural(base: 'watch.count' | 'markets.count', n: number): string {
+export function plural(base: 'watch.count' | 'markets.count' | 'strategy.years', n: number): string {
   return t(`${base}.${new Intl.PluralRules(locale()).select(n) === 'one' ? 'one' : 'other'}`, { n })
 }
 

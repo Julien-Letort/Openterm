@@ -11,7 +11,7 @@ import type { Ticker } from './data'
 import { currencyOf, ledger as readLedger, moved, withAdded, type Event, type Ledger } from './ledger'
 import { breakdown, cents, performance, portfolio, risk, start, type Period, type Portfolio } from './portfolio'
 import { closes, isSymbol, rates } from './prices'
-import { aboveAverage } from './strategy'
+import { test } from './strategy'
 
 const INDEX = '^STOXX50E'
 /** Un fichier de courtier couvre une année : autant de séances. */
@@ -219,10 +219,8 @@ export function createDemo(now: Date = new Date(), added: Event[] = [], trading:
     /** Ce qu'une idée changerait. Répond tout de suite : il sert à chaque frappe. */
     effectOf: (idea: Parameters<typeof effect>[1]) => effect(whole, idea),
 
-    strategies: async () => data.STRATEGIES.map((strategy) => ({
-      ...strategy,
-      test: strategy.tested ? aboveAverage(strategy.symbol, days, strategy.average, strategy.fee, strategy.years) : null,
-    })),
+    strategies: async (all: data.Strategy[] = data.STRATEGIES) => (
+      all.map((strategy) => ({ ...strategy, test: strategy.tested ? test(strategy, days) : null }))),
 
     tax: async () => {
       const year = taxYear(today)

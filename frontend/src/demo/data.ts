@@ -179,11 +179,24 @@ export const ORDERS: Order[] = [
 ]
 
 /** Seule la première a été testée, comme dans la maquette. */
-export const STRATEGIES = [
-  { id: 'average', rule: 'above_average', symbol: 'MC.PA', average: 200, fee: 5, years: 5, tested: true },
-  { id: 'cross', rule: 'averages_cross', symbol: 'NVDA', short: 50, average: 200, fee: 5, years: 5, tested: false },
-  { id: 'monthly', rule: 'monthly', symbol: 'VUSA', fee: 5, years: 5, tested: false },
-] as const
+export interface Strategy {
+  id: string
+  /** Nom donné par le visiteur ; sinon, celui de la règle. */
+  name?: string
+  rule: 'above_average' | 'averages_cross' | 'monthly'
+  symbol: Ticker
+  /** Moyennes, en séances. `short` ne sert que si deux moyennes se croisent. */
+  average: number
+  short: number
+  fee: number
+  years: 1 | 3 | 5
+  tested: boolean
+}
+export const STRATEGIES: Strategy[] = [
+  { id: 'average', rule: 'above_average', symbol: 'MC.PA', average: 200, short: 50, fee: 5, years: 5, tested: true },
+  { id: 'cross', rule: 'averages_cross', symbol: 'NVDA', average: 200, short: 50, fee: 5, years: 5, tested: false },
+  { id: 'monthly', rule: 'monthly', symbol: 'VUSA', average: 200, short: 50, fee: 5, years: 5, tested: false },
+]
 
 /** Points à vérifier. Rien n'est affirmé : les règles n'ont pas été relues par un conseiller (#57). */
 export const TAX = {
