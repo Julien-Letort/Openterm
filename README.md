@@ -88,6 +88,11 @@ and the ECB, without a key. Downloading them takes 10 to 20 s, so they are kept 
 `backend/.cache/` and refreshed at most every 6 hours. If the source does not respond, the last
 downloaded version stays on screen. The list is configured in `backend/macro.py`.
 
+Exchange rates for the portfolio are the ECB's daily reference rates, since 1999 (`backend/rates.py`). No screen uses them yet
+(#55). A weekend or a holiday takes the last rate published before it, up to 7 days. Beyond that, or for a currency that the
+ECB does not publish, the rate is missing: a total that needs it must be marked as incomplete. These rates are never simulated,
+and do not cover crypto. They are kept in `backend/.cache/` too. A screen that uses them must name the ECB as the source.
+
 Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ, ^SPX…): Yahoo
 does not publish options on European stocks. Historical volatility is calculated for every security.
 
@@ -572,6 +577,7 @@ backend/sign_in_pages.py  address to confirm, failed sign-in, account required
 backend/serve.py        deployment: access control, API and built interface on a single port
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache
+backend/rates.py        daily exchange rates with their history (ECB), to value a portfolio
 backend/options.py      option chains, historical and implied volatility, most active stocks
 frontend/src/App.tsx    page layout, command routing, function keys
 frontend/src/commands.ts command line parser
