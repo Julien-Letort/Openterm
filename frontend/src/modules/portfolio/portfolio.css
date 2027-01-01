@@ -711,3 +711,13 @@
 .phone .add-actions .action {
   flex: 1 1 auto;
 }
+
+.notice > .action {
+  flex: none;
+  margin-left: auto;
+}
+.figures td small {
+  display: block;
+  color: var(--dim);
+  font-size: 11px;
+}

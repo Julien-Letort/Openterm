@@ -1132,5 +1132,22 @@
   "strategy.averages_cross.else": "quedarse en efectivo",
   "strategy.monthly.buy": "empieza un mes, el mismo importe cada vez",
   "strategy.monthly.sell": "nunca",
-  "strategy.monthly.else": "el resto espera en efectivo"
+  "strategy.monthly.else": "el resto espera en efectivo",
+  "price.title": "Introducir un precio",
+  "price.no_source": "Ninguna fuente da un precio para este título.",
+  "price.held": "Usted tiene",
+  "price.held_in": "{n} en {account}",
+  "price.of_one": "Precio de un título, {currency}",
+  "price.before": "Hasta ahora: {price}",
+  "price.day": "Fecha de este precio",
+  "price.source": "De dónde viene, opcional",
+  "price.save": "Guardar el precio",
+  "price.value_of": "Valor de {symbol}",
+  "price.good_to_know": "Conviene saber",
+  "price.note": "Este precio lleva la mención «Introducido por usted» allí donde se usa. Cámbielo cuando tenga uno más reciente.",
+  "price.by_you": "Introducido por usted",
+  "price.entered": "Precio introducido por usted, del {day}",
+  "price.enter": "Introducir un precio",
+  "price.change": "Cambiarlo",
+  "price.saved": "Precio guardado."
 }

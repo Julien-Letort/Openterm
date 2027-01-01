@@ -17,6 +17,14 @@ export interface Position {
   unrealised: number | null
   priceEffect: number | null
   currencyEffect: number | null
+  /** Prix saisi par la personne, et non reçu. */
+  entered?: Entered
+}
+/** `source` : d'où il vient, comme elle l'a écrit. */
+export interface Entered {
+  price: number
+  day: string
+  source?: string
 }
 export interface Slice {
   code: string

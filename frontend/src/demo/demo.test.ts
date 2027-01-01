@@ -239,6 +239,28 @@ describe('les calculs', () => {
     expect(p.positions.find((x) => x.symbol === 'USD')!.unrealised).toBe(round(600 / 1.0876 - 540))
   })
 
+  it('un prix saisi compte depuis sa date, sans passer pour un gain ni pour un risque', async () => {
+    const day = days[days.length - 30]
+    const priced = createDemo(DESIGN, [], undefined, { prices: { alneo: { price: 4.2, day } } })
+    const [before, now] = [await demo.holdings(), await priced.holdings()]
+    expect([round(now.value - before.value), now.leftOut, now.dayChange]).toEqual([1_050, [], before.dayChange])
+    expect(now.positions.find((p) => p.asset === 'alneo')).toMatchObject({ price: 4.2, value: 1_050, dayPct: null, entered: { day } })
+    expect(demo.priced('alneo', { price: 4.2, day }).value).toBe(now.value)
+    const [old, next] = [await demo.performance('1Y'), await priced.performance('1Y')]
+    expect(next.value.slice(-31, -29).map((v, i) => round(v - old.value.at(i - 31)!))).toEqual([0, 1_050])
+    // Un jour comme un autre, à la dilution près.
+    expect(Math.abs(next.timeWeighted - old.timeWeighted)).toBeLessThan(0.2)
+    expect(await priced.risk('1Y')).toEqual(await demo.risk('1Y'))
+  })
+
+  it('un prix saisi se divise avec le titre', async () => {
+    const split = { id: 's', kind: 'split', when: `${days.at(-2)}T12:00:00Z`, about: null, settles: null, sequence: 0, split: { new: 2, old: 1 },
+      movements: [{ account: 'pea', asset: 'alneo', quantity: '250', role: 'main' }] }
+    const value = async (day: string) =>
+      (await createDemo(DESIGN, [split], undefined, { prices: { alneo: { price: 4, day } } }).holdings()).positions.find((p) => p.asset === 'alneo')!.value
+    expect([await value(days.at(-5)!), await value(days.at(-1)!)]).toEqual([1_000, 2_000])
+  })
+
   it('une idée suit son ordre : passé, exécuté, annulé', async () => {
     const now = new Date(`${DESIGN_DAY}T20:00:00Z`)
     const base = startingTrades(now)

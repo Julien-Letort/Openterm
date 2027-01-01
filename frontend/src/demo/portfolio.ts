@@ -7,7 +7,7 @@
  */
 import { upTo, yearsBefore } from './calendar'
 import { COUNTRIES } from './data'
-import { currencyOf, type Ledger, type Movement } from './ledger'
+import { currencyOf, type EnteredPrice, type Ledger, type Movement } from './ledger'
 import { closes, rates } from './prices'
 
 export const cents = (value: number) => Math.round((value + Math.sign(value) * 1e-9) * 100) / 100
@@ -38,6 +38,8 @@ export interface Position {
   /** Part du gain due au cours, au taux de l'achat, et part due au taux de change. */
   priceEffect: number | null
   currencyEffect: number | null
+  /** Le cours vient du visiteur. */
+  entered?: EnteredPrice
 }
 export interface Result {
   asset: string
@@ -73,6 +75,19 @@ export interface Portfolio {
 const money = (movements: Movement[], role: string) => movements.filter((m) => m.role === role && currencyOf(m.asset))
 const TRADES = ['buy', 'sell']
 const EXTERNAL = ['deposit', 'withdrawal', 'transfer']
+
+/**
+ * Cours d'un titre à chaque séance. Un prix saisi vaut depuis sa date, et se divise avec le titre ; avant, il n'y en a pas.
+ * null si le titre n'a aucun cours.
+ */
+export function pricesOf(ledger: Ledger, days: string[], asset: string): (number | null)[] | null {
+  const quoted = closes(ledger.instruments.find((i) => i.id === asset)!.symbol)
+  const entered = ledger.prices?.[asset]
+  if (quoted || !entered) return quoted
+  const splits = ledger.events.filter((e) => e.split && e.movements[0].asset === asset && e.when.slice(0, 10) > entered.day)
+  return days.map((day) => day < entered.day ? null
+    : splits.reduce((price, e) => (e.when.slice(0, 10) <= day ? price * e.split!.old / e.split!.new : price), entered.price))
+}
 
 /** `accounts` : comptes affichés, tous par défaut. */
 export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): Portfolio {
@@ -165,25 +180,28 @@ export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): 
     const currency = currencyOf(asset)
     const instrument = ledger.instruments.find((i) => i.id === asset)
     const quoted = currency ?? instrument!.currency
-    const prices = currency ? days.map(() => 1) : closes(instrument!.symbol)
+    const prices = currency ? days.map(() => 1) : pricesOf(ledger, days, asset)
+    const price = prices?.at(-1) ?? null
     const position = {
       account, asset, symbol: currency ?? instrument!.symbol, name: currency ?? instrument!.name,
       type: currency ? 'cash' : instrument!.type, currency: quoted,
       country: currency ? null : (COUNTRIES[instrument!.symbol] ?? null),
       quantity: lot.quantity, averageCost: lot.cost / lot.quantity,
     }
-    if (!prices) {
+    if (price === null) {
       return { ...position, price: null, dayPct: null, value: null, dayChange: null, weight: null, unrealised: null,
         priceEffect: null, currencyEffect: null }
     }
     const rate = rates(quoted)
-    const [price, before] = [prices.at(-1)!, prices.at(-2)!]
+    const entered = currency || closes(instrument!.symbol) ? undefined : ledger.prices![asset]
+    // Un prix saisi ne bouge pas d'un jour à l'autre.
+    const before = entered ? price : prices!.at(-2)!
     const value = cents(lot.quantity * price * rate.at(-1)!)
     const unrealised = cents(value - lot.costEur)
     const priceEffect = cents((lot.quantity * price - lot.cost) * (lot.costEur / lot.cost))
-    return { ...position, price, dayPct: currency ? null : (price / before - 1) * 100, value,
+    return { ...position, price, dayPct: currency || entered ? null : (price / before - 1) * 100, value,
       dayChange: cents(value - cents(lot.quantity * before * rate.at(-2)!)), weight: null, unrealised, priceEffect,
-      currencyEffect: cents(unrealised - priceEffect) }
+      currencyEffect: cents(unrealised - priceEffect), ...(entered ? { entered } : {}) }
   })
   const value = total(positions.map((p) => p.value ?? 0))
   for (const p of positions) if (p.value !== null) p.weight = value ? (p.value / value) * 100 : 0
@@ -261,13 +279,19 @@ export function performance(ledger: Ledger, days: string[], period: Period, inde
   }
   const shown = rates(currency)
   const instruments = new Map(ledger.instruments.map((i) => [i.id, i]))
+  const prices = new Map(ledger.instruments.map((i) => [i.id, pricesOf(ledger, days, i.id)]))
   const worth = (asset: string, quantity: number, i: number) => {
     const currency = currencyOf(asset) ?? instruments.get(asset)!.currency
-    const price = currencyOf(asset) ? 1 : (closes(instruments.get(asset)!.symbol)?.[i] ?? 0)
+    const price = currencyOf(asset) ? 1 : (prices.get(asset)?.[i] ?? 0)
     return quantity * price * rates(currency)[i]
   }
   days.forEach((day, i) => {
     let [flow, paid] = [0, paidIn.at(-1) ?? 0]
+    // Un titre qui reçoit son premier prix entre dans le total : ce n'est pas un gain.
+    for (const [asset, quantity] of quantities) {
+      const all = prices.get(asset)
+      if (i && all && all[i] !== null && all[i - 1] === null) flow += worth(asset, quantity, i)
+    }
     for (const event of events.get(day) ?? []) {
       const movements = event.movements.filter((m) => !accounts || accounts.includes(m.account))
       for (const m of movements) quantities.set(m.asset, (quantities.get(m.asset) ?? 0) + Number(m.quantity))
@@ -275,7 +299,7 @@ export function performance(ledger: Ledger, days: string[], period: Period, inde
       if (EXTERNAL.includes(event.kind)) {
         flow += main
         paid += main / shown[i]
-      } else if (movements.some((m) => !currencyOf(m.asset) && !closes(instruments.get(m.asset)!.symbol))) flow += main
+      } else if (movements.some((m) => !currencyOf(m.asset) && (prices.get(m.asset)?.[i] ?? null) === null)) flow += main
     }
     value.push(cents(sum([...quantities].map(([asset, quantity]) => worth(asset, quantity, i)))))
     paidIn.push(cents(paid))
@@ -340,10 +364,16 @@ export function falls(values: number[]): number[] {
   })
 }
 
-/** Risque des positions d'aujourd'hui, comme si on les avait gardées toute la période. */
-export function risk(now: Portfolio, days: string[], period: Period, index: string): Risk {
+/**
+ * Risque des positions d'aujourd'hui, comme si on les avait gardées toute la période. Un prix saisi n'a pas d'historique :
+ * son titre n'y est pas, comme ceux sans cours.
+ */
+export function risk(all: Portfolio, days: string[], period: Period, index: string): Risk {
   const first = start(days, period)
-  const priced = now.positions.filter((p) => p.value !== null)
+  const kept = all.positions.filter((p) => p.value !== null && !p.entered)
+  const value = total(kept.map((p) => p.value!))
+  const priced = kept.map((p) => ({ ...p, weight: value ? (p.value! / value) * 100 : 0 }))
+  const now = { ...all, positions: priced, value }
   const inEuros = (p: Position) => {
     const [prices, rate] = [p.type === 'cash' ? null : closes(p.symbol)!, rates(p.currency)]
     return days.map((_, i) => p.quantity * (prices?.[i] ?? 1) * rate[i]).slice(first)
