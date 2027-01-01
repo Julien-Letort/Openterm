@@ -1,5 +1,5 @@
 {
   "version": "1.2",
   "effective": "2027-01-01",
-  "changes": "The demo is open without an account, and does not ask for the terms to be accepted."
+  "changes": "The demo is open without an account; opening it means accepting the terms."
 }
