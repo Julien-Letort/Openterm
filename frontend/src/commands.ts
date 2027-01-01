@@ -19,6 +19,7 @@
  *   MOST [GAINERS|LOSERS] → valeurs les plus échangées, plus fortes hausses ou baisses (US)
  *   LYT [nom]       → dispositions des panneaux (LYT SAVE nom · LYT DEL nom · LYT RESET)
  *   AAPL STDY       → indicateurs du graphique (STDY SMA 50 200 RSI · STDY TREND · STDY RESET)
+ *   COPY            → copie le panneau actif en texte, pour un assistant IA
  *   HELP            → aide
  *
  * Les alias français, anglais et espagnols marchent toujours, quelle que soit la langue affichée.
@@ -120,6 +121,7 @@ export type Command =
   | { kind: 'add'; symbols: string[] }
   | { kind: 'del'; symbols: string[] }
   | { kind: 'top' }
+  | { kind: 'copy' }
   | { kind: 'help' }
   | { kind: 'error'; message: Message | null }
 
@@ -159,6 +161,7 @@ export function parse(input: string): Command {
   const [head, ...rest] = tokens
   if (head === 'HELP' || head === 'AIDE' || head === 'AYUDA' || head === '?') return { kind: 'help' }
   if (head === 'TOP') return { kind: 'top' }
+  if (rest.length === 0 && (head === 'COPY' || head === 'COPIER' || head === 'COPIAR')) return { kind: 'copy' }
   if (head === 'ECO' || head === 'ECON' || head === 'MACRO') {
     const r = rest[0] === 'EU' || rest[0] === 'EUR' || rest[0] === 'EZ' ? 'EU' : rest[0] === 'FR' ? 'FR' : 'US'
     return { kind: 'view', view: { kind: 'macro', region: r } }

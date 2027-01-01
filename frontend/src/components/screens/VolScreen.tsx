@@ -1,4 +1,5 @@
 import { optionsApi } from '../../api'
+import { ivolText } from '../../ai'
 import { day, num, percent } from '../../format'
 import { usePolling } from '../../hooks'
 import { subtitle, t } from '../../i18n'
@@ -49,6 +50,7 @@ export function VolScreen({ symbol, active, onFocus, onOptions }: Props) {
       active={active}
       onFocus={onFocus}
       className="area-view"
+      copy={data ? () => ivolText(data) : undefined}
     >
       <Status error={error} loading={loading && !data} />
       {loading && !data && <p className="dim note">{t('ivol.loading')}</p>}

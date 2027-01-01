@@ -19,6 +19,7 @@ const rows = (): [string, string][] => [
   [t('help.movers.command'), t('help.movers')],
   [t('help.layout.command'), t('help.layout')],
   [t('help.layout_save.command'), t('help.layout_save')],
+  ['COPY', t('help.copy')],
   ['EURUSD=X · GC=F · ^FCHI', t('help.symbols')],
   [t('help.keys.command'), t('help.keys')],
   ['F1 … F5', t('help.fkeys1')],

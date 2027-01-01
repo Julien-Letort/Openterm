@@ -17,6 +17,7 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type Candle, type Quote } from '../api'
+import { chartText } from '../ai'
 import { INTERVALS, PERIODS, type Interval, type PeriodKey } from '../commands'
 import { compact, num, pct, price, signed, tone } from '../format'
 import { usePolling } from '../hooks'
@@ -37,6 +38,7 @@ interface Props {
   symbol: string
   period: PeriodKey
   quote?: Quote
+  quoteSource?: string
   active: boolean
   onPeriod: (p: PeriodKey) => void
   onFocus: () => void
@@ -83,7 +85,7 @@ const plotData = (candles: Candle[], values: Values, histogram: boolean) =>
   })
 
 export function Chart({
-  symbol, period, quote, active, onPeriod, onFocus, settings, onSettings, menu, onMenu, tool, onTool,
+  symbol, period, quote, quoteSource, active, onPeriod, onFocus, settings, onSettings, menu, onMenu, tool, onTool,
 }: Props) {
   const lang = useLang()
   const dates = useDateFormat()
@@ -107,6 +109,9 @@ export function Chart({
     () => api.history(symbol, PERIODS[period].period, interval, warmup).then((h) => ({ ...h, view, intraday: isIntraday(interval) })),
     60_000, [view, warmup],
   )
+
+  // Devise des prix, pour la copie. Une fiche simulée n'en dit rien pour des prix réels.
+  const { data: profile } = usePolling(() => api.profile(symbol), 0, [symbol])
 
   const candles = data?.candles ?? NO_CANDLES
   const first = useMemo(() => Math.max(0, candles.findIndex((c) => c.time === data?.start)), [candles, data?.start])
@@ -303,6 +308,14 @@ export function Chart({
     const last = candles[candles.length - 1].volume
     if (prev.length >= 10 && last > 0) relVol = { last, avg: prev.reduce((a, b) => a + b, 0) / prev.length }
   }
+  const copy = () => chartText({
+    symbol, period, interval, source: data!.source, candles: candles.slice(first), quote, quoteSource,
+    currency: profile?.source === data!.source && /^[A-Z]{3}$/i.test(profile.data.currency) ? profile.data.currency : undefined,
+    studies: shown.map((s) => ({
+      name: studyName(s), values: legendOrder(s.kind, values.get(s.id) ?? []).map((v) => v[candles.length - 1]),
+    })),
+  })
+
   return (
     <Panel
       code="GP"
@@ -323,6 +336,7 @@ export function Chart({
       active={active}
       onFocus={onFocus}
       className="area-gp"
+      copy={candles.length && data?.view === view ? copy : undefined}
     >
       <div className="chart-head">
         {quote && (

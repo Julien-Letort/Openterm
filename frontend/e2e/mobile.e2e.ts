@@ -196,6 +196,63 @@ test('les options gardent un tableau lisible', async ({ page }) => {
   expect((await page.locator('.omon-table').boundingBox())!.height).toBeGreaterThanOrEqual(190)
 })
 
+test.describe("copier pour l'IA", () => {
+  const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
+  const command = async (page: Page, text: string) => {
+    await page.locator('.cmdbar input').fill(text)
+    await page.locator('.cmdbar input').press('Enter')
+  }
+  test.beforeEach(({ context }) => context.grantPermissions(['clipboard-read', 'clipboard-write']))
+
+  test('chaque écran se copie, avec sa source et un lien', async ({ page }) => {
+    const all = ['AAPL', 'EQ', 'FX', 'CMDTY', 'CRYPTO', 'VOL', 'YCRV EU', 'ECO FR', 'AAPL OMON', 'AAPL IVOL', 'MOST LOSERS',
+      'AAPL MC.PA COMP 5Y', 'AAPL DES', 'AAPL N', 'TOP', 'W', 'MKT']
+    for (const text of all) {
+      await command(page, text)
+      const copy = page.locator('.panel.active .copy-ai')
+      await copy.click()
+      await expect(page.locator('.panel.active .copy-result')).toContainText('Copié')
+      const result = (await page.locator('.panel.active .copy-result').boundingBox())!
+      expect(result.x).toBeGreaterThanOrEqual(0)
+      expect(result.x + result.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+      const copied = await clipboard(page)
+      expect(copied, text).toContain('DONNÉES SIMULÉES')
+      expect(copied, text).toMatch(/\/#go=\S+/)
+      expect(copied, text).not.toMatch(/undefined|NaN|\[object|\{\w+\}/)
+      expect(copied.length, text).toBeLessThan(12_000)
+    }
+  })
+
+  test('la commande COPY copie le panneau actif', async ({ page }) => {
+    await command(page, 'YCRV EU')
+    await loaded(page, 'YCRV')
+    await expect(page.locator('.panel.active .copy-ai')).toBeVisible()
+    await command(page, 'COPY')
+    await expect(page.locator('.panel.active .copy-result')).toContainText('Copié')
+    expect(await clipboard(page)).toContain('#go=YCRV%20EU')
+  })
+
+  test("un lien ouvre l'écran, mais ne modifie rien", async ({ page }) => {
+    await page.goto('/#go=MC.PA%20GP%205Y')
+    await expect(panel(page, 'GP').locator('.panel-title .ticker')).toHaveText('MC.PA')
+    await expect(panel(page, 'GP').locator('.periods .on')).toHaveText('5Y')
+    await expect(page).toHaveURL(/\/$/)
+    await page.goto('/#go=YCRV%20EU') // page déjà ouverte
+    await expect(panel(page, 'YCRV')).toBeVisible()
+    const saved = () => page.evaluate(() => localStorage.getItem('openterm.watchlist'))
+    const before = await saved()
+    await page.goto('/#go=DEL%20AAPL')
+    await expect(page).toHaveURL(/\/$/)
+    expect(await saved()).toBe(before)
+  })
+
+  test('un refus du navigateur est signalé', async ({ page }) => {
+    await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refus')) })
+    await page.locator('.panel.active .copy-ai').click()
+    await expect(page.locator('.panel.active .copy-result')).toContainText('Copie impossible')
+  })
+})
+
 test.describe('profil', () => {
   const PICTURE = 'https://lh3.googleusercontent.com/a/ada=s96-c'
   const ADA = { email: 'ada@example.com', name: null, picture: null, preferences: { lang: 'fr' } }
@@ -258,7 +315,7 @@ test.describe('profil', () => {
     for (const close of [
       () => page.keyboard.press('Escape'),
       () => button(page).click(),
-      () => page.locator('.panel-title:visible').first().click(),
+      () => page.locator('.panel-title:visible').first().click({ position: { x: 5, y: 5 } }), // le menu couvre la suite du titre
     ]) {
       await button(page).click()
       await expect(menu(page)).toBeVisible()

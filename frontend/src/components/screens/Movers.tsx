@@ -1,4 +1,5 @@
 import { optionsApi } from '../../api'
+import { moversText } from '../../ai'
 import type { MoverKind } from '../../commands'
 import { compact, num, pct, price, tone } from '../../format'
 import { usePolling } from '../../hooks'
@@ -37,6 +38,7 @@ export function Movers({ kind, active, onKind, onSelect, onFocus }: Props) {
       active={active}
       onFocus={onFocus}
       className="area-view"
+      copy={data?.rows.length ? () => moversText(kind, data.rows, data.source) : undefined}
     >
       <Status error={error} loading={loading && !data} empty={data?.rows.length === 0} />
       {data && (

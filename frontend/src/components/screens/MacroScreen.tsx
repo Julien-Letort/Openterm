@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { macroApi, type MacroIndicator } from '../../api'
+import { macroText } from '../../ai'
 import type { MacroRegion } from '../../commands'
 import { signed } from '../../format'
 import { usePolling } from '../../hooks'
@@ -63,6 +64,7 @@ export function MacroScreen({ region, active, onRegion, onFocus }: Props) {
       active={active}
       onFocus={onFocus}
       className="area-view"
+      copy={data ? () => macroText(data, policy.data) : undefined}
     >
       <div className="eco">
         <section className="eco-policy">

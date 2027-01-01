@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { optionsApi, type OptionChain, type OptionSide } from '../../api'
+import { optionsText } from '../../ai'
 import { compact, day, num, percent, price } from '../../format'
 import { usePolling } from '../../hooks'
 import { subtitle, t } from '../../i18n'
@@ -67,6 +68,7 @@ export function OptionsMonitor({ symbol, active, onFocus, onIVol }: Props) {
       active={active}
       onFocus={onFocus}
       className="area-view"
+      copy={data && !data.noOptions ? () => optionsText(data, win) : undefined}
     >
       <Status error={error} loading={loading && !data} />
       {data?.noOptions && (

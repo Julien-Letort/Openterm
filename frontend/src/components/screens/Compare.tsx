@@ -10,6 +10,7 @@ import {
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
 import { screensApi } from '../../api'
+import { compareText } from '../../ai'
 import { PERIODS, type PeriodKey } from '../../commands'
 import { dateTime, day, pct, tone } from '../../format'
 import { usePolling } from '../../hooks'
@@ -152,6 +153,7 @@ export function Compare({ symbols, period, active, onPeriod, onRemove, onSelect,
       active={active}
       onFocus={onFocus}
       className="area-view"
+      copy={data ? () => compareText(data.series, period, data.source) : undefined}
     >
       <div className="compare">
         <div className="legend compare-legend">

@@ -46,11 +46,22 @@ open http://localhost:8000/api/status, which should return `{"mode":"auto",...}`
 | `MOST` · `MOST GAINERS` · `MOST LOSERS` | US stocks: most active, biggest gainers or biggest losers, with relative volume |
 | `LYT` · `LYT name` | Layout menu · load a template (STANDARD, CHART, SCREENS, READING) or a saved layout |
 | `LYT SAVE name` · `LYT DEL name` | Save · delete the current layout (`LYT RESET` undoes changes, `LYT LOCK` locks it) |
+| `COPY` | Copy the active panel as text, for an AI assistant |
 | `Esc` | Return to the security view |
 | `HELP`, F1–F4 | Help, security, news |
 
 French and Spanish names work too, whatever the language shown: `MOST HAUSSES` or `MOST SUBIDAS`, `DEVISES` or
 `DIVISAS`, `LYT GRAPHIQUE` or `LYT GRÁFICO`, `AIDE` or `AYUDA`…
+
+## Copy for AI
+
+The "AI" button of each panel, or `COPY`, puts a text summary of the panel on the clipboard, to paste into Claude, ChatGPT, Gemini or
+another assistant. Nothing is sent: the person pastes it where they want. The text gives the source, the time, the currency when it
+is known, a warning if any figure is simulated, and a link that opens the same screen (`/#go=AAPL%20GP%201Y`, for people who are signed in).
+Such a link can open a screen, but not change the watchlist, the layouts or the indicators.
+
+It stays a summary, because the terms of use forbid extracting data in bulk: a chart is grouped into at most 60 candles, and options
+stop at 15 strike prices on each side of the price. The texts are built in `frontend/src/ai.ts`.
 
 ## Technical analysis
 

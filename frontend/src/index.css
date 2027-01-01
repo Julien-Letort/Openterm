@@ -1403,6 +1403,27 @@ button:disabled {
 .link-btn:hover {
   border-color: var(--amber);
 }
+.panel-head {
+  position: relative;
+}
+.copy-ai {
+  flex: none;
+}
+/* Sous le titre, pour ne pas élargir la barre. */
+.copy-result {
+  position: absolute;
+}
+.copy-result:not(:empty) {
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  max-width: 100%;
+  padding: 3px 8px;
+  white-space: normal;
+  background: #141414;
+  border: 1px solid var(--amber);
+  color: var(--text);
+}
 .relvol-head {
   color: var(--dim);
 }
