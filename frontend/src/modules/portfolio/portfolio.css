@@ -652,6 +652,7 @@
   padding: 0;
 }
 .phone .portfolio .back {
+  flex: none;
   display: grid;
   place-items: center;
   width: 44px;

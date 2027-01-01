@@ -130,6 +130,9 @@ describe('les écrans sont d’accord entre eux', () => {
     expect(lines.every((l) => events.includes(l.event))).toBe(true)
     expect(after.map((p) => [p.symbol, p.quantity])).toEqual([['AAPL', 40], ['NVDA', 60], ['USD', 3_180]])
     expect(files).toEqual({ transactions: events.length, sales: 2, income: 31, accounts: 4 })
+    for (const [file, lines] of Object.entries(files)) expect(demo.taxFile(file as keyof typeof files)).toHaveLength(lines)
+    expect(demo.taxFile('sales')[0]).toMatchObject({ account: 'IBKR', security: 'NVDA', quantity: 30, price: 134.79, currency: 'USD', eur_rate: 0.9167 })
+    expect(demo.taxFile('income').filter((l) => l.rate_source)).toMatchObject([{ security: 'AAPL', kind: 'dividend' }])
   })
 })
 

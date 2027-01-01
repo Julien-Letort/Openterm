@@ -185,10 +185,10 @@ export const TAX = {
   points: [
     { id: 'foreign_accounts', countries: ['FR', 'US'], accounts: ['ibkr', 'isa', 'kraken', 'pea'], done: false,
       note: 'demo.tax.note' },
-    { id: 'foreign_fund', countries: ['US'], symbols: ['VUSA'], done: false },
-    { id: 'pea', countries: ['US'], accounts: ['pea'], done: false },
+    { id: 'foreign_fund', countries: ['US'], accounts: [], symbols: ['VUSA'], done: false },
+    { id: 'pea', countries: ['US', 'GB'], accounts: ['pea'], done: false },
     { id: 'isa', countries: ['FR', 'US'], accounts: ['isa'], done: true },
-  ] satisfies { id: string; countries: string[]; done: boolean; accounts?: string[]; symbols?: Ticker[]; note?: Key }[],
+  ] as { id: 'foreign_accounts' | 'foreign_fund' | 'pea' | 'isa'; countries: ('FR' | 'US' | 'GB')[]; done: boolean; accounts: string[]; symbols?: Ticker[]; note?: Key }[],
 } as const
 
 /** Lignes d'un fichier que l'on ne sait pas lire seules. */

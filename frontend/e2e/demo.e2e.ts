@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
 const isPhone = () => test.info().project.name.startsWith('phone')
@@ -168,6 +169,11 @@ test('au doigt, tout est assez grand', async ({ page }) => {
   for (const view of ['', '/chart', '/watchlist', '/watchlist/edit', '/news']) {
     await page.evaluate((hash) => { location.hash = hash }, `markets${view}`)
     await expect(page.locator('.markets .action, .markets a, .markets .periods').first()).toBeVisible()
+    expect(await small(), view).toEqual([])
+  }
+  for (const view of ['', '/summary/residence', '/summary/foreign_accounts']) {
+    await page.evaluate((hash) => { location.hash = hash }, `tax${view}`)
+    await expect(page.locator('.tax .action').first()).toBeVisible()
     expect(await small(), view).toEqual([])
   }
   await page.evaluate(() => { location.hash = 'portfolio/add' })
@@ -460,4 +466,51 @@ test('Marchés sur téléphone : les nouvelles se filtrent, et tous les marchés
   await page.getByRole('button', { name: 'Toutes' }).click()
   await expect(page.locator('.news-row')).toHaveCount(3)
   await expectFits(page)
+})
+
+test('Impôts : un point se vérifie, avec une note', async ({ page }) => {
+  await page.evaluate(() => { location.hash = 'tax' })
+  const tax = page.locator('.tax')
+  await expect(tax).toContainText('À vérifier : 3 · Vérifiés : 1')
+  await tax.getByRole('button', { name: 'Marquer comme vérifié : Votre PEA' }).click()
+  await expect(tax).toContainText('À vérifier : 2 · Vérifiés : 2')
+  await tax.getByRole('link', { name: /^Comptes à l'étranger/ }).click()
+  await page.getByRole('checkbox', { name: /Kraken/ }).check()
+  await expect(page.getByRole('textbox', { name: 'Votre note' })).toHaveValue(/Kraken/)
+  await page.getByRole('textbox', { name: 'Votre note' }).fill('Fait')
+  await expectFits(page)
+  await tax.getByRole('button', { name: 'Marquer comme vérifié' }).click()
+  await expect(tax).toContainText('À vérifier : 1 · Vérifiés : 3')
+  await module(page, 'Trades').click()
+  await page.evaluate(() => { location.hash = 'tax/summary/foreign_accounts' })
+  await expect(page.getByRole('textbox', { name: 'Votre note' })).toHaveValue('Fait')
+  await expect(page.getByRole('checkbox', { name: /Kraken/ })).toBeChecked()
+})
+
+test('Impôts : les pays et l’année choisissent les points', async ({ page }) => {
+  await page.evaluate(() => { location.hash = 'tax/summary/residence' })
+  const tax = page.locator('.tax')
+  await page.getByLabel('Du', { exact: true }).last().fill('')
+  await expect(tax).toContainText("Choisissez une date dans l'année")
+  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Retirer États-Unis' }).click()
+  await expectFits(page)
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(tax.locator('.point')).toHaveCount(2)
+  await expect(tax.locator('.stays b')).toHaveText(['France'])
+  await tax.getByRole('group', { name: 'Année fiscale' }).getByRole('button').first().click()
+  await expect(tax).toContainText('À vérifier : 0 · Vérifiés : 2')
+})
+
+test('Impôts : les fichiers pour le comptable se téléchargent, et disent que ce sont des exemples', async ({ page }) => {
+  await page.evaluate(() => { location.hash = 'tax' })
+  if (isPhone()) await page.getByRole('button', { name: 'Exporter pour votre comptable' }).click()
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: /^Télécharger : Ventes/ }).click()])
+  expect(file.suggestedFilename()).toBe('demo-sales.csv')
+  const lines = (await readFile(await file.path(), 'utf8')).trim().split('\r\n')
+  expect(lines).toHaveLength(3)
+  expect(lines[0]).toContain("Données d'exemple")
+  await page.getByRole('link', { name: 'La voir' }).click()
+  await expect(page).toHaveURL(/#portfolio\/holdings\/aapl$/)
 })
