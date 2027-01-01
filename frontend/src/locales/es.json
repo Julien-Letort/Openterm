@@ -579,6 +579,8 @@
   "demo.example": "Datos de ejemplo",
   "demo.banner": "Datos de ejemplo. Nada de lo que haga aquí se guarda.",
   "demo.leave": "Salir de la demo",
+  "demo.feedback": "Su opinión",
+  "demo.feedback_failed": "No se pudo abrir el formulario de opinión. Puede que un bloqueador de contenido lo impida.",
   "demo.close": "Cerrar",
   "demo.command": "Escriba MKT, TRD, PORT, PNL, RISK o TAX",
   "demo.unknown_command": "{command}: la demo no conoce este comando. Pruebe PORT, PNL o TAX.",

@@ -87,17 +87,56 @@ test('la ligne de commande ouvre une vue, ou dit qu’elle ne sait pas', async (
 })
 
 test('avant de créer un compte, on dit ce qu’il ouvre', async ({ page }) => {
-  await page.locator('.demo-banner button').click()
+  await page.locator('.demo-banner .main').click()
   const dialog = page.getByRole('dialog', { name: 'Créer un compte' })
   await expect(dialog).toContainText('Seulement dans cette démo')
   await expect(dialog.getByRole('link', { name: 'Créer un compte' })).toHaveAttribute('href', '/auth/login?lang=fr&signup=1')
   await expectFits(page)
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await page.locator('.demo-banner button').click()
+  await page.locator('.demo-banner .main').click()
   await dialog.getByRole('button', { name: 'Rester dans la démo' }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('link', { name: 'Quitter la démo' })).toHaveAttribute('href', '/')
+})
+
+const YBUG = 'https://widget.ybug.io/button/xqt9nkdtv4q0aq8cw264.js'
+
+test('l’avis : Ybug n’est chargé qu’à l’ouverture, dans la langue choisie', async ({ page }) => {
+  // Un faux Ybug : les tests n'envoient rien au vrai.
+  await page.route(YBUG, (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: `window.opened = window.opened || []
+      window.Ybug = { destroy() {}, open(step) { window.opened.push([step, window.ybug_settings.language_override]) } }`,
+  }))
+  const opened = () => page.evaluate(() => (window as unknown as { opened?: unknown }).opened)
+  const button = page.locator('.demo-banner').getByRole('button', { name: 'Votre avis' })
+  await expect(button).toBeVisible()
+  expect(outside).toEqual([])
+  await button.click()
+  await expect.poll(opened).toEqual([['feedback', 'fr']])
+  await page.locator('.cmdbar input').fill('fb')
+  await page.locator('.cmdbar input').press('Enter')
+  await expect.poll(opened).toEqual([['feedback', 'fr'], ['feedback', 'fr']])
+  expect(outside).toEqual([YBUG]) // chargé une seule fois
+  const settings = await page.evaluate(() => (window as unknown as { ybug_settings: object }).ybug_settings)
+  expect(settings).toMatchObject({ console_log: false, network_log: false })
+  await page.locator('.langs [lang=en]').click()
+  await page.getByRole('button', { name: 'Feedback' }).click()
+  await expect.poll(opened).toEqual([['feedback', 'fr'], ['feedback', 'fr'], ['feedback', 'en']])
+  expect(outside).toEqual([YBUG, YBUG])
+  outside = []
+})
+
+test('l’avis : on le dit si Ybug est bloqué, et on peut réessayer', async ({ page }) => {
+  await page.route(YBUG, (route) => route.abort())
+  for (let i = 1; i <= 2; i++) {
+    await page.getByRole('button', { name: 'Votre avis' }).click()
+    await expect(page.locator('.cmd-msg')).toContainText('bloqueur')
+    await expect.poll(() => outside.length).toBe(i)
+  }
+  expect(outside).toEqual([YBUG, YBUG])
+  outside = []
 })
 
 test('au doigt, tout est assez grand', async ({ page }) => {
