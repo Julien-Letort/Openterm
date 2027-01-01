@@ -17,6 +17,7 @@ import { ScopeMenu } from '../modules/ScopeMenu'
 import { createDemo } from './backend'
 import { DemoHolding } from './DemoHolding'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
+import { FeedbackNotice } from './FeedbackNotice'
 import { SignUp } from './SignUp'
 
 const LEAVE = '/'
@@ -31,6 +32,8 @@ export function DemoApp() {
   const [periods, setPeriods] = useState<Periods>({ holdings: '1Y', pnl: '1Y', risk: '1Y' })
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const signUp = useRef<HTMLDialogElement>(null)
+  const notice = useRef<HTMLDialogElement>(null)
+  const informed = useRef(false)
   const main = useRef<HTMLElement>(null)
 
   const { data: accounts } = usePolling(() => demo.accounts(), 0, [])
@@ -46,9 +49,15 @@ export function DemoApp() {
     if (main.current) main.current.scrollTop = 0
   }, [address])
 
+  const writeFeedback = () => {
+    informed.current = true
+    openFeedback(lang).catch(() => setMessage({ text: t('demo.feedback_failed'), error: true }))
+  }
+  // Ce qui est envoyé se lit une fois par visite, avant que Ybug soit contacté.
   const giveFeedback = () => {
     setMessage(null)
-    openFeedback(lang).catch(() => setMessage({ text: t('demo.feedback_failed'), error: true }))
+    if (informed.current) writeFeedback()
+    else notice.current?.showModal()
   }
   const run = (input: string) => {
     if (FEEDBACK && input.trim().toUpperCase() === 'FB') return giveFeedback()
@@ -126,6 +135,7 @@ export function DemoApp() {
 
       {phone && <ModuleNav current={current.module} phone />}
       <SignUp ref={signUp} home={LEAVE} />
+      {FEEDBACK && <FeedbackNotice ref={notice} onContinue={writeFeedback} />}
     </div>
   )
 }
