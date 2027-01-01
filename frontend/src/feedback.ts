@@ -1,6 +1,6 @@
 /**
  * Avis des visiteurs, avec capture d'écran annotée : Ybug, un service extérieur (#76). À l'essai sur les aperçus
- * seulement, tant que la démo n'est pas publique. Rien n'est demandé à Ybug avant d'ouvrir l'avis.
+ * seulement. Rien n'est demandé à Ybug avant d'ouvrir l'avis.
  */
 import type { Lang } from './i18n'
 

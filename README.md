@@ -99,7 +99,7 @@ yfinance is not an official API: keep it to personal use.
 
 ## Homepage
 
-With accounts, a visitor who is not signed in sees a page that presents the product, with "Create an account" and "Sign in"; people
+With accounts, a visitor who is not signed in sees a page that presents the product, with "Create an account", "Try the demo" and "Sign in"; people
 who are signed in go straight to the terminal. With a shared password there is no homepage, only the password prompt.
 
 `frontend/public/home.{fr,en,es}.html` are the three versions: change them together. `/` shows the one that matches the browser's
@@ -119,7 +119,7 @@ If their size changes, update `width` and `height` in the three pages.
 ## Terms of use
 
 `frontend/public/terms.{fr,en,es}.html` are the terms, linked from the bottom bar, the help page and the page shown
-when sign-in is cancelled. They, the privacy policy, the homepage, their style sheets and images, the logo and the icons are the only files readable
+when sign-in is cancelled. They, the privacy policy, the homepage, their style sheets and images, the logo and the icons are, with the [demo](#demo), the only files readable
 without signing in (`PUBLIC` in `backend/serve.py`), so they must not load anything else. Change the three languages together.
 
 `terms.json`, next to them, holds the version, its effective date and a summary of the changes. The server puts the version and
@@ -611,14 +611,18 @@ These tests need a local Firestore, as CI does; without it they are skipped:
 
 ### Demo
 
-The demo (#75) will show the four modules to anyone, with example data. It is at `/demo.html`, a page separate from the
-terminal. For now nothing links to it, and it requires an account like the terminal. Markets and the three views of
-Portfolio are there, a security opens from either, a transaction or an account can be added, an example broker file
-imported (none is read from the device), a price entered for a security that has none, and the watchlist edited. Tax
-lists what to check for the countries someone lived in, and writes files for an accountant; it calculates no tax.
-Trades
-follows ideas and the orders placed at a broker: a fill can be added to the holdings. Strategies
-tests a simple rule on the example prices. Importing a file comes later.
+The demo (#75) shows the four modules to anyone, with example data and without an account, at `/demo`. The homepage
+links to it with `?lang=`, so that it opens in the same language. Visitors do not have to accept the terms of use
+(decided by Simon on 2027-01-01): the footer links to them. Markets and the three views of Portfolio are there, a
+security opens from either, a transaction or an account can be added, an example broker file imported (none is read from
+the device), a price entered for a security that has none, and the watchlist edited. Tax lists what to check for the
+countries someone lived in, and writes files for an accountant; it calculates no tax. Trades follows ideas and the
+orders placed at a broker: a fill can be added to the holdings. Strategies tests a simple rule on the example prices.
+
+Only the demo is public: `DEMO` in `backend/serve.py` holds its address and the files its page loads, read from
+`demo.html` when the server starts. The terminal and the API still need an account. A file that the demo would load
+later, from its code, would be refused: `deploy/check.sh` checks those of the page on each deployment. With a shared
+password, the demo needs it too.
 
 - `frontend/src/modules/` holds what the real modules will use too, and receives its data from outside: the modules, their
   views, addresses (`#portfolio/pnl`, `#portfolio/holdings/nvda`) and commands (`PORT PNL`, `PORT NVDA`) in `routes.ts`, the bar of modules (at the top on a
@@ -649,8 +653,7 @@ than the type of the texts.
 - `portfolio.ts` and `strategy.ts` compute every figure from them, so that all screens agree.
 
 **Feedback (#76), on trial.** On previews and on `localhost` only, a button and the command `FB` open [Ybug](https://ybug.io), where a
-visitor can write a message and annotate a screenshot. Production does not show it until the demo opens to the
-public. The privacy policy promises 12 months: delete older messages by hand, in Ybug and in the mailbox that receives its alerts.
+visitor can write a message and annotate a screenshot. Production does not show it yet. The privacy policy promises 12 months: delete older messages by hand, in Ybug and in the mailbox that receives its alerts.
 `frontend/src/feedback.ts` loads Ybug only when someone opens it, without console or network recording. Before that, and
 once per visit, `FeedbackNotice.tsx` says what is sent: keep it in line with the privacy policy. Messages go to our Ybug project, whose ID in the code is not a secret. Browser tests replace Ybug with a fake.
 

@@ -30,7 +30,7 @@ GOOD = basic("testeur:clé:secrète")
 
 
 @pytest.mark.parametrize("path", ["/", "/assets/index-abc.js", "/api/status", "/api/quotes?symbols=AAPL",
-                                  "/docs", "/openapi.json", "/inconnu", "/terms.fr.html/",
+                                  "/docs", "/openapi.json", "/inconnu", "/demo", "/terms.fr.html/",
                                   "/terms.fr.html/../index.html", "/terms.fr.html%2f..%2findex.html",
                                   "/x?/terms.fr.html", "/confidentialite.html/",
                                   "/confidentialite.html/../index.html", "/confidentialite.html%2F..%2Findex.html",

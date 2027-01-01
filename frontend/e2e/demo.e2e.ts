@@ -100,7 +100,7 @@ test('avant de créer un compte, on dit ce qu’il ouvre', async ({ page }) => {
   await page.locator('.demo-banner .main').click()
   await dialog.getByRole('button', { name: 'Rester dans la démo' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('link', { name: 'Quitter la démo' })).toHaveAttribute('href', '/')
+  await expect(page.getByRole('link', { name: 'Quitter la démo' })).toHaveAttribute('href', '/home.fr.html')
 })
 
 const YBUG = 'https://widget.ybug.io/button/xqt9nkdtv4q0aq8cw264.js'
@@ -705,4 +705,20 @@ test('Portefeuille : importer le fichier d’exemple, régler ses lignes, puis a
   await page.getByRole('button', { name: 'Annuler cet import' }).click()
   await expect(portfolio).toContainText('Import annulé.')
   await expect(portfolio).not.toContainText('MSFT')
+})
+
+test('de la page d’accueil à la démo, dans la même langue, et retour', async ({ page }) => {
+  for (const [lang, name, back] of [['es', 'Probar la demo', 'Salir de la demo'], ['en', 'Try the demo', 'Leave the demo']]) {
+    await page.goto(`/home.${lang}.html`)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.locator('main').getByRole('link', { name }).first().click()
+    await expect(page.locator('html')).toHaveAttribute('lang', lang)
+    await expect(page.getByRole('link', { name: back })).toHaveAttribute('href', `/home.${lang}.html`)
+  }
+  // La langue de l'adresse n'est pas retenue ; une autre, choisie dans la démo, l'emporte sur elle.
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
+  await page.locator('.langs [lang=fr]').click()
+  await expect(page).not.toHaveURL(/lang=/)
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
 })

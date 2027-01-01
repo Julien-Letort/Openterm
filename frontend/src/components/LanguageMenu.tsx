@@ -7,7 +7,7 @@ interface Props {
 }
 
 /** Choix de la langue : dans le profil, ou dans la barre du haut quand le serveur n'a pas de comptes. */
-export function LanguageMenu({ full = false, onChoose = setLang }: Props) {
+export function LanguageMenu({ full = false, onChoose = (lang) => setLang(lang) }: Props) {
   const lang = useLang()
   return (
     <span className="periods langs" role="group" aria-label={t('language.title')}>
