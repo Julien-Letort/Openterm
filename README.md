@@ -632,6 +632,11 @@ than the type of the texts.
 - `data.ts` holds the rest: prices, rates, ideas, orders, news, tax profile. Its texts are in `frontend/src/locales/`, under `demo.`.
 - `portfolio.ts` and `strategy.ts` compute every figure from them, so that all screens agree.
 
+**Feedback (#76), on trial.** On previews and on `localhost` only, a button and the command `FB` open [Ybug](https://ybug.io), where a
+visitor can write a message and annotate a screenshot. Production never shows it: the privacy policy must describe it first.
+`frontend/src/feedback.ts` loads Ybug only when someone opens it, without console or network recording. Messages go to
+our Ybug project, whose ID in the code is not a secret. Browser tests replace Ybug with a fake.
+
 Dates are written as if today were 31 December 2026. When shown, each becomes the same number of trading days before the
 latest one, so the example never looks old. Prices are simulated, and always pass through those of the transactions.
 

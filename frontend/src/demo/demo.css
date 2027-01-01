@@ -202,7 +202,15 @@
   background: none;
 }
 .demo.phone .cmdbar {
+  flex-wrap: wrap;
   min-height: 44px;
+}
+/* Sous la ligne de commande, sans recouvrir les boutons du bandeau. */
+.demo.phone .cmd-msg {
+  position: static;
+  flex: 1 0 100%;
+  width: auto;
+  max-width: none;
 }
 .phone .sign-up {
   width: 100%;

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Clocks } from '../components/Clocks'
 import { CommandBar } from '../components/CommandBar'
 import { LanguageMenu } from '../components/LanguageMenu'
+import { onTrial, openFeedback } from '../feedback'
 import { usePage, usePolling } from '../hooks'
 import { t, useLang } from '../i18n'
 import { PHONE, useMedia } from '../media'
@@ -19,6 +20,7 @@ import { DemoPortfolio, type Periods } from './DemoPortfolio'
 import { SignUp } from './SignUp'
 
 const LEAVE = '/'
+const FEEDBACK = onTrial(location.hostname)
 
 export function DemoApp() {
   const lang = useLang()
@@ -44,7 +46,12 @@ export function DemoApp() {
     if (main.current) main.current.scrollTop = 0
   }, [address])
 
+  const giveFeedback = () => {
+    setMessage(null)
+    openFeedback(lang).catch(() => setMessage({ text: t('demo.feedback_failed'), error: true }))
+  }
   const run = (input: string) => {
+    if (FEEDBACK && input.trim().toUpperCase() === 'FB') return giveFeedback()
     const held = (all?.positions ?? []).filter((p) => p.type !== 'cash')
     const found = command(input, accounts ?? [], held)
     setMessage(found ? null : { text: t('demo.unknown_command', { command: input.trim() }), error: true })
@@ -65,6 +72,7 @@ export function DemoApp() {
           <b>{t('demo.badge')}</b>
           <span>{t(phone ? 'demo.example' : 'demo.banner')}</span>
           {!phone && <a className="demo-btn" href={LEAVE}>{t('demo.leave')}</a>}
+          {FEEDBACK && <button className="demo-btn" onClick={giveFeedback}>{t('demo.feedback')}</button>}
           {createAccount}
         </div>
         <header className="topbar">
