@@ -449,7 +449,129 @@
   font-weight: 500;
 }
 
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 12px;
+  color: var(--text);
+  background: #0b0b0b;
+  border: 1px solid #444;
+  white-space: nowrap;
+}
+.action:hover {
+  border-color: var(--amber);
+  text-decoration: none;
+}
+.action.main {
+  color: #000;
+  background: var(--amber);
+  border-color: var(--amber);
+  font-weight: 700;
+}
+.with-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 8px;
+}
+.saved-note {
+  margin: 0;
+  padding: 8px 10px;
+  background: #07180e;
+  border: 1px solid #1d6b3c;
+}
+/* Vide, elle reste connue des lecteurs d'écran, qui annoncent ce qui s'y ajoute. */
+.saved-note:empty {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
+.add-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 6px;
+}
+.add-grid > :first-child {
+  grid-row: span 2;
+}
+.add-grid form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.kinds,
+.add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.entries {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px 12px;
+}
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.entry.wide {
+  grid-column: 1 / -1;
+}
+.entry label {
+  color: var(--amber-dim);
+}
+.entry input,
+.entry select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  color: var(--text);
+  background: #0b0b0b;
+  border: 1px solid #555;
+  border-radius: 0;
+  font: inherit;
+  color-scheme: dark;
+}
+.entry [aria-invalid='true'] {
+  border-color: #ff6b6b;
+}
+.entry :focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+.entry small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.entry small.wrong {
+  color: #ff6b6b;
+}
+@media (max-width: 800px) {
+  .add-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (pointer: coarse) {
+  .action {
+    min-height: 44px;
+  }
+  .entry input,
+  .entry select {
+    min-height: 44px;
+    font-size: 16px; /* en dessous, l'iPhone agrandit la page */
+  }
   .portfolio .back,
   .figures th a {
     display: inline-block;
@@ -559,4 +681,16 @@
 }
 .phone .holding-list .dim {
   color: var(--text);
+}
+.phone .add-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.phone .add-grid > :first-child > .panel-head,
+.phone .add-grid .recent {
+  display: none;
+}
+.phone .kinds .action,
+.phone .add-actions .action {
+  flex: 1 1 auto;
 }

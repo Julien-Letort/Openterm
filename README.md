@@ -613,7 +613,7 @@ These tests need a local Firestore, as CI does; without it they are skipped:
 
 The demo (#75) will show the four modules to anyone, with example data. It is at `/demo.html`, a page separate from the
 terminal. For now nothing links to it, and it requires an account like the terminal. The three views of Portfolio are
-there, and a security opens from Holdings; adding or importing transactions, and the other modules, come later.
+there, a security opens from Holdings, and a transaction can be added; importing a file and the other modules come later.
 
 - `frontend/src/modules/` holds what the real modules will use too, and receives its data from outside: the modules, their
   views, addresses (`#portfolio/pnl`, `#portfolio/holdings/nvda`) and commands (`PORT PNL`, `PORT NVDA`) in `routes.ts`, the bar of modules (at the top on a
@@ -621,8 +621,11 @@ there, and a security opens from Holdings; adding or importing transactions, and
 - `frontend/src/modules/portfolio/` holds the views of Portfolio: holdings, one holding, P&L and risk. Amounts arrive in euros and totals are
   shown in the display currency; prices keep their own, and percentages are always calculated in euros. A security without
   a price is left out of the totals, and each view says so. Transactions show their amount in euros at the rate of their date.
+  `transaction.ts` checks a transaction being entered (`#portfolio/add/sell/nvda`, `ADD SELL NVDA`) and turns it into the movements of
+  the ledger. It refuses to sell or spend more than the account holds, on that date or later.
 - `frontend/src/demo/DemoApp.tsx` puts them around the example data, with the "Example data" banner and the window that
-  says what an account opens today. What a visitor chooses is forgotten when the page is reloaded.
+  says what an account opens today. What a visitor chooses or adds is forgotten when the page is reloaded: each added
+  transaction rebuilds the example with `createDemo(now, added)`.
 
 `createDemo()` in `backend.ts` is a mock backend that runs in the browser. It has one asynchronous method per screen, calls neither
 the API nor a data source, and stores nothing. A test refuses any request, and any import from the rest of the terminal other

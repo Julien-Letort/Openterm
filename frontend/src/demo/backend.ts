@@ -5,10 +5,10 @@
  *
  * Il renvoie des codes et des clés de traduction, jamais une phrase.
  */
-import { lastSession, rank, sessions, TIME } from './calendar'
+import { lastSession, rank, sessions, TIME, upTo } from './calendar'
 import * as data from './data'
 import type { Ticker } from './data'
-import { currencyOf, ledger as readLedger, moved, type Event, type Ledger } from './ledger'
+import { currencyOf, ledger as readLedger, moved, withAdded, type Event, type Ledger } from './ledger'
 import { breakdown, cents, performance, portfolio, risk, start, type Period, type Portfolio } from './portfolio'
 import { closes, rates } from './prices'
 import { aboveAverage } from './strategy'
@@ -61,17 +61,19 @@ export function effect(now: Portfolio, idea: Pick<data.Idea, 'symbol' | 'side' |
 /** Année à déclarer : celle qui se termine dans le mois, sinon la dernière terminée. */
 export const taxYear = (today: string) => Number(today.slice(0, 4)) - (today.slice(5, 7) === '12' ? 0 : 1)
 
-export function createDemo(now: Date = new Date()) {
+/** `added` : opérations ajoutées par le visiteur, oubliées quand il recharge la page. */
+export function createDemo(now: Date = new Date(), added: Event[] = []) {
   const days = sessions(lastSession(now))
   const today = days.at(-1)!
   const day = (designDay: string) => days[rank(designDay)]
-  const ledger: Ledger = readLedger(days)
+  const original = readLedger(days)
+  const ledger: Ledger = withAdded(original, added, data.MORE)
   const whole = portfolio(ledger, days)
   const rateMissing = moved({ id: data.RATE_MISSING }, days).id
   const event = (id: string) => moved({ id }, days).id
 
   /** Euros pour une unité, à la date d'une opération, et si ce taux a dû être saisi à la main. */
-  const rateOf = (e: Event, currency: string) => rates(currency)[days.indexOf(e.when.slice(0, 10))]
+  const rateOf = (e: Event, currency: string) => rates(currency)[upTo(days, e.when.slice(0, 10))]
 
   const orders = data.ORDERS.map((order) => {
     const filled = order.fills.reduce((sum, fill) => sum + fill.quantity, 0)
@@ -142,6 +144,36 @@ export function createDemo(now: Date = new Date()) {
           rateMissing: e.id === rateMissing }
       }).reverse(),
 
+    /** Ce qu'il faut pour saisir une opération. Répond tout de suite : il sert à chaque frappe. */
+    book: () => {
+      const at = (asset: string) => [...ledger.instruments, ...data.MORE].find((i) => i.id === asset)!
+      return {
+        first: days[0], last: today, currencies: ['EUR', 'USD', 'GBP'], accounts: ledger.accounts,
+        securities: [...new Map([...ledger.instruments, ...data.MORE].map((i) => [i.id, i])).values()]
+          .map(({ id, symbol, name, currency }) => ({ asset: id, symbol, name, currency })),
+        price: (asset: string, day: string) => closes(at(asset).symbol)?.[upTo(days, day)] ?? null,
+        rate: (currency: string, day: string) => rates(currency)[upTo(days, day)],
+        /** Quantité à la fin d'un jour, et la plus petite depuis : on ne peut pas retirer davantage. */
+        held: (account: string, asset: string, day: string) => {
+          const ends = new Map<string, number>([[day, 0]])
+          let quantity = 0
+          for (const e of ledger.events) {
+            const when = e.when.slice(0, 10)
+            for (const m of e.movements) if (m.account === account && m.asset === asset) quantity += Number(m.quantity)
+            ends.set(when <= day ? day : when, Number(quantity.toFixed(8)))
+          }
+          return { then: ends.get(day)!, least: Math.min(...ends.values()) }
+        },
+        /** Dernières opérations sur des titres, de la plus récente à la plus ancienne. */
+        recent: (account: string) => ledger.events.flatMap((e) => {
+          const moves = e.movements.find((m) => m.account === account && !currencyOf(m.asset))
+          const asset = moves?.asset ?? (e.movements.some((m) => m.account === account) ? e.about : null)
+          return asset ? [{ id: e.id, day: e.when.slice(0, 10), kind: e.kind, symbol: at(asset).symbol,
+            quantity: moves ? Math.abs(Number(moves.quantity)) : null }] : []
+        }).slice(-3).reverse(),
+      }
+    },
+
     trades: async () => {
       const ideas = data.IDEAS.map((idea) => {
         const price = last(idea.symbol)
@@ -177,7 +209,7 @@ export function createDemo(now: Date = new Date()) {
     /** Exemple de fichier à importer : ce qu'un relevé d'IBKR contiendrait, et ce que le journal en a déjà. */
     importFile: async () => {
       const known = data.ALREADY_THERE.map(event)
-      const read = ledger.events.filter((e) => e.kind !== 'transfer' && e.movements.some((m) => m.account === 'ibkr')
+      const read = original.events.filter((e) => e.kind !== 'transfer' && e.movements.some((m) => m.account === 'ibkr')
         && days.indexOf(e.when.slice(0, 10)) >= days.length - FILE_SESSIONS)
       const lines = read.map((e, i) => ({
         line: i + 1, event: e,

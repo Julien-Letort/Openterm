@@ -23,6 +23,13 @@ export interface Ledger {
   events: Event[]
 }
 
+/** Opérations ajoutées par un visiteur, à leur date et après celles du même jour. */
+export function withAdded(ledger: Ledger, added: Event[], instruments: Ledger['instruments']): Ledger {
+  const events = [...ledger.events, ...added].sort((a, b) => a.when.slice(0, 10).localeCompare(b.when.slice(0, 10)))
+  const used = instruments.filter((i) => added.some((e) => e.movements.some((m) => m.asset === i.id)))
+  return { ...ledger, events, instruments: [...ledger.instruments, ...used] }
+}
+
 /** `days` : les séances, dont la dernière remplace le jour de la maquette. */
 export function ledger(days: string[]): Ledger {
   return { ...file, events: file.events.map((event) => ({ ...event, ...moved(event, days) })) }

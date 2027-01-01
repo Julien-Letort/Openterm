@@ -19,6 +19,8 @@ interface Props {
 }
 
 export function Risk({ risk, leftOut, index, names, unit, period, onPeriod, phone }: Props) {
+  // Rien n'a de valeur dans les comptes affichés : aucun risque à mesurer.
+  if (!risk.currency.length) return <p>{t('risk.nothing')}</p>
   const { largest, shocks, correlation } = risk
   const [first] = largest
   const tiles = [

@@ -26,6 +26,7 @@ const link = ({ asset }: Position) => href({ ...route('portfolio'), asset })
 export function Holdings({ portfolio, performance, accounts, unit, period, onPeriod, phone }: Props) {
   const { positions, value, dayChange, dayPct, leftOut, unrealised, breakdown } = portfolio
   const way = tone(dayChange)
+  const add = <a className="action main" href={href({ ...route('portfolio'), add: { kind: 'buy' } })}>+ {t('add.button')}</a>
   const head = (
     <Headline title={t(leftOut.length ? 'portfolio.value_incomplete' : 'portfolio.value')} value={amount(value, unit)} unit={unit}>
       <span className={way}>{signed(dayChange / unit.rate)}</span> {t('portfolio.today')} <span className={way}>{pct(dayPct)}</span>
@@ -63,13 +64,14 @@ export function Holdings({ portfolio, performance, accounts, unit, period, onPer
             })}
           </ul>
         </section>
+        {add}
       </>
     )
   }
 
   return (
     <>
-      {head}
+      <div className="with-actions">{head}{add}</div>
       <LeftOut symbols={leftOut} text="portfolio.left_out_total" />
       <div className="holdings-grid">
         <Box code="PORT" title={t('view.holdings')} right={t('portfolio.cost_method')}>
