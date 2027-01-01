@@ -2,19 +2,22 @@
  * La démo : la navigation des modules, avec les données d'exemple de backend.ts. Les choix d'un visiteur restent dans
  * l'état de React : recharger la page les oublie, et rien n'est envoyé.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Clocks } from '../components/Clocks'
 import { CommandBar } from '../components/CommandBar'
 import { LanguageMenu } from '../components/LanguageMenu'
 import { onTrial, openFeedback } from '../feedback'
 import { usePage, usePolling } from '../hooks'
-import { t, useLang } from '../i18n'
+import { label, t, useLang } from '../i18n'
 import { PHONE, useMedia } from '../media'
+import { AddTransaction } from '../modules/portfolio/AddTransaction'
+import type { Entry } from '../modules/portfolio/transaction'
 import { ModuleNav, ViewNav } from '../modules/Navigation'
-import { command, href, moduleName, route, viewName } from '../modules/routes'
+import { command, href, moduleName, route, viewName, type Route } from '../modules/routes'
 import type { Scope } from '../modules/scope'
 import { ScopeMenu } from '../modules/ScopeMenu'
 import { createDemo } from './backend'
+import type { Event } from './ledger'
 import { DemoHolding } from './DemoHolding'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
 import { FeedbackNotice } from './FeedbackNotice'
@@ -27,7 +30,11 @@ export function DemoApp() {
   const lang = useLang()
   const phone = useMedia(PHONE)
   const current = route(usePage())
-  const [demo] = useState(() => createDemo())
+  const [now] = useState(() => new Date())
+  const [added, setAdded] = useState<Event[]>([])
+  const demo = useMemo(() => createDemo(now, added), [now, added])
+  const book = useMemo(() => demo.book(), [demo])
+  const [saved, setSaved] = useState<{ text: string; at: string } | null>(null)
   const [scope, setScope] = useState<Scope>({ account: null, currency: 'EUR' })
   const [periods, setPeriods] = useState<Periods>({ holdings: '1Y', pnl: '1Y', risk: '1Y' })
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
@@ -37,7 +44,7 @@ export function DemoApp() {
   const main = useRef<HTMLElement>(null)
 
   const { data: accounts } = usePolling(() => demo.accounts(), 0, [])
-  const { data: all } = usePolling(() => demo.holdings(), 0, [])
+  const { data: all } = usePolling(() => demo.holdings(), 0, [demo])
 
   const title = t(moduleName(current.module))
   const view = t(viewName(current.view))
@@ -48,6 +55,11 @@ export function DemoApp() {
   useEffect(() => {
     if (main.current) main.current.scrollTop = 0
   }, [address])
+  // Sur un téléphone, la confirmation peut être hors de l'écran, surtout après « Et en ajouter une ».
+  const savedNote = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (saved?.at === address) savedNote.current?.scrollIntoView({ block: 'nearest' })
+  }, [saved, address])
 
   const writeFeedback = () => {
     informed.current = true
@@ -62,7 +74,7 @@ export function DemoApp() {
   const run = (input: string) => {
     if (FEEDBACK && input.trim().toUpperCase() === 'FB') return giveFeedback()
     const held = (all?.positions ?? []).filter((p) => p.type !== 'cash')
-    const found = command(input, accounts ?? [], held)
+    const found = command(input, accounts ?? [], held, book.securities)
     setMessage(found ? null : { text: t('demo.unknown_command', { command: input.trim() }), error: true })
     if (!found) return
     if (found.account) setScope((s) => ({ ...s, account: found.account! }))
@@ -71,6 +83,14 @@ export function DemoApp() {
     if (asset) setScope((s) => (held.some((p) => p.asset === asset && p.account === s.account) ? s : { ...s, account: null }))
     if (found.period) setPeriods((p) => ({ ...p, [found.route.view]: found.period }))
     location.hash = href(found.route)
+  }
+
+  const save = (entry: Entry, then: Route, text: string) => {
+    setAdded((all) => [...all, { ...entry, id: `${entry.when.slice(0, 10)}-added-${all.length}`, settles: null, sequence: 0 }])
+    // Ce que l'on vient d'ajouter se voit, quel que soit le compte affiché.
+    setScope((s) => (s.account && entry.movements.every((m) => m.account !== s.account) ? { ...s, account: null } : s))
+    setSaved({ text, at: href(then) })
+    location.hash = href(then)
   }
 
   const createAccount = <button className="demo-btn main" onClick={() => signUp.current?.showModal()}>{t('demo.sign_up')}</button>
@@ -109,7 +129,11 @@ export function DemoApp() {
         {current.module === 'portfolio' ? (
           <div className="portfolio">
             <h1 className="sr-only">{`${title} · ${view}`}</h1>
-            {current.asset ? (
+            <p ref={savedNote} role="status" className="saved-note">{saved?.at === address && <>✓ {saved.text} {t('demo.kept')}</>}</p>
+            {current.add ? (
+              <AddTransaction key={address} initial={current.add} account={scope.account} onSave={save} phone={phone}
+                book={{ ...book, securities: book.securities.map((s) => ({ ...s, name: label(`demo.name.${s.symbol}`, s.name) })) }} />
+            ) : current.asset ? (
               <DemoHolding demo={demo} asset={current.asset} scope={scope} accounts={accounts ?? []} phone={phone} />
             ) : (
               <DemoPortfolio demo={demo} view={current.view} scope={scope} accounts={accounts ?? []} periods={periods}

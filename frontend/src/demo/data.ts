@@ -90,7 +90,8 @@ export const RATES: Record<'USD' | 'GBP', Security> = {
 export const RATE_MISSING = '2026-08-12-ibkr-aapl-dividend'
 
 /** Pays d'une position. Un fonds n'est pas décomposé, et un crypto-actif n'a pas de pays. */
-export const COUNTRIES: Record<string, string> = { AAPL: 'US', NVDA: 'US', 'MC.PA': 'FR', 'TTE.PA': 'FR', 'ASML.AS': 'NL' }
+export const COUNTRIES: Record<string, string> = { AAPL: 'US', NVDA: 'US', 'MC.PA': 'FR', 'TTE.PA': 'FR', 'ASML.AS': 'NL',
+  MSFT: 'US', AMZN: 'US', 'AIR.PA': 'NL', 'SAP.DE': 'DE' }
 
 export const MARKETS: { code: 'indices' | 'currencies' | 'commodities' | 'rates' | 'crypto'; symbols: Ticker[] }[] = [
   { code: 'indices', symbols: ['^GSPC', '^FCHI', '^STOXX50E', '^FTSE'] },
@@ -102,6 +103,10 @@ export const MARKETS: { code: 'indices' | 'currencies' | 'commodities' | 'rates'
 /** Type d'un titre, même absent du journal. */
 export const typeOf = (symbol: Ticker) =>
   symbol === 'VUSA' ? 'etf' : symbol === 'BTC' || symbol === 'ETH-USD' ? 'crypto' : 'stock'
+/** Titres que l'on peut acheter dans la démo sans en détenir déjà. */
+export const MORE = ([['msft', 'MSFT'], ['amzn', 'AMZN'], ['air', 'AIR.PA'], ['sap', 'SAP.DE'], ['eth', 'ETH-USD']] as const)
+  .map(([id, symbol]) => ({
+    id, symbol, name: SECURITIES[symbol].name, isin: null, type: typeOf(symbol), currency: SECURITIES[symbol].currency! }))
 export const WATCHLIST: Ticker[] = ['NVDA', 'AAPL', 'MC.PA', 'ASML.AS', 'TTE.PA', 'MSFT', 'AMZN', 'AIR.PA', 'SAP.DE']
 
 /** Titres sur un secteur, jamais sur une société : un visiteur pourrait les prendre pour des faits. */

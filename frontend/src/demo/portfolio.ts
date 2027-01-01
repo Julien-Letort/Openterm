@@ -91,7 +91,7 @@ export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): 
     cash.delete(key)
     if (!open || Math.abs(open.quantity) < 1e-9) return
     const lot = at(key)
-    const rate = rates(key.slice(-3))[days.indexOf(open.day)]
+    const rate = rates(key.slice(-3))[upTo(days, open.day)]
     if (open.quantity > 0) {
       lot.cost += open.quantity
       lot.costEur += cents(open.quantity * rate)
@@ -108,7 +108,8 @@ export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): 
     const movements = event.movements.filter(shown)
     if (!movements.length) continue
     const day = event.when.slice(0, 10)
-    const index = days.indexOf(day)
+    // Un jour sans séance a les cours de la précédente.
+    const index = upTo(days, day)
     const euros = (m: Movement) => cents(Number(m.quantity) * rates(currencyOf(m.asset)!)[index])
     for (const m of movements.filter((m) => currencyOf(m.asset))) {
       const key = `${m.account} ${m.asset}`
@@ -165,7 +166,7 @@ export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): 
       currencyEffect: cents(unrealised - priceEffect) }
   })
   const value = total(positions.map((p) => p.value ?? 0))
-  for (const p of positions) if (p.value !== null) p.weight = (p.value / value) * 100
+  for (const p of positions) if (p.value !== null) p.weight = value ? (p.value / value) * 100 : 0
   // Les titres par valeur, puis ceux sans cours, puis l'argent.
   const place = (p: Position) => (p.type === 'cash' ? 2 : p.value === null ? 1 : 0)
   positions.sort((a, b) => place(a) - place(b) || (b.value ?? 0) - (a.value ?? 0))
@@ -178,7 +179,7 @@ export function portfolio(ledger: Ledger, days: string[], accounts?: string[]): 
   }
   const dayChange = add((p) => p.dayChange)
   return {
-    positions, results: rows, value, dayChange, dayPct: (dayChange / (value - dayChange)) * 100,
+    positions, results: rows, value, dayChange, dayPct: value - dayChange ? (dayChange / (value - dayChange)) * 100 : 0,
     leftOut: positions.filter((p) => p.value === null).map((p) => p.symbol),
     ...figures, priceEffect: add((p) => p.priceEffect), currencyEffect: add((p) => p.currencyEffect),
     gain: total(Object.values(figures)), taxWithheld: cents(taxWithheld), paidIn: cents(paidIn),
@@ -235,7 +236,7 @@ export function performance(ledger: Ledger, days: string[], period: Period, inde
   const [value, paidIn, flows]: number[][] = [[], [], []]
   const events = new Map<string, Ledger['events']>()
   for (const event of ledger.events) {
-    const day = event.when.slice(0, 10)
+    const day = days[upTo(days, event.when.slice(0, 10))]
     events.set(day, [...(events.get(day) ?? []), event])
   }
   const shown = rates(currency)
@@ -262,7 +263,8 @@ export function performance(ledger: Ledger, days: string[], period: Period, inde
   })
   const first = Math.max(start(days, period), value.findIndex((v) => v > 0), 0)
   const line = [100]
-  for (let i = first + 1; i < days.length; i++) line.push(line.at(-1)! * ((value[i] - flows[i]) / value[i - 1]))
+  // Un compte vidé n'a plus de performance : la courbe reste où elle est.
+  for (let i = first + 1; i < days.length; i++) line.push(line.at(-1)! * (value[i - 1] > 0 ? (value[i] - flows[i]) / value[i - 1] : 1))
   const reference = closes(index)!.slice(first)
   const last = days.length - 1
   return {
@@ -301,7 +303,7 @@ export interface Risk {
   shocks: { code: 'shares' | 'crypto' | 'dollar'; pct: number; change: number; changePct: number }[]
 }
 
-const returns = (values: number[]) => values.slice(1).map((v, i) => v / values[i] - 1)
+const returns = (values: number[]) => values.slice(1).map((v, i) => (values[i] ? v / values[i] - 1 : 0))
 const mean = (values: number[]) => sum(values) / values.length
 export function covariance(a: number[], b: number[]): number {
   const [ma, mb] = [mean(a), mean(b)]
@@ -312,7 +314,10 @@ export const correlation = (a: number[], b: number[]) => covariance(a, b) / Math
 /** Baisses depuis le plus haut précédent, en %. */
 export function falls(values: number[]): number[] {
   let top = -Infinity
-  return values.map((v) => (v / (top = Math.max(top, v)) - 1) * 100)
+  return values.map((v) => {
+    top = Math.max(top, v)
+    return top ? (v / top - 1) * 100 : 0
+  })
 }
 
 /** Risque des positions d'aujourd'hui, comme si on les avait gardées toute la période. */
@@ -332,7 +337,7 @@ export function risk(now: Portfolio, days: string[], period: Period, index: stri
   const moves = securities.map((p) => returns(each[priced.indexOf(p)]))
   const shock = (code: Risk['shocks'][number]['code'], pct: number, hit: (p: Position) => boolean) => {
     const change = cents((sum(priced.filter(hit).map((p) => p.value!)) * pct) / 100)
-    return { code, pct, change, changePct: (change / now.value) * 100 }
+    return { code, pct, change, changePct: now.value ? (change / now.value) * 100 : 0 }
   }
   const { currency, country } = breakdown(now)
   return {

@@ -3,6 +3,7 @@
  * adresse envoyée à quelqu'un et la ligne de commande mènent donc au même endroit.
  */
 import type { Key } from '../i18n'
+import { KINDS, ON_SECURITY, type Kind } from './portfolio/transaction'
 
 export const MODULES = {
   markets: { code: 'MKT', views: ['overview', 'chart', 'watchlist', 'news'] },
@@ -17,6 +18,8 @@ export interface Route {
   view: ViewId
   /** Titre ouvert depuis les positions : « #portfolio/holdings/nvda ». */
   asset?: string
+  /** Opération à ajouter : « #portfolio/add/sell/nvda ». */
+  add?: { kind: Kind; asset?: string }
 }
 
 /** Périodes proposées par les vues qui en ont. */
@@ -33,15 +36,19 @@ export const moduleName = (module: ModuleId): Key => `module.${module}`
 export const viewName = (view: ViewId): Key => `view.${view}`
 
 /** Adresse d'une vue. La première d'un module n'est pas écrite : « #portfolio ». */
-export function href({ module, view, asset }: Route): string {
+export function href({ module, view, asset, add }: Route): string {
+  if (add) return ['#portfolio/add', add.kind, ...(add.asset ? [encodeURIComponent(add.asset)] : [])].join('/')
   if (asset) return `#${module}/${view}/${encodeURIComponent(asset)}`
   return view === viewsOf(module)[0] ? `#${module}` : `#${module}/${view}`
 }
 
 /** Vue d'une adresse, sans son « # ». Une adresse inconnue mène à la première vue du module, ou aux marchés. */
 export function route(hash: string): Route {
-  const [id, name, asset] = hash.split('/')
+  const [id, name, asset, of] = hash.split('/')
   const module = MODULE_IDS.find((m) => m === id) ?? 'markets'
+  if (module === 'portfolio' && name === 'add') {
+    return { module, view: 'holdings', add: { kind: KINDS.find((k) => k === asset) ?? 'buy', ...(of ? { asset: decoded(of) } : {}) } }
+  }
   const view = viewsOf(module).find((v) => v === name) ?? viewsOf(module)[0]
   return asset && name === 'holdings' && view === name ? { module, view, asset: decoded(asset) } : { module, view }
 }
@@ -68,6 +75,14 @@ const COMMANDS: Record<string, string> = {
   TAX: 'tax', IMPOTS: 'tax', IMPÔTS: 'tax', IMPUESTOS: 'tax',
 }
 
+const KIND_WORDS: Record<string, Kind> = {
+  BUY: 'buy', ACHAT: 'buy', COMPRA: 'buy', SELL: 'sell', VENTE: 'sell', VENTA: 'sell',
+  DIVIDEND: 'dividend', DIVIDENDE: 'dividend', DIVIDENDO: 'dividend', INTEREST: 'interest', INTÉRÊTS: 'interest',
+  INTERETS: 'interest', INTERESES: 'interest', FEE: 'fee', FRAIS: 'fee', COMISIÓN: 'fee', COMISION: 'fee',
+  DEPOSIT: 'deposit', DÉPÔT: 'deposit', DEPOT: 'deposit', INGRESO: 'deposit',
+  WITHDRAWAL: 'withdrawal', RETRAIT: 'withdrawal', RETIRADA: 'withdrawal',
+}
+
 interface Command {
   route: Route
   account?: string
@@ -76,16 +91,23 @@ interface Command {
 
 /**
  * Ce que demande une commande ; null si elle n'est pas connue. « PORT PEA » choisit un compte, « PORT NVDA » ouvre un
- * titre détenu, « RISK 3Y » choisit une période.
+ * titre détenu, « RISK 3Y » choisit une période, « ADD SELL NVDA » ajoute une opération sur un titre connu.
  */
 export function command(input: string, accounts: { id: string; name: string }[],
-  held: { asset: string; symbol: string }[] = []): Command | null {
+  held: { asset: string; symbol: string }[] = [], known = held): Command | null {
   const text = input.trim().toUpperCase().replace(/\s+/g, ' ')
   if (Object.hasOwn(COMMANDS, text)) return { route: route(COMMANDS[text]) }
   const account = accounts.find((a) => text === `PORT ${a.name.toUpperCase()}`)
   if (account) return { route: route('portfolio'), account: account.id }
   const security = held.find((h) => text === `PORT ${h.symbol.toUpperCase()}`)
   if (security) return { route: { ...route('portfolio'), asset: security.asset } }
+  const [verb, ...words] = text.split(' ')
+  if (verb === 'ADD') {
+    const kind = Object.hasOwn(KIND_WORDS, words[0] ?? '') ? KIND_WORDS[words.shift()!] : 'buy'
+    const asset = known.find((k) => k.symbol.toUpperCase() === words[0])?.asset
+    if (words.length > (asset && ON_SECURITY.includes(kind) ? 1 : 0)) return null
+    return { route: { ...route('portfolio'), add: { kind, asset } } }
+  }
   const [, start, last] = /^(.+) (\S+)$/.exec(text) ?? []
   if (!start || !Object.hasOwn(COMMANDS, start)) return null
   const asked = route(COMMANDS[start])

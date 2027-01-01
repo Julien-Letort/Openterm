@@ -37,6 +37,16 @@ it('une commande choisit aussi la période, si la vue la propose', () => {
   expect(command('port pnl ytd', ACCOUNTS)!.period).toBe('YTD')
 })
 
+it('une opération à ajouter a son adresse et sa commande', () => {
+  const known = [{ asset: 'mc', symbol: 'MC.PA' }]
+  const asked = (input: string) => { const found = command(input, ACCOUNTS, [], known); return found && href(found.route) }
+  expect(['add', 'ADD VENTE', 'add dividend mc.pa', 'add mc.pa', 'add deposit'].map(asked)).toEqual([
+    '#portfolio/add/buy', '#portfolio/add/sell', '#portfolio/add/dividend/mc', '#portfolio/add/buy/mc', '#portfolio/add/deposit'])
+  expect(['add xyz', 'add sell xyz', 'add deposit mc.pa', 'add sell mc.pa 3', 'add constructor'].map(asked)).toEqual(Array(5).fill(null))
+  expect(route('portfolio/add/sell/mc').add).toEqual({ kind: 'sell', asset: 'mc' })
+  expect(route('portfolio/add/inconnu').add).toEqual({ kind: 'buy' })
+})
+
 it('« PORT » et un symbole ouvre un titre détenu ; un compte du même nom passe avant', () => {
   const held = [{ asset: 'mc', symbol: 'MC.PA' }, { asset: 'pea', symbol: 'PEA' }]
   expect(href(command('port mc.pa', ACCOUNTS, held)!.route)).toBe('#portfolio/holdings/mc')
