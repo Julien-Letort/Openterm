@@ -370,10 +370,9 @@ def test_bad_names_are_refused(client, auth0, tenant, name):  # noqa: F811
     assert not tenant.calls and me(client)["name"] is None
 
 
-def test_the_address_cannot_be_changed(client, auth0, tenant):  # noqa: F811
+def test_the_address_is_not_changed_with_the_name(client, auth0, tenant):  # noqa: F811
     sign_in(client, auth0)
     confirm(client, auth0)
-    assert client.put("/api/me/email", json={"email": "new@example.com"}).status_code in (404, 405)
     assert client.put(NAME, json={"name": "Ada", "email": "new@example.com"}).status_code == 422
     assert not tenant.calls and me(client)["email"] == "ada@example.com"
 

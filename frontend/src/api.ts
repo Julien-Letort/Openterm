@@ -122,6 +122,10 @@ export interface Account extends Picture {
   password?: boolean
   /** Le nom peut être changé ici. */
   editable?: boolean
+  /** L'adresse aussi, avec un code envoyé à la nouvelle. */
+  email_editable?: boolean
+  /** Nouvelle adresse qui attend son code. */
+  email_pending?: string | null
 }
 
 /** null : rien d'enregistré. Une liste vide est un choix. */
@@ -145,6 +149,9 @@ export const api = {
   me: () => get<{ user: Account | null }>('/api/me'),
   deleteAccount: () => request('/api/me', { method: 'DELETE' }),
   changeName: (name: string) => send('/api/me/name', 'PUT', { name }),
+  /** Envoie un code à cette adresse ; confirmEmail() fait ensuite le changement. */
+  changeEmail: (email: string, lang: Lang) => send('/api/me/email', 'PUT', { email, lang }),
+  confirmEmail: (code: string, lang: Lang) => send('/api/me/email', 'POST', { code, lang }),
   changePicture: async (image: Blob): Promise<Picture> =>
     (await request('/api/me/picture', { method: 'PUT', headers: { 'Content-Type': image.type }, body: image })).json(),
   removePicture: async (): Promise<Picture> => (await request('/api/me/picture', { method: 'DELETE' })).json(),

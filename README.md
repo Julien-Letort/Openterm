@@ -340,7 +340,7 @@ Someone who uses both a password and Google with the same address has two separa
 
 ### Account management
 
-People can change their name, and delete their account, from the profile page once the server has access to Auth0's
+People can change their name and email address, and delete their account, from the profile page once the server has access to Auth0's
 [Management API](https://auth0.com/docs/api/management/v2). Without it, everything else works and the profile says to write to
 `privacy@tradingdata.fr` to delete an account. To turn it on, once:
 
@@ -371,9 +371,12 @@ the accounts of production. [Previews](#previews) have their own application, in
 
   In the previews' tenant, `SITE` can only name one preview: set it to the one you are testing. If a password change signs nobody out,
   look at Monitoring → Logs in Auth0.
-- **Email address:** it cannot be changed from the profile. Auth0 replaces an address before it is confirmed, so after a typo someone
-  else could reset the password and take the account. To offer it, first build a confirmation of the new address. Until then, change it
-  in Auth0 → User Management → Users, after checking who is asking.
+- **Email address** (`backend/email_change.py`): Auth0 replaces an address before it is confirmed, so after a typo someone else could
+  reset the password and take the account. The app therefore confirms the new address first. The person signs in again, as for a
+  deletion, then types the 6-digit code sent to the new address: valid for 15 minutes, 5 tries. Only then does Auth0 get the new address,
+  already marked as confirmed, and the old one receives a message. Codes are limited to one a minute and 5 a day, per person and per address.
+  Other devices still show the old address until their next sign-in. This needs the Management API above and [email](#sending-email); without them it is
+  not offered, and the address is changed by hand in Auth0 → User Management → Users, after checking who is asking.
 - Check once that the emails arrive and have the right language and sender (Auth0 → Branding → Email Templates).
 
 **Deletion** (`backend/account.py`):
@@ -392,6 +395,23 @@ the accounts of production. [Previews](#previews) have their own application, in
 leaves them behind.
 
 Previews accounts are separate: people delete them from the profile page of any preview.
+
+### Sending email
+
+The app sends its own email through [Resend](https://resend.com) (`backend/emails.py`): for now, only the messages about a change of email
+address. Auth0 still sends its own. To turn it on, once:
+
+1. In Resend, accept the data processing agreement, then Domains → Add Domain → `tradingdata.fr`, region Ireland (`eu-west-1`). The region is
+   only where messages are sent from: Resend keeps them in the United States.
+2. At OVHcloud, add the DNS records Resend shows. They are on their own names (`send` and `resend._domainkey`): do not change the existing
+   MX, SPF and DKIM records, which the mailbox needs, nor add a second SPF record on `tradingdata.fr` itself.
+3. Once the domain is verified: API Keys → Create, with **Sending access** only, limited to this domain.
+4. Run `bash deploy/setup-gcp.sh YOUR_PROJECT_ID` again and give it this key. It stores it in Secret Manager as `resend-api-key`.
+5. Then set `EMAIL_FROM` to `noreply@tradingdata.fr` in `.github/workflows/deploy.yml` and push. In this order: the deployment fails if the
+   secret does not exist. Replies go to `contact@tradingdata.fr`.
+6. Change the address of a test account, and check that both messages arrive, outside spam.
+
+Never give this key to previews: code from a pull request could write to anyone in the name of the site.
 
 ### Previews
 
@@ -486,6 +506,7 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 | `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` | Personal accounts: all three, or none. The password below is then ignored |
 | `AUTH0_MANAGEMENT_DOMAIN`, `AUTH0_MANAGEMENT_CLIENT_ID`, `AUTH0_MANAGEMENT_CLIENT_SECRET` | Changing one's name, and deleting one's account: see [Account management](#account-management). Without the last two, it is not offered |
 | `AUTH0_CONNECTION` | Auth0 database connection, for password links (`Username-Password-Authentication` by default) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Sending email, to change one's address: both, or none. See [Sending email](#sending-email) |
 | `OPENTERM_PASSWORD` | Shared password, required without Auth0 (at home) |
 | `OPENTERM_USER` | Username (`openterm` by default) |
 | `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
@@ -567,6 +588,8 @@ backend/terms.py        acceptance of the terms of use, kept in Firestore
 backend/terms_text.py   version and text of the terms, checks and GitHub release
 backend/pictures.py     the profile picture chosen on the site
 backend/password_changes.py  ends open sessions when a password changes
+backend/email_change.py  a new email address, confirmed with a code before it replaces the old one
+backend/emails.py       sends the app's email, through Resend
 deploy/auth0-password-changed.js  the Auth0 Action that tells the server about it
 backend/sign_in_pages.py  address to confirm, failed sign-in, account required
 backend/serve.py        deployment: access control, API and built interface on a single port

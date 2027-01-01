@@ -8,6 +8,7 @@ Tant que l'adresse n'est pas confirmée, la session contient « pending » et ja
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from html import escape
 
@@ -20,11 +21,12 @@ import auth
 
 CONFIRM, FAILED, OTHER, CHANGED = PATHS = ("/auth/confirm", "/auth/failed", "/auth/other", "/auth/password")
 PAGES = {"unverified": CONFIRM, "failed": FAILED, "other": OTHER}  # selon SignInError.reason
-# Envois du lien de confirmation, par personne. Gardés en mémoire : il n'y a qu'un processus.
+# Envois du lien de confirmation, par personne, et des codes d'email_change.py. Gardés en mémoire : il n'y a qu'un processus.
 WAIT_SECONDS, DAY_SECONDS, SENT_PER_DAY = 60, 24 * 3600, 5
 
 log = logging.getLogger("uvicorn.error")
 _sent: dict[str, list[float]] = {}
+_lock = threading.Lock()
 
 TEXTS = {
     "fr": {
@@ -173,24 +175,25 @@ def _confirm(lang: str, pending: dict, notice: str | None) -> HTMLResponse:
 {resend}<a href="{auth.LOGIN}?lang={lang}&amp;signup=1&amp;fresh=1">{text["other_address"]}</a></div>""", 200)
 
 
-def _may_send(user_id: str) -> bool:
-    """Vrai, et l'envoi est compté, si la personne n'en a pas trop demandé."""
+def may_send(key: str) -> bool:
+    """Vrai, et l'envoi est compté, si `key` (une personne, par exemple) n'en a pas trop demandé."""
     now = time.time()
-    for key in list(_sent):
-        _sent[key] = [at for at in _sent[key] if now - at < DAY_SECONDS]
-        if not _sent[key]:
-            del _sent[key]
-    times = _sent.setdefault(user_id, [])
-    if len(times) >= SENT_PER_DAY or (times and now - times[-1] < WAIT_SECONDS):
-        return False
-    times.append(now)
-    return True
+    with _lock:
+        for old in list(_sent):
+            _sent[old] = [at for at in _sent[old] if now - at < DAY_SECONDS]
+            if not _sent[old]:
+                del _sent[old]
+        times = _sent.setdefault(key, [])
+        if len(times) >= SENT_PER_DAY or (times and now - times[-1] < WAIT_SECONDS):
+            return False
+        times.append(now)
+        return True
 
 
 async def _resend(user_id: str) -> str:
     if not account.management:
         return "not_sent"
-    if not _may_send(user_id):
+    if not may_send(user_id):
         return "wait"
     try:
         await run_in_threadpool(account.management.send_confirmation, user_id)

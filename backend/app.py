@@ -17,7 +17,7 @@ import random
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
-from typing import Annotated, Any, Callable
+from typing import Annotated, Any, Callable, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 import account
 import auth
+import email_change
 import ledger_api
 import macro
 import options as opt
@@ -557,7 +558,8 @@ def me(request: Request) -> dict:
     return {"user": {"email": user["email"], "name": user.get("name"), **pictures.current(user),
                      "preferences": saved and saved.model_dump(),
                      "deletable": account.can_delete(), "confirmed": account.recently_confirmed(session),
-                     "password": account.has_password(user), "editable": account.can_edit(user)}}
+                     "password": account.has_password(user), "editable": account.can_edit(user),
+                     "email_editable": email_change.offered(user), "email_pending": email_change.pending(session)}}
 
 
 @app.delete("/api/me", status_code=204)
@@ -601,6 +603,47 @@ def change_name(request: Request, new: NewName) -> None:
         account.log.error("Nom non modifié : %s", exc)
         raise http_error(503, "account_not_changed") from None
     request.session["user"] = {**user, "name": new.name}
+
+
+class NewEmail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: Annotated[str, StringConstraints(max_length=300)]
+    lang: Literal["fr", "en", "es"]
+
+
+class EmailCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: Annotated[str, StringConstraints(max_length=20)]
+    lang: Literal["fr", "en", "es"]
+
+
+def _email_editable(request: Request) -> None:
+    if not email_change.offered(editable(request)):
+        raise http_error(403, "account_not_editable")
+
+
+@app.put("/api/me/email", status_code=204)
+def ask_email_change(request: Request, new: NewEmail) -> None:
+    """Envoie un code à la nouvelle adresse. Rien ne change avant confirm_email_change()."""
+    _email_editable(request)
+    if not account.recently_confirmed(request.session):
+        raise http_error(403, "confirm_identity")
+    try:
+        email_change.ask(request.session, new.email, new.lang)
+    except email_change.Refused as exc:
+        raise http_error(400, exc.code) from None
+
+
+@app.post("/api/me/email", status_code=204)
+def confirm_email_change(request: Request, given: EmailCode) -> None:
+    _email_editable(request)
+    try:
+        email_change.confirm(request.session, given.code, given.lang)
+    except email_change.Refused as exc:
+        raise http_error(400, exc.code) from None
+    except account.Failed as exc:
+        account.log.error("Adresse non modifiée : %s", exc)
+        raise http_error(503, "account_not_changed") from None
 
 
 @app.post("/api/me/password", status_code=204)

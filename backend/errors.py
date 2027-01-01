@@ -10,6 +10,7 @@ from fastapi import HTTPException
 # Tous les codes possibles : un test vérifie que chacun est traduit.
 CODES = {
     "account_not_changed", "account_not_editable", "confirm_identity", "deletion_failed", "deletion_unavailable",
+    "email_code_expired", "email_code_wrong", "email_invalid", "email_not_sent", "email_same", "email_taken", "email_wait",
     "empty_curve", "empty_screen", "empty_series", "in_use", "incomplete", "invalid_account", "invalid_amount",
     "invalid_currency", "invalid_date", "invalid_instrument", "invalid_isin", "invalid_split",
     "invalid_transaction", "ledger_full", "ledger_unavailable", "live_unavailable", "no_closes", "no_data",

@@ -3,8 +3,7 @@
 Les mots de passe restent chez Auth0, qui envoie un lien pour en choisir un autre. Un compte Google n'a rien de tout cela
 ici : son nom vient de Google à chaque connexion.
 
-L'adresse ne se change pas ici : Auth0 la remplace avant qu'elle soit confirmée. Après une faute de frappe, une autre
-personne pourrait donc demander un nouveau mot de passe et prendre le compte. Il faudrait confirmer d'abord.
+L'adresse se change dans email_change.py, qui confirme d'abord la nouvelle.
 
 Suppression : les données dans Firestore, puis la personne chez Auth0. Ordre, choisi pour qu'une panne au milieu se rattrape en recommençant :
 1. noter la suppression : dès lors, les sessions déjà ouvertes, même sur un autre appareil, ne peuvent plus rien écrire ;
@@ -54,6 +53,10 @@ class Failed(Exception):
     """L'opération n'a pas abouti, ou on ne sait pas si elle a abouti."""
 
 
+class Taken(Exception):
+    """Un autre compte a déjà cette adresse."""
+
+
 class Passwords:
     """Demande à Auth0 d'envoyer un lien pour changer de mot de passe, comme « Mot de passe oublié » sur sa page. Sans
     secret : cette adresse est publique. `connection` est la base de comptes d'Auth0 (Authentication → Database)."""
@@ -85,8 +88,8 @@ class Management:
                             "audience": f"{self.url}/api/v2/"}
         self.client_kwargs = client_kwargs
 
-    def _call(self, method: str, path: str, accepted: tuple[int, ...], **request: Any) -> int:
-        """Appelle `path` et rend le code de la réponse, qui doit être dans `accepted`."""
+    def _call(self, method: str, path: str, accepted: tuple[int, ...], **request: Any) -> httpx2.Response:
+        """Appelle `path` et rend la réponse, dont le code doit être dans `accepted`."""
         try:
             with httpx2.Client(timeout=SECONDS, **self.client_kwargs) as client:
                 token = client.post(f"{self.url}/oauth/token", data=self.credentials).raise_for_status().json()
@@ -99,9 +102,9 @@ class Management:
             raise Failed(type(exc).__name__) from None
         if response.status_code not in accepted:
             raise Failed(f"HTTP {response.status_code}")
-        return response.status_code
+        return response
 
-    def _user(self, method: str, user_id: str, accepted: tuple[int, ...], **request: Any) -> int:
+    def _user(self, method: str, user_id: str, accepted: tuple[int, ...], **request: Any) -> httpx2.Response:
         return self._call(method, f"users/{quote(user_id, safe='')}", accepted, **request)
 
     def send_confirmation(self, user_id: str) -> None:
@@ -114,6 +117,15 @@ class Management:
 
     def rename(self, user_id: str, name: str) -> None:
         self._user("PATCH", user_id, (200,), json={"name": name})
+
+    def change_email(self, user_id: str, email: str) -> None:
+        """Remplace l'adresse, tout de suite et comme déjà confirmée : seulement après l'avoir vérifiée (email_change.py)."""
+        response = self._user("PATCH", user_id, (200, 400, 409),
+                              json={"email": email, "email_verified": True, "verify_email": False})
+        if response.status_code != 200:
+            if "already exists" in response.text:
+                raise Taken
+            raise Failed(f"HTTP {response.status_code}")
 
 
 class Data:

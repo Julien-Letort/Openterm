@@ -548,6 +548,56 @@ test.describe('profil', () => {
     await expect(menu(page)).toContainText('Ada Lovelace')
   })
 
+  test("changer l'adresse : elle ne change qu'avec le bon code", async ({ page }) => {
+    const sent: unknown[] = []
+    await page.route('**/api/me/email', (route) => {
+      const asked = route.request()
+      const body = asked.postDataJSON()
+      sent.push(asked.method(), body)
+      return asked.method() === 'POST' && body.code !== '123456'
+        ? route.fulfill({ status: 400, json: { detail: { code: 'email_code_wrong' } } }) : route.fulfill({ status: 204 })
+    })
+    const details = page.locator('.page section').first()
+    const change = page.getByRole('button', { name: "Modifier l'adresse e-mail" })
+    await signedInAs(page, { ...PASSWORD_ACCOUNT, email_editable: true, confirmed: false })
+    await openProfile(page)
+    await change.click()
+    await expect(details.getByRole('link', { name: "S'identifier à nouveau" })).toHaveAttribute('href', /confirm=1/)
+    await expect(page.getByLabel('Nouvelle adresse e-mail')).toHaveCount(0)
+
+    await signedInAs(page, { ...PASSWORD_ACCOUNT, email_editable: true })
+    await openProfile(page)
+    await change.click()
+    await page.keyboard.press('Escape') // annule, sans quitter le profil
+    await expect(page.getByLabel('Nouvelle adresse e-mail')).toHaveCount(0)
+    await expect(title(page)).toBeVisible()
+    await change.click()
+    await page.getByLabel('Nouvelle adresse e-mail').pressSequentially('New@example.com')
+    await expect(page.locator('.cmdbar input')).toHaveValue('')
+    await expectFits(page)
+    await page.keyboard.press('Enter')
+    await expect(details).toContainText('Saisissez le code envoyé à new@example.com')
+    await expectFits(page)
+    const code = page.getByLabel('Code reçu')
+    await expect(code).toBeFocused()
+    await code.fill('000000')
+    await page.keyboard.press('Enter')
+    await expect(details).toContainText("ce n'est pas le bon code")
+    await expect(details.locator('dl')).toContainText('ada@example.com')
+    await code.fill('123456')
+    await page.keyboard.press('Enter')
+    await expect(details).toContainText('Adresse modifiée')
+    await expect(details.locator('dl')).toContainText('new@example.com')
+    expect(sent).toEqual(['PUT', { email: 'New@example.com', lang: 'fr' }, 'POST', { code: '000000', lang: 'fr' },
+      'POST', { code: '123456', lang: 'fr' }])
+
+    await signedInAs(page, { ...PASSWORD_ACCOUNT, email_editable: true, email_pending: 'new@example.com' }) // rechargée
+    await openProfile(page)
+    await expect(code).toBeVisible()
+    await page.getByRole('button', { name: 'Utiliser une autre adresse' }).click()
+    await expect(page.getByLabel('Nouvelle adresse e-mail')).toBeFocused()
+  })
+
   test('le lien de mot de passe est annoncé seulement quand Auth0 a accepté', async ({ page }) => {
     let status = 503
     await page.route('**/api/me/password', (route) => route.fulfill(
@@ -568,7 +618,7 @@ test.describe('profil', () => {
     await signedInAs(page, { ...ADA, name: 'Ada', password: false, editable: false, confirmed: true, deletable: true })
     await openProfile(page)
     await expect(page.locator('.page')).toContainText('se changent chez Google')
-    for (const name of ['Modifier le nom', 'Recevoir un lien pour le changer'])
+    for (const name of ['Modifier le nom', "Modifier l'adresse e-mail", 'Recevoir un lien pour le changer'])
       await expect(page.getByRole('button', { name })).toHaveCount(0)
     await expect(remove(page)).toBeVisible() // mais il peut être supprimé
   })

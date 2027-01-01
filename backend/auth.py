@@ -45,10 +45,11 @@ class SignInError(Exception):
 
 
 def display_name(claims: dict[str, Any]) -> str | None:
-    """Nom de la personne. Sans nom, Auth0 met l'adresse e-mail à la place : ce n'en est pas un."""
+    """Nom de la personne. Sans nom, Auth0 met l'adresse e-mail à la place : ce n'en est pas un. Après un changement
+    d'adresse, ce peut être l'ancienne."""
     name = claims.get("name")
     name = name.strip()[:NAME_CHARS] if isinstance(name, str) else ""
-    return name if name and name.lower() != claims["email"].lower() else None
+    return name if name and "@" not in name else None
 
 
 def google_picture(claims: dict[str, Any]) -> str | None:

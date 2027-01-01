@@ -76,6 +76,12 @@
             <td>Until the account is deleted</td>
           </tr>
           <tr>
+            <td>If you change your email address: the new address and a code sent to it, then a message to the old one</td>
+            <td>Checking that the new address is yours, telling you about the change</td>
+            <td>Performance of the contract: the terms of use (Art. 6(1)(b)) for the code, legitimate interest in protecting accounts (Art. 6(1)(f)) for the message to the old address</td>
+            <td>The request is valid for 15 minutes. Resend keeps the messages sent for 30 days</td>
+          </tr>
+          <tr>
             <td>Trace of a deleted account: fingerprint of its identifier, date of deletion</td>
             <td>Preventing a session still open on another device from creating data again</td>
             <td>Legitimate interest in making the deletion effective (Art. 6(1)(f))</td>
@@ -161,7 +167,7 @@
     <p>
       One cookie, <code>__Host-session</code>, keeps you signed in. It contains your email address, your
       name if provided, the address of your Google profile picture if you sign in with Google, your account
-      identifier, the version of the terms you accepted, the time you signed in and the language chosen for signing in, and expires after 7 days or when you sign out. Auth0's sign-in page sets its own cookies, which are necessary for signing in and for its security. If you choose Google, its sign-in page also
+      identifier, the version of the terms you accepted, the time you signed in and the language chosen for signing in, and expires after 7 days or when you sign out. While you change your email address, it also contains the new one. Auth0's sign-in page sets its own cookies, which are necessary for signing in and for its security. If you choose Google, its sign-in page also
       sets its own.
     </p>
     <p>The demo works without cookies and only keeps <code>openterm.lang</code>, if you choose a language there.</p>
@@ -181,6 +187,7 @@
         Ybug s.r.o. (Czech Republic), the processor that receives feedback sent from the demo. Your browser only contacts it
         if you open the feedback form: Ybug then receives your IP address and the address of the page, even if you send nothing.
       </li>
+      <li>Resend (Plus Five Five, Inc.), the processor that sends the messages about a change of email address. It receives the address and the message.</li>
       <li>Our email provider, for the messages you send us and the alerts that tell us about feedback.</li>
     </ul>
     <p>
@@ -206,11 +213,15 @@
       transfers with the EU–US Data Privacy Framework or the standard contractual clauses. See <a
       href="https://ybug.io/privacy-policy" rel="noreferrer">its privacy policy</a>.
     </p>
+    <p>
+      Messages about a change of email address are sent by Resend, which keeps them in the United States. Resend covers these
+      transfers with its certification under the EU–US Data Privacy Framework and the standard contractual clauses.
+    </p>
     <p>Artware Solutions LLC is based in the United States and may access the data described here from there.</p>
 
     <h2>6. Your rights</h2>
     <p>
-      Your profile lets you change your password and, when that option is offered there, your name.
+      Your profile lets you change your password and, when these options are offered there, your name and your email address.
       For a Google account, make these changes at Google.
     </p>
     <p>
