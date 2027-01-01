@@ -593,6 +593,7 @@
   "demo.command": "Type NVDA, PORT, PNL, RISK or TAX",
   "demo.unknown_command": "{command}: the demo does not know this command. Try PORT, PNL or TAX.",
   "demo.disclaimer": "Example data, invented · not investment advice",
+  "demo.terms": "By opening the demo, you accept the terms of use.",
   "demo.sign_up": "Create an account",
   "demo.account_opens": "Your account opens the terminal as it is today:",
   "demo.has_prices": "Prices, charts and news",

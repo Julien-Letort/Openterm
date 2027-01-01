@@ -233,7 +233,7 @@ export function DemoApp() {
         )}
         <footer>
           {phone && <LanguageMenu full />}
-          <span>{t('demo.disclaimer')}</span>
+          <span>{t('demo.disclaimer')} · {t('demo.terms')}</span>
           <span className="demo-legal">
             <a href={`/terms.${lang}.html`} target="_blank" rel="noopener">{t('app.terms')}</a>
             <a href={t('privacy.page')} target="_blank" rel="noopener">{t('privacy.link')}</a>

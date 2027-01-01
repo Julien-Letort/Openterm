@@ -89,6 +89,12 @@ test('la ligne de commande ouvre une vue, ou dit qu’elle ne sait pas', async (
   await expect(page.locator('.cmd-msg')).toHaveCount(0)
 })
 
+test('la démo dit qu’on accepte les conditions en l’ouvrant, et y mène', async ({ page }) => {
+  const footer = page.locator('main footer')
+  await expect(footer).toContainText("vous acceptez les conditions d'utilisation")
+  await expect(footer.getByRole('link', { name: 'Conditions' })).toHaveAttribute('href', '/terms.fr.html')
+})
+
 test('avant de créer un compte, on dit ce qu’il ouvre', async ({ page }) => {
   await page.locator('.demo-banner .main').click()
   const dialog = page.getByRole('dialog', { name: 'Créer un compte' })

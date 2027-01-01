@@ -612,8 +612,9 @@ These tests need a local Firestore, as CI does; without it they are skipped:
 ### Demo
 
 The demo (#75) shows the four modules to anyone, with example data and without an account, at `/demo`. The homepage
-links to it with `?lang=`, so that it opens in the same language. Visitors do not have to accept the terms of use
-(decided by Simon on 2027-01-01): the footer links to them. Markets and the three views of Portfolio are there, a
+links to it with `?lang=`, so that it opens in the same language. Visitors accept the terms of use by opening
+it (decided by Simon on 2027-01-01): the homepage and the demo's footer say so. Nothing is
+recorded, because there is no account to attach it to. Markets and the three views of Portfolio are there, a
 security opens from either, a transaction or an account can be added, an example broker file imported (none is read from
 the device), a price entered for a security that has none, and the watchlist edited. Tax lists what to check for the
 countries someone lived in, and writes files for an accountant; it calculates no tax. Trades follows ideas and the
