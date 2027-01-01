@@ -76,9 +76,10 @@ export interface Transaction {
   quantity: number | null
   price: number | null
   currency: string
-  amount: number
+  /** null pour une division. */
+  amount: number | null
   rate: number
-  amountEur: number
+  amountEur: number | null
   /** Taux saisi à la main : aucun n'a été trouvé à cette date. */
   rateMissing: boolean
 }

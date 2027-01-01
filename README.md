@@ -622,7 +622,9 @@ there, a security opens from Holdings, and a transaction can be added; importing
   shown in the display currency; prices keep their own, and percentages are always calculated in euros. A security without
   a price is left out of the totals, and each view says so. Transactions show their amount in euros at the rate of their date.
   `transaction.ts` checks a transaction being entered (`#portfolio/add/sell/nvda`, `ADD SELL NVDA`) and turns it into the movements of
-  the ledger. It refuses to sell or spend more than the account holds, on that date or later.
+  the ledger. It refuses to sell or spend more than the account holds, on that date or later. A split keeps its ratio, as in the
+  real ledger, so that an older purchase added later is counted. In the demo, only a security without a price can be split,
+  because the example prices contain no split; a transfer moves cash only.
 - `frontend/src/demo/DemoApp.tsx` puts them around the example data, with the "Example data" banner and the window that
   says what an account opens today. What a visitor chooses or adds is forgotten when the page is reloaded: each added
   transaction rebuilds the example with `createDemo(now, added)`.

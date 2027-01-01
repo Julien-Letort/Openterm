@@ -43,6 +43,8 @@ it('une opération à ajouter a son adresse et sa commande', () => {
   expect(['add', 'ADD VENTE', 'add dividend mc.pa', 'add mc.pa', 'add deposit'].map(asked)).toEqual([
     '#portfolio/add/buy', '#portfolio/add/sell', '#portfolio/add/dividend/mc', '#portfolio/add/buy/mc', '#portfolio/add/deposit'])
   expect(['add xyz', 'add sell xyz', 'add deposit mc.pa', 'add sell mc.pa 3', 'add constructor'].map(asked)).toEqual(Array(5).fill(null))
+  expect(['add split mc.pa', 'add virement', 'add change', 'add swap'].map(asked)).toEqual([
+    '#portfolio/add/split/mc', '#portfolio/add/transfer', '#portfolio/add/exchange', '#portfolio/add/swap'])
   expect(route('portfolio/add/sell/mc').add).toEqual({ kind: 'sell', asset: 'mc' })
   expect(route('portfolio/add/inconnu').add).toEqual({ kind: 'buy' })
 })

@@ -132,7 +132,7 @@ export function DemoApp() {
             <p ref={savedNote} role="status" className="saved-note">{saved?.at === address && <>✓ {saved.text} {t('demo.kept')}</>}</p>
             {current.add ? (
               <AddTransaction key={address} initial={current.add} account={scope.account} onSave={save} phone={phone}
-                book={{ ...book, securities: book.securities.map((s) => ({ ...s, name: label(`demo.name.${s.symbol}`, s.name) })) }} />
+                book={{ ...book, splitNote: t('demo.split_note'), securities: book.securities.map((s) => ({ ...s, name: label(`demo.name.${s.symbol}`, s.name) })) }} />
             ) : current.asset ? (
               <DemoHolding demo={demo} asset={current.asset} scope={scope} accounts={accounts ?? []} phone={phone} />
             ) : (

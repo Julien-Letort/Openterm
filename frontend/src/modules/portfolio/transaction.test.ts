@@ -8,7 +8,8 @@ import { proposed, typed } from './values'
 const NOW = new Date('2026-12-31T18:00:00Z')
 const book = createDemo(NOW).book()
 const draft = (change: Partial<Draft>): Draft => ({ kind: 'buy', account: 'pea', asset: 'tte', currency: 'EUR', day: '2026-12-30',
-  quantity: 10, price: 55.8, fees: 1.99, amount: null, tax: null, ...change })
+  quantity: 10, price: 55.8, fees: 1.99, amount: null, tax: null,
+  to: '', received: null, each: 1, value: null, ...change })
 const event = (entry: Entry, n = 0): Event => ({ ...entry, id: `${entry.when.slice(0, 10)}-added-${n}`, settles: null, sequence: 0 })
 const add = (...changes: Partial<Draft>[]) => {
   const events: Event[] = []
@@ -20,7 +21,8 @@ const add = (...changes: Partial<Draft>[]) => {
 
 it('un achat donne les chiffres de la maquette', () => {
   const { result } = review(draft({}), book)
-  expect(result).toMatchObject({ total: -559.99, cash: [4_210, 3_650.01], held: [90, 100] })
+  expect(result).toMatchObject({ total: -559.99, changes: [
+    { account: 'pea', asset: 'tte', before: 90, after: 100 }, { account: 'pea', asset: 'cash:EUR', before: 4_210, after: 3_650.01 }] })
   expect(result!.entry.movements).toEqual([
     { account: 'pea', asset: 'tte', quantity: '10', role: 'main' }, { account: 'pea', asset: 'cash:EUR', quantity: '-558.00', role: 'main' },
     { account: 'pea', asset: 'cash:EUR', quantity: '-1.99', role: 'fee' }])
@@ -28,7 +30,7 @@ it('un achat donne les chiffres de la maquette', () => {
 
 it('un dividende aussi : l’impôt retenu est à part', () => {
   const { result } = review(draft({ kind: 'dividend', account: 'ibkr', asset: 'aapl', day: '2026-08-12', amount: 10.4, tax: 1.56 }), book)
-  expect(result).toMatchObject({ total: 8.84, totalEur: 8.14, grossEur: 9.57, held: null })
+  expect(result).toMatchObject({ total: 8.84, totalEur: 8.14, grossEur: 9.57, changes: [{ asset: 'cash:USD' }] })
   expect(result!.entry).toMatchObject({ about: 'aapl' })
 })
 
@@ -44,6 +46,11 @@ it.each<[string, Partial<Draft>, object]>([
     quantity: { code: 'required' }, price: { code: 'required' } }],
   ['textes illisibles', { quantity: NaN, price: -1, fees: NaN }, { quantity: { code: 'number' }, price: { code: 'number' }, fees: { code: 'number_or_zero' } }],
   ['trop petit pour compter', { quantity: 0.00001, price: 1 }, { quantity: { code: 'number' } }],
+  ['virement trop grand', { kind: 'transfer', to: 'isa', amount: 5_000 }, { amount: { code: 'cash', n: 4_210 } }],
+  ['change sans montant reçu', { kind: 'exchange', to: 'USD', amount: 10 }, { received: { code: 'required' } }],
+  ['division par le même nombre', { kind: 'split', asset: 'alneo', received: 1 }, { received: { code: 'split' } }],
+  ['division de rien', { kind: 'split', asset: 'alneo', received: 2, day: '2025-01-15' }, { day: { code: 'held', n: 0 } }],
+  ['échange de trop', { kind: 'swap', account: 'kraken', asset: 'btc', to: 'eth', quantity: 0.2, received: 1, value: 10 }, { quantity: { code: 'held', n: 0.12 } }],
   ['impôt supérieur au dividende', { kind: 'dividend', amount: 5, tax: 6 }, { tax: { code: 'tax' } }],
 ])('refuse : %s', (_, change, errors) => {
   const found = review(draft(change), book)
@@ -65,8 +72,12 @@ it('les écrans suivent une opération ajoutée', async () => {
 
 it('chaque type d’opération, même un dimanche, laisse des chiffres lisibles', async () => {
   const sunday = { day: '2026-12-27', amount: 100, quantity: 1, price: 10 }
+  const own: Partial<Record<(typeof KINDS)[number], Partial<Draft>>> = {
+    transfer: { to: 'isa' }, exchange: { to: 'USD', received: 108 }, split: { asset: 'alneo', received: 10 },
+    swap: { account: 'kraken', asset: 'btc', to: 'eth', quantity: 0.02, received: 0.559, value: 1_854 },
+  }
   for (const kind of KINDS) {
-    const demo = add({ kind, ...sunday })
+    const demo = add({ kind, ...sunday, ...own[kind] })
     const all = [await demo.holdings(), await demo.performance('ALL'), await demo.risk('1Y'), await demo.transactions('tte')]
     expect(JSON.stringify(all), kind).not.toMatch(/null,null,null|NaN/)
     expect(Number.isFinite((await demo.performance('ALL')).timeWeighted), kind).toBe(true)
@@ -76,6 +87,58 @@ it('chaque type d’opération, même un dimanche, laisse des chiffres lisibles'
   expect(deposit.paidIn.at(-1)).toBeCloseTo(usual.paidIn.at(-1)! + 100, 2)
   // Un versement n'est pas un gain.
   expect(deposit.timeWeighted).toBeCloseTo(usual.timeWeighted, 1)
+})
+
+it('un virement ne change le versé que des comptes affichés seuls', async () => {
+  const demo = add({ kind: 'transfer', to: 'ibkr', amount: 1_000 })
+  const before = createDemo(NOW)
+  expect((await demo.holdings()).value).toBeCloseTo((await before.holdings()).value, 2)
+  for (const [account, change] of [[undefined, 0], ['pea', -1_000], ['ibkr', 1_000]] as const) {
+    const shown = { accounts: account && [account] }
+    const [a, b] = [await demo.holdings(shown), await before.holdings(shown)]
+    expect(a.paidIn - b.paidIn).toBeCloseTo(change, 2)
+    expect(a.gain).toBeCloseTo(b.gain, 2)
+  }
+})
+
+it('un change à un moins bon taux que celui du jour est une perte', async () => {
+  const change = { kind: 'exchange', account: 'ibkr', currency: 'USD', amount: 1_000, to: 'EUR', received: 900 } as const
+  expect(review(draft(change), book).result).toMatchObject({ changes: [
+    { asset: 'cash:USD', before: 3_180, after: 2_180 }, { asset: 'cash:EUR' }] })
+  const [after, before] = [await add(change).holdings(), await createDemo(NOW).holdings()]
+  expect(after.value).toBeLessThan(before.value - 10)
+  // Ce que l'on a gagné reste ce que l'on a, moins ce que l'on a versé.
+  expect(after.gain - before.gain).toBeCloseTo(after.value - before.value, 1)
+})
+
+const ALNEO = { kind: 'split', asset: 'alneo', received: 10, each: 1, day: '2026-12-15' } as const
+
+it('une division garde le coût total et suit un achat ajouté après elle', async () => {
+  expect(review(draft(ALNEO), book).result).toMatchObject({ entry: { split: { new: 10, old: 1 } }, changes: [{ before: 250, after: 2_500 }] })
+  const of = async (demo: ReturnType<typeof createDemo>) => (await demo.holdings()).positions.find((p) => p.asset === 'alneo')!
+  const [before, after] = [await of(createDemo(NOW)), await of(add(ALNEO))]
+  expect(after.averageCost * after.quantity).toBeCloseTo(before.averageCost * before.quantity, 6)
+  const older = { asset: 'alneo', quantity: 10, price: 1, fees: null, day: '2026-12-10' } as const
+  const both = add(ALNEO, older)
+  expect((await of(both)).quantity).toBe(2_600)
+  // Un titre d'avant la division en vaut dix : les 260 d'alors sont les 2 600 d'aujourd'hui.
+  expect(both.book().held('pea', 'alneo', '2026-12-10')).toEqual({ then: 260, least: 260, factor: 10 })
+  expect(review(draft({ ...older, kind: 'sell', quantity: 60 }), both.book()).result!.changes[0]).toMatchObject({ before: 2_600, after: 2_000 })
+  expect((await both.transactions('alneo')).find((tx) => tx.kind === 'split')).toMatchObject({ quantity: 2_340, amount: null, price: null })
+})
+
+it('un échange de cryptos vend l’un et achète l’autre à la valeur saisie', async () => {
+  const swap = { kind: 'swap', account: 'kraken', asset: 'btc', to: 'eth', quantity: 0.02, received: 0.559, value: 1_854.03 } as const
+  expect(review(draft(swap), book).result).toMatchObject({ changes: [
+    { asset: 'btc', before: 0.12, after: 0.1 }, { asset: 'eth', before: 0, after: 0.559 }] })
+  const demo = add(swap)
+  const [after, before] = [await demo.holdings(), await createDemo(NOW).holdings()]
+  const [btc, old] = [after, before].map((p) => p.positions.find((x) => x.asset === 'btc')!)
+  expect(btc.averageCost).toBeCloseTo(old.averageCost, 6)
+  expect(after.results.find((r) => r.asset === 'btc')!.realised).toBeGreaterThan(0)
+  expect(after.gain - before.gain).toBeCloseTo(after.value - before.value, 1)
+  expect((await demo.transactions('eth'))[0]).toMatchObject({ kind: 'swap', quantity: 0.559, amountEur: -1_854.03 })
+  expect((await demo.transactions('btc'))[0]).toMatchObject({ quantity: -0.02, amountEur: 1_854.03 })
 })
 
 it('achète un titre nouveau', async () => {

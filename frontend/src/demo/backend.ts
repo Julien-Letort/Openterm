@@ -135,12 +135,15 @@ export function createDemo(now: Date = new Date(), added: Event[] = []) {
     transactions: async (asset: string, { accounts }: Shown = {}) =>
       ledger.events.filter((e) => (e.about === asset || e.movements.some((m) => m.asset === asset))
         && (!accounts || e.movements.some((m) => accounts.includes(m.account)))).map((e) => {
-        const cash = e.movements.find((m) => m.role === 'main' && currencyOf(m.asset))!
+        const cash = e.movements.find((m) => m.role === 'main' && currencyOf(m.asset))
         const moves = e.movements.find((m) => m.asset === asset)
-        const [quantity, currency] = [moves ? Number(moves.quantity) : null, currencyOf(cash.asset)!]
-        const [amount, rate] = [Number(cash.quantity), rateOf(e, currency)]
-        return { id: e.id, day: e.when.slice(0, 10), kind: e.kind, account: cash.account, quantity, currency, amount, rate,
-          price: quantity ? Math.abs(amount / quantity) : null, amountEur: cents(amount * rate),
+        const currency = cash ? currencyOf(cash.asset)! : ledger.instruments.find((i) => i.id === asset)!.currency
+        const [quantity, rate] = [moves ? Number(moves.quantity) : null, rateOf(e, currency)]
+        // Un échange de cryptos vaut ce que l'on a saisi ; une division ne vaut rien.
+        const amountEur = cash ? cents(Number(cash.quantity) * rate) : e.value ? -Math.sign(quantity!) * e.value : null
+        const amount = cash ? Number(cash.quantity) : amountEur === null ? null : cents(amountEur / rate)
+        return { id: e.id, day: e.when.slice(0, 10), kind: e.kind, account: (cash ?? moves)!.account, quantity, currency, amount, rate,
+          price: quantity && amount ? Math.abs(amount / quantity) : null, amountEur,
           rateMissing: e.id === rateMissing }
       }).reverse(),
 
@@ -150,19 +153,24 @@ export function createDemo(now: Date = new Date(), added: Event[] = []) {
       return {
         first: days[0], last: today, currencies: ['EUR', 'USD', 'GBP'], accounts: ledger.accounts,
         securities: [...new Map([...ledger.instruments, ...data.MORE].map((i) => [i.id, i])).values()]
-          .map(({ id, symbol, name, currency }) => ({ asset: id, symbol, name, currency })),
+          .map(({ id, symbol, name, currency, type }) => ({ asset: id, symbol, name, currency, type })),
+        // Les cours d'exemple ne contiennent aucune division : en ajouter une multiplierait la valeur du titre.
+        splittable: ledger.instruments.filter((i) => !closes(i.symbol)).map((i) => i.id),
         price: (asset: string, day: string) => closes(at(asset).symbol)?.[upTo(days, day)] ?? null,
         rate: (currency: string, day: string) => rates(currency)[upTo(days, day)],
         /** Quantité à la fin d'un jour, et la plus petite depuis : on ne peut pas retirer davantage. */
         held: (account: string, asset: string, day: string) => {
           const ends = new Map<string, number>([[day, 0]])
-          let quantity = 0
+          let [quantity, factor] = [0, 1]
           for (const e of ledger.events) {
             const when = e.when.slice(0, 10)
+            if (e.split && when > day && e.movements[0].account === account && e.movements[0].asset === asset) {
+              factor *= e.split.new / e.split.old
+            }
             for (const m of e.movements) if (m.account === account && m.asset === asset) quantity += Number(m.quantity)
-            ends.set(when <= day ? day : when, Number(quantity.toFixed(8)))
+            ends.set(when <= day ? day : when, Number((quantity / factor).toFixed(8)))
           }
-          return { then: ends.get(day)!, least: Math.min(...ends.values()) }
+          return { then: ends.get(day)!, least: Math.min(...ends.values()), factor }
         },
         /** Dernières opérations sur des titres, de la plus récente à la plus ancienne. */
         recent: (account: string) => ledger.events.flatMap((e) => {
