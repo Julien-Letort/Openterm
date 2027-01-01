@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Clocks } from '../components/Clocks'
 import { CommandBar } from '../components/CommandBar'
 import { LanguageMenu } from '../components/LanguageMenu'
-import { onTrial, openFeedback } from '../feedback'
+import { takesFeedback, openFeedback } from '../feedback'
 import { usePage, usePolling } from '../hooks'
 import { label, t, useLang } from '../i18n'
 import { PHONE, useMedia } from '../media'
@@ -34,7 +34,7 @@ import { FeedbackNotice } from './FeedbackNotice'
 import { isSymbol } from './prices'
 import { SignUp } from './SignUp'
 
-const FEEDBACK = onTrial(location.hostname)
+const FEEDBACK = takesFeedback(location.hostname)
 
 export function DemoApp() {
   const lang = useLang()
