@@ -16,12 +16,14 @@ import { ModuleNav, ViewNav } from '../modules/Navigation'
 import { command, href, moduleName, route, viewName, type Route } from '../modules/routes'
 import type { Scope } from '../modules/scope'
 import { ScopeMenu } from '../modules/ScopeMenu'
+import type { TaxState } from '../modules/tax/Tax'
 import { createDemo } from './backend'
 import { WATCHLIST, type Ticker } from './data'
 import type { Event } from './ledger'
 import { DemoHolding } from './DemoHolding'
 import { DemoMarkets } from './DemoMarkets'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
+import { DemoTax } from './DemoTax'
 import { FeedbackNotice } from './FeedbackNotice'
 import { isSymbol } from './prices'
 import { SignUp } from './SignUp'
@@ -45,6 +47,7 @@ export function DemoApp() {
   const [symbol, setSymbol] = useState<Ticker>('AAPL')
   const asked = current.view === 'chart' ? current.asset : undefined
   if (asked && asked !== symbol && isSymbol(asked)) setSymbol(asked)
+  const [tax, setTax] = useState<TaxState | null>(null)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const signUp = useRef<HTMLDialogElement>(null)
   const notice = useRef<HTMLDialogElement>(null)
@@ -155,9 +158,14 @@ export function DemoApp() {
                 onPeriods={setPeriods} phone={phone} />
             )}
           </div>
+        ) : current.module === 'tax' ? (
+          <div className="portfolio tax">
+            <h1 className="sr-only">{title}</h1>
+            <DemoTax demo={demo} state={tax} onChange={setTax} open={current.asset} phone={phone} />
+          </div>
         ) : (
           <div className="demo-view">
-            <h1>{current.module === 'tax' ? title : `${title} · ${view}`}</h1>
+            <h1>{`${title} · ${view}`}</h1>
             <p className="demo-soon">{t('demo.soon')}</p>
           </div>
         )}

@@ -613,14 +613,17 @@ These tests need a local Firestore, as CI does; without it they are skipped:
 
 The demo (#75) will show the four modules to anyone, with example data. It is at `/demo.html`, a page separate from the
 terminal. For now nothing links to it, and it requires an account like the terminal. Markets and the three views of
-Portfolio are there, a security opens from either, a transaction can be added and the watchlist edited; importing a file,
-Trades and Tax come later.
+Portfolio are there, a security opens from either, a transaction can be added and the watchlist edited. Tax lists what
+to check for the countries someone lived in, and writes files for an accountant; it calculates no tax. Importing a file and
+Trades come later.
 
 - `frontend/src/modules/` holds what the real modules will use too, and receives its data from outside: the modules, their
   views, addresses (`#portfolio/pnl`, `#portfolio/holdings/nvda`) and commands (`PORT PNL`, `PORT NVDA`) in `routes.ts`, the bar of modules (at the top on a
   computer, at the bottom on a phone), the choice of account and display currency.
 - `frontend/src/modules/markets/` holds Markets: one screen on a computer, four views on a phone. `NVDA` or `NVDA GP 6M` in
   the command line opens a chart. Charts are lines: the demo has one price a day.
+- `frontend/src/modules/tax/` holds Tax. `residence.ts` chooses the points to check from the countries, and `pages.ts` holds the
+  links to official pages. The points are general information that no adviser has checked yet.
 - `frontend/src/modules/portfolio/` holds the views of Portfolio: holdings, one holding, P&L and risk. Amounts arrive in euros and totals are
   shown in the display currency; prices keep their own, and percentages are always calculated in euros. A security without
   a price is left out of the totals, and each view says so. Transactions show their amount in euros at the rate of their date.

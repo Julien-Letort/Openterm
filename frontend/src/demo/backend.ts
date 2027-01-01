@@ -207,12 +207,49 @@ export function createDemo(now: Date = new Date(), added: Event[] = []) {
       return {
         year, usPerson: data.TAX.usPerson,
         residence: data.TAX.residence.map(({ country, from, to }) => ({ country, from: `${year}-${from}`, to: `${year}-${to}` })),
-        points: data.TAX.points.map((point) => ({ ...point })),
+        points: data.TAX.points.map((point) => ({ ...point, symbols: [...(point.symbols ?? [])] })),
+        accounts: ledger.accounts.map(({ id, name, country }) => ({ id, name, country })),
         /** Lignes de chaque fichier : tout l'historique, dont un conseiller a besoin pour les prix d'achat. */
         files: { transactions: ledger.events.length, sales: count('sell'), income: count('dividend', 'interest'),
           accounts: ledger.accounts.length },
-        ratesMissing: [rateMissing],
+        ratesMissing: [{ id: rateMissing, asset: ledger.events.find((e) => e.id === rateMissing)!.about! }],
       }
+    },
+
+    /** Lignes d'un fichier pour un comptable : des codes, que l'écran traduit. Le montant d'un revenu est avant impôt. */
+    taxFile: (file: 'transactions' | 'sales' | 'income' | 'accounts'): Record<string, string | number | null>[] => {
+      if (file === 'accounts') return ledger.accounts.map(({ name, type, country, currency }) => ({ account: name, type, country, currency }))
+      const symbol = (asset: string) => currencyOf(asset) ?? ledger.instruments.find((i) => i.id === asset)!.symbol
+      const account = (id: string) => ledger.accounts.find((a) => a.id === id)!.name
+      const kinds = { transactions: null, sales: ['sell'], income: ['dividend', 'interest'] }[file]
+      return ledger.events.filter((e) => !kinds || kinds.includes(e.kind)).map((e) => {
+        const main = e.movements.filter((m) => m.role === 'main')
+        const [out, into] = [main.find((m) => Number(m.quantity) < 0), main.find((m) => Number(m.quantity) > 0)]
+        const cost = (role: string) => e.movements.find((m) => m.role === role)
+        const cash = main.find((m) => currencyOf(m.asset)) ?? e.movements.find((m) => currencyOf(m.asset))
+        const currency = cash ? currencyOf(cash.asset)! : null
+        const rate = currency ? rateOf(e, currency) : null
+        const [amount, quantity] = [cash && Number(cash.quantity), out && Math.abs(Number(out.quantity))]
+        const rated = { currency, eur_rate: rate, rate_source: e.id === rateMissing ? 'missing' : null }
+        const costs = {
+          fee: cost('fee') ? Math.abs(Number(cost('fee')!.quantity)) : null, fee_currency: cost('fee') ? currencyOf(cost('fee')!.asset) : null,
+          tax: cost('tax') ? Math.abs(Number(cost('tax')!.quantity)) : null, tax_currency: cost('tax') ? currencyOf(cost('tax')!.asset) : null,
+        }
+        const day = e.when.slice(0, 10)
+        if (file === 'sales') {
+          return { day, account: account(out!.account), security: symbol(out!.asset), quantity: quantity!, price: amount! / quantity!,
+            amount: amount!, ...rated, amount_eur: cents(amount! * rate!), fee: costs.fee, fee_currency: costs.fee_currency }
+        }
+        const security = e.about ? symbol(e.about) : null
+        if (file === 'income') {
+          return { day, kind: e.kind, account: account(into!.account), security, amount: amount!, ...rated, amount_eur: cents(amount! * rate!),
+            tax: costs.tax, tax_currency: costs.tax_currency }
+        }
+        return { day, kind: e.kind, account: account((out ?? into ?? e.movements[0]).account),
+          given: out ? symbol(out.asset) : null, given_quantity: quantity ?? null,
+          received: into ? symbol(into.asset) : null, received_quantity: into ? Number(into.quantity) : null,
+          to_account: out && into && into.account !== out.account ? account(into.account) : null, security, ...rated, ...costs }
+      })
     },
 
     /** Exemple de fichier à importer : ce qu'un relevé d'IBKR contiendrait, et ce que le journal en a déjà. */
