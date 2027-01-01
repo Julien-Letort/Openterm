@@ -25,7 +25,11 @@ export interface Route {
   add?: { kind: Kind; asset?: string }
   /** Titre dont on saisit le prix : « #portfolio/price/alneo ». */
   price?: string
+  /** Écran du portefeuille sans titre : « #portfolio/account » ajoute un compte. */
+  screen?: Screen
 }
+const SCREENS = ['account'] as const
+export type Screen = (typeof SCREENS)[number]
 
 /** Périodes proposées par les vues qui en ont. */
 export const PERIODS = {
@@ -44,7 +48,8 @@ export const moduleName = (module: ModuleId): Key => `module.${module}`
 export const viewName = (view: ViewId): Key => `view.${view}`
 
 /** Adresse d'une vue. La première d'un module n'est pas écrite : « #portfolio ». */
-export function href({ module, view, asset, add, price }: Route): string {
+export function href({ module, view, asset, add, price, screen }: Route): string {
+  if (screen) return `#portfolio/${screen}`
   if (price) return `#portfolio/price/${encodeURIComponent(price)}`
   if (add) return ['#portfolio/add', add.kind, ...(add.asset ? [encodeURIComponent(add.asset)] : [])].join('/')
   if (asset) return `#${module}/${view}/${encodeURIComponent(asset)}`
@@ -58,6 +63,8 @@ export function route(hash: string): Route {
   if (module === 'portfolio' && name === 'add') {
     return { module, view: 'holdings', add: { kind: KINDS.find((k) => k === asset) ?? 'buy', ...(of ? { asset: decoded(of) } : {}) } }
   }
+  const screen = module === 'portfolio' && SCREENS.find((s) => s === hash.split('/').slice(1).join('/'))
+  if (screen) return { module, view: 'holdings', screen }
   if (module === 'portfolio' && name === 'price' && asset) return { module, view: 'holdings', price: decoded(asset) }
   const view = viewsOf(module).find((v) => v === name) ?? viewsOf(module)[0]
   return asset && view === name && OPENING.includes(view) ? { module, view, asset: decoded(asset) } : { module, view }

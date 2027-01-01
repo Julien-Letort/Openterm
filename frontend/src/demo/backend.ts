@@ -75,6 +75,7 @@ export function startingTrades(now: Date = new Date()): data.Trading {
 /** Ce que le visiteur a saisi en plus des opérations. */
 export interface Entered {
   prices?: Ledger['prices']
+  accounts?: Ledger['accounts']
 }
 
 /** `added`, `trading` et `entered` : ce que le visiteur a ajouté ou changé, oublié quand il recharge la page. */
@@ -83,7 +84,9 @@ export function createDemo(now: Date = new Date(), added: Event[] = [], trading:
   const days = sessions(lastSession(now))
   const today = days.at(-1)!
   const original = readLedger(days)
-  const ledger: Ledger = { ...withAdded(original, added, data.MORE), prices: entered.prices }
+  const newAccounts = entered.accounts ?? []
+  const ledger: Ledger = { ...withAdded(original, added, data.MORE), prices: entered.prices,
+    accounts: [...original.accounts, ...newAccounts] }
   const whole = portfolio(ledger, days)
   const rateMissing = moved({ id: data.RATE_MISSING }, days).id
   const event = (id: string) => moved({ id }, days).id
@@ -237,7 +240,11 @@ export function createDemo(now: Date = new Date(), added: Event[] = [], trading:
       return {
         year, usPerson: data.TAX.usPerson,
         residence: data.TAX.residence.map(({ country, from, to }) => ({ country, from: `${year}-${from}`, to: `${year}-${to}` })),
-        points: data.TAX.points.map((point) => ({ ...point, symbols: [...(point.symbols ?? [])] })),
+        points: data.TAX.points.map((point) => {
+          // Un compte de plus est à vérifier, même si les autres l'ont été.
+          const more = newAccounts.filter((a) => point.id === 'foreign_accounts' || point.id === a.type).map((a) => a.id)
+          return { ...point, symbols: [...(point.symbols ?? [])], accounts: [...point.accounts, ...more], done: point.done && !more.length }
+        }),
         accounts: ledger.accounts.map(({ id, name, country }) => ({ id, name, country })),
         /** Lignes de chaque fichier : tout l'historique, dont un conseiller a besoin pour les prix d'achat. */
         files: { transactions: ledger.events.length, sales: count('sell'), income: count('dividend', 'interest'),

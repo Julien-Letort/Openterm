@@ -253,6 +253,18 @@ describe('les calculs', () => {
     expect(await priced.risk('1Y')).toEqual(await demo.risk('1Y'))
   })
 
+  it('un compte ajouté est vide, et rejoint les points à vérifier', async () => {
+    const mine = { id: 'mine', name: 'Le mien', broker: null, type: 'isa', country: 'GB', currency: 'GBP' }
+    const more = createDemo(DESIGN, [], undefined, { accounts: [mine] })
+    expect((await more.accounts()).at(-1)).toMatchObject({ id: 'mine', value: 0 })
+    expect((await more.holdings()).value).toBe((await demo.holdings()).value)
+    for (const values of Object.values(await more.performance('1Y', { accounts: ['mine'] }))) {
+      for (const value of [values].flat()) if (typeof value === 'number') expect(value).not.toBeNaN()
+    }
+    const { points } = await more.tax()
+    expect(points.filter((p) => p.accounts.includes('mine')).map((p) => [p.id, p.done])).toEqual([['foreign_accounts', false], ['isa', false]])
+  })
+
   it('un prix saisi se divise avec le titre', async () => {
     const split = { id: 's', kind: 'split', when: `${days.at(-2)}T12:00:00Z`, about: null, settles: null, sequence: 0, split: { new: 2, old: 1 },
       movements: [{ account: 'pea', asset: 'alneo', quantity: '250', role: 'main' }] }
