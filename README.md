@@ -635,8 +635,8 @@ than the type of the texts.
 **Feedback (#76), on trial.** On previews and on `localhost` only, a button and the command `FB` open [Ybug](https://ybug.io), where a
 visitor can write a message and annotate a screenshot. Production does not show it until the demo opens to the
 public. The privacy policy promises 12 months: delete older messages by hand, in Ybug and in the mailbox that receives its alerts.
-`frontend/src/feedback.ts` loads Ybug only when someone opens it, without console or network recording. Messages go to
-our Ybug project, whose ID in the code is not a secret. Browser tests replace Ybug with a fake.
+`frontend/src/feedback.ts` loads Ybug only when someone opens it, without console or network recording. Before that, and
+once per visit, `FeedbackNotice.tsx` says what is sent: keep it in line with the privacy policy. Messages go to our Ybug project, whose ID in the code is not a secret. Browser tests replace Ybug with a fake.
 
 Dates are written as if today were 31 December 2026. When shown, each becomes the same number of trading days before the
 latest one, so the example never looks old. Prices are simulated, and always pass through those of the transactions.

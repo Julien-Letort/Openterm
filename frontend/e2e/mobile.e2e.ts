@@ -469,6 +469,7 @@ test.describe('profil', () => {
     // Une autre personne, sur le même appareil, ne reçoit pas la liste de la première.
     sent.length = 0
     await expect.poll(() => stored('openterm.synced.watchlist')).toBe(1)
+    await expect.poll(() => stored('openterm.synced.layouts')).toBe(1)
     await as(null, null)
     await expect.poll(async () => (await list())[0]).toBe('AAPL')
     expect((await stored('openterm.layout')).saved).toEqual({})

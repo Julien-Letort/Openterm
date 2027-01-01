@@ -138,9 +138,13 @@
 }
 .sign-up h1,
 .sign-up p,
+.sign-up ul,
 .sign-up dl,
 .sign-up dd {
   margin: 0;
+}
+.sign-up ul {
+  padding: 4px 0 0 18px;
 }
 .sign-up h1 {
   font-size: 16px;
