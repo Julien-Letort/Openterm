@@ -54,6 +54,11 @@ header nav a:hover,
 header nav [aria-current] {
   color: var(--amber);
 }
+header .demo {
+  padding: 8px 0;
+  color: var(--amber);
+  text-decoration: none;
+}
 header .sign-in {
   margin-left: 8px;
   padding-right: 0;
@@ -81,6 +86,10 @@ h1 {
   gap: 12px 24px;
   margin-top: 28px;
 }
+.intro .actions + .note,
+.join .actions + .note {
+  margin-top: 12px;
+}
 .button {
   padding: 12px 20px;
   background: var(--amber);
@@ -90,6 +99,14 @@ h1 {
 }
 .button:hover {
   background: #ffb85c;
+}
+.button.second {
+  background: none;
+  color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+.button.second:hover {
+  background: #2a1c08;
 }
 figure {
   margin: 0;
@@ -188,10 +205,15 @@ footer a {
     margin-top: 56px;
   }
 }
-/* Le même lien suit juste en dessous, à côté de « Créer un compte ». */
+/* Les mêmes liens suivent juste en dessous, avec « Créer un compte ». */
 @media (max-width: 480px) {
+  header .demo,
   header .sign-in {
     display: none;
+  }
+  .actions .button {
+    width: 100%;
+    text-align: center;
   }
 }
 /* Pages autour de la connexion (backend/sign_in_pages.py). */

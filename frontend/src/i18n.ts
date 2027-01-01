@@ -53,10 +53,11 @@ const markPage = () => {
 }
 markPage()
 
-export function setLang(lang: Lang) {
+/** `keep` : retenir ce choix sur cet appareil. */
+export function setLang(lang: Lang, keep = true) {
   current = lang
   try {
-    localStorage.setItem(STORAGE, lang)
+    if (keep) localStorage.setItem(STORAGE, lang)
   } catch {
     /* navigation privée : la langue ne sera pas conservée */
   }

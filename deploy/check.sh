@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks a deployed service: homepage public, API refused without an account, and Auth0 shows its sign-in page for this address.
+# Checks a deployed service: homepage and demo public, API refused without an account, and Auth0 shows its sign-in page for this address.
 #
 #     deploy/check.sh SERVICE [DOMAIN]        (run by the deploy workflows)
 #
@@ -36,6 +36,12 @@ done <<'PATHS'
 /api/status 401
 /index.html 401
 PATHS
+# The demo, with the files its page loads. Their names change with each version.
+page="$(curl -sf --max-time 60 "$url/demo")" || { echo "::error::The demo is not public"; exit 1; }
+files="$(grep -oE '"/assets/[A-Za-z0-9._-]+"' <<< "$page" | tr -d '"')" || { echo "::error::The demo loads no file"; exit 1; }
+for path in $files; do
+  curl -sf -o /dev/null --max-time 60 "$url$path" || { echo "::error::The demo needs $path, which is not public"; exit 1; }
+done
 # Auth0 answers with an error page if the client ID or the callback address is not in its settings.
 answer="$(curl -sL -c "$TMP/cookies" -b "$TMP/cookies" -o /dev/null -w '%{http_code} %{url_effective}' \
   --max-time 60 "$url/auth/login" || true)"

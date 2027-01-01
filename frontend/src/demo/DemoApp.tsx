@@ -34,7 +34,6 @@ import { FeedbackNotice } from './FeedbackNotice'
 import { isSymbol } from './prices'
 import { SignUp } from './SignUp'
 
-const LEAVE = '/'
 const FEEDBACK = onTrial(location.hostname)
 
 export function DemoApp() {
@@ -74,6 +73,15 @@ export function DemoApp() {
   const title = t(moduleName(current.module))
   const view = t(viewName(current.view))
   const address = href(current)
+  // Dans la langue de la démo ; une personne connectée y retrouve son terminal.
+  const leave = `/home.${lang}.html`
+  useEffect(() => {
+    // Une autre langue choisie ici l'emporte sur celle de l'adresse, même après avoir rechargé la page.
+    const url = new URL(location.href)
+    if ((url.searchParams.get('lang') ?? lang) === lang) return
+    url.searchParams.delete('lang')
+    history.replaceState(history.state, '', url)
+  }, [lang])
   useEffect(() => {
     document.title = `${title} · ${t('demo.badge')} · tradingdata.fr`
   }, [title, lang])
@@ -132,7 +140,7 @@ export function DemoApp() {
         <div className="demo-banner">
           <b>{t('demo.badge')}</b>
           <span>{t(phone ? 'demo.example' : 'demo.banner')}</span>
-          {!phone && <a className="demo-btn" href={LEAVE}>{t('demo.leave')}</a>}
+          {!phone && <a className="demo-btn" href={leave}>{t('demo.leave')}</a>}
           {FEEDBACK && <button className="demo-btn" onClick={giveFeedback}>{t('demo.feedback')}</button>}
           {createAccount}
         </div>
@@ -143,7 +151,7 @@ export function DemoApp() {
           </picture>
           <CommandBar message={message} onSubmit={run} placeholder={t('demo.command')} />
           {phone ? (
-            <a className="demo-close" href={LEAVE} aria-label={t('demo.leave')}>✕</a>
+            <a className="demo-close" href={leave} aria-label={t('demo.leave')}>✕</a>
           ) : (
             <>
               <Clocks />
@@ -235,7 +243,7 @@ export function DemoApp() {
       </main>
 
       {phone && <ModuleNav current={current.module} phone />}
-      <SignUp ref={signUp} home={LEAVE} />
+      <SignUp ref={signUp} home={leave} />
       {FEEDBACK && <FeedbackNotice ref={notice} onContinue={writeFeedback} />}
     </div>
   )

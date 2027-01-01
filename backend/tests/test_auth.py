@@ -143,7 +143,7 @@ def test_homepage_content(client, lang):
     assert files <= serve.PUBLIC
     links = set(re.findall(r'<a [^>]*href="([^"]+)"', page))
     sign_in, sign_up = f"/auth/login?lang={lang}", f"/auth/login?lang={lang}&amp;signup=1"
-    assert links == {sign_in, sign_up, f"/terms.{lang}.html", LOCALES[lang]["privacy.page"],
+    assert links == {sign_in, sign_up, f"/demo?lang={lang}", f"/terms.{lang}.html", LOCALES[lang]["privacy.page"],
                      LOCALES[lang]["notice.page"], *serve.HOME}
     images = re.findall(r"<img[^>]*>", page)
     assert len(images) == 6 and all(re.search(r'alt="[^"]+"', image) for image in images)
@@ -158,6 +158,29 @@ def test_homepage_has_the_same_structure_in_every_language(client):
     def structure(path):
         return re.findall(r"<([a-z]\w*)", client.get(path).text)
     assert len({tuple(structure(path)) for path in serve.HOME}) == 1
+
+
+def test_the_demo_needs_no_account(client):
+    response = client.get("/demo?lang=es")
+    assert response.status_code == 200 and client.head("/demo").status_code == 200
+    assert response.headers["cache-control"] == "no-cache" and TERMINAL not in response.text
+    # Elle peut charger tous ses fichiers, et aucun autre fichier du terminal n'est ouvert pour autant.
+    files = loaded(response.text) - {"/demo"}
+    assert "/assets/demo-abc.js" in files and files <= serve.PUBLIC | serve.DEMO
+    assert serve.DEMO == {"/demo", "/assets/demo-abc.js"}
+    assert client.get("/assets/demo-abc.js").status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/demo/", "/demo/../index.html", "/demo%2F..%2Findex.html", "/demo.html",
+                                  "/assets/", "/assets/demo-abc.js/../index-abc.js", "/assets/index-abc.js"])
+def test_only_the_demo_is_public(client, path):
+    assert client.get(path).status_code == 401
+    assert client.post("/demo").status_code == 401
+
+
+def test_signed_in_users_can_open_the_demo(client, auth0):
+    sign_in(client, auth0)
+    assert client.get("/demo").status_code == 200
 
 
 def test_signed_in_users_go_straight_to_the_terminal(client, auth0):

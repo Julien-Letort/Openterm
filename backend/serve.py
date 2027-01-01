@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import binascii
 import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -44,7 +45,7 @@ DOMAIN = os.environ.get("OPENTERM_DOMAIN", "").strip().lower()
 # Connexion par compte : les trois valeurs, ou aucune.
 AUTH0 = [os.environ.get(f"AUTH0_{name}", "").strip() for name in ("DOMAIN", "CLIENT_ID", "CLIENT_SECRET")]
 
-# Seuls chemins lisibles sans être connecté, comparés exactement : ne jamais y mettre un préfixe.
+# Seuls chemins lisibles sans être connecté, avec DEMO et HOME, comparés exactement : ne jamais y mettre un préfixe.
 PUBLIC = frozenset({
     "/terms.fr.html", "/terms.en.html", "/terms.es.html", "/terms.css",
     "/confidentialite.html", "/privacy.html", "/privacidad.html", "/legal.css",
@@ -55,6 +56,10 @@ PUBLIC = frozenset({
     *(f"/home-{image}.{lang}.webp" for image in ("terminal", "compare", "options", "curve", "economy")
       for lang in auth.LANGUAGES),
 })
+# La démo, et les seuls fichiers de l'interface qu'elle charge, lus dans sa page : leur nom change à chaque version.
+# Publique avec Auth0 seulement, comme la page d'accueil qui y mène. Elle n'appelle pas l'API, qui reste fermée.
+DEMO_PAGE = (DIST / "demo.html").read_text(encoding="utf-8")
+DEMO = frozenset({"/demo", *re.findall(r'(?:src|href)="(/assets/[\w.-]+)"', DEMO_PAGE)})
 # Page d'accueil dans chaque langue. Publique seulement avec Auth0 : sans comptes, elle n'aurait rien à proposer.
 HOME = {f"/home.{lang}.html": lang for lang in auth.LANGUAGES}
 def home_page(lang: str) -> HTMLResponse:
@@ -101,7 +106,7 @@ class BasicAuth:
 
 
 class Accounts:
-    """Exige un compte personnel pour les mêmes requêtes, page d'accueil exceptée. Lit la session posée par
+    """Exige un compte personnel pour les mêmes requêtes, page d'accueil et démo exceptées. Lit la session posée par
     Auth0.sessions(). Avec `conditions`, exige aussi l'accord aux conditions d'utilisation."""
 
     def __init__(self, app: ASGIApp, auth0: auth.Auth0, conditions: terms.Terms | None = None) -> None:
@@ -111,7 +116,7 @@ class Accounts:
 
     async def refusal(self, scope: Scope, receive: Receive) -> Response | None:
         """Réponse à donner à la place du site ; None si l'accès est permis."""
-        if scope["path"] in PUBLIC and scope["method"] in ("GET", "HEAD"):
+        if scope["path"] in PUBLIC | DEMO and scope["method"] in ("GET", "HEAD"):
             return None
         if scope["path"] in auth.PATHS and scope["method"] == "GET":
             try:
@@ -220,6 +225,11 @@ async def terms_page(request: Request) -> HTMLResponse:
     return HTMLResponse(DOCUMENT.page(lang), headers={"Cache-Control": "no-cache"})
 
 
+async def demo_page(request: Request) -> HTMLResponse:
+    return HTMLResponse(DEMO_PAGE, headers={"Cache-Control": "no-cache"})
+
+
+api.app.add_route("/demo", demo_page)
 for language in auth.LANGUAGES:  # avant l'interface, qui servirait ces fichiers sans leur version
     api.app.add_route(f"/terms.{language}.html", terms_page)
 api.app.mount("/", Interface(directory=DIST, html=True), name="interface")

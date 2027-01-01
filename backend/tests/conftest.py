@@ -20,6 +20,10 @@ for pattern in ("terms.*", "confidentialite.html", "privacy.html", "privacidad.h
     for file in (BACKEND.parent / "frontend" / "public").glob(pattern):
         shutil.copy(file, dist)
 (dist / "assets" / "index-abc.js").write_text("// js", encoding="utf-8")
+# La démo telle que Vite l'écrit : les fichiers qu'elle charge sont dans sa page.
+(dist / "demo.html").write_text((BACKEND.parent / "frontend" / "demo.html").read_text(encoding="utf-8").replace(
+    "/src/demo/main.tsx", "/assets/demo-abc.js"), encoding="utf-8")
+(dist / "assets" / "demo-abc.js").write_text("// js", encoding="utf-8")
 os.environ.update(TERMINAL_DATA="mock", OPENTERM_USER="testeur", OPENTERM_PASSWORD="clé:secrète\n",
                   OPENTERM_DIST=str(dist))
 
