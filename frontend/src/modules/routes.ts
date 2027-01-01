@@ -17,7 +17,8 @@ export interface Route {
   module: ModuleId
   view: ViewId
   /** Titre ouvert : « #portfolio/holdings/nvda », « #markets/chart/NVDA ». « #markets/watchlist/edit » modifie la liste,
-   * et « #tax/summary/isa » ouvre un point à vérifier. */
+   * et « #tax/summary/isa » ouvre un point à vérifier.
+   * Dans Trades : « #trades/ideas/asml », « new », « edit-asml », « closed », et « #trades/orders/fill-vusa ». */
   asset?: string
   /** Opération à ajouter : « #portfolio/add/sell/nvda ». */
   add?: { kind: Kind; asset?: string }
@@ -32,7 +33,7 @@ export type PeriodId = (typeof PERIODS)[PeriodView][number]
 export const periodsOf = (view: ViewId): readonly PeriodId[] => (Object.hasOwn(PERIODS, view) ? PERIODS[view as PeriodView] : [])
 
 /** Vues qui ouvrent un titre. */
-const OPENING: readonly ViewId[] = ['holdings', 'chart', 'watchlist', 'summary']
+const OPENING: readonly ViewId[] = ['holdings', 'chart', 'watchlist', 'summary', 'ideas', 'orders']
 
 export const MODULE_IDS = Object.keys(MODULES) as ModuleId[]
 export const viewsOf = (module: ModuleId): readonly ViewId[] => MODULES[module].views

@@ -440,7 +440,10 @@
   box-shadow: 0 0 0 2px #000;
 }
 .idea-range p {
+  display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
   color: var(--dim);
   font-size: 12px;
 }
@@ -571,6 +574,9 @@
 }
 
 @media (pointer: coarse) {
+  .idea p > a {
+    padding: 12px 0;
+  }
   .action {
     min-height: 44px;
   }

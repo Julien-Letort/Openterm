@@ -61,11 +61,21 @@ export function effect(now: Portfolio, idea: Pick<data.Idea, 'symbol' | 'side' |
 /** Année à déclarer : celle qui se termine dans le mois, sinon la dernière terminée. */
 export const taxYear = (today: string) => Number(today.slice(0, 4)) - (today.slice(5, 7) === '12' ? 0 : 1)
 
-/** `added` : opérations ajoutées par le visiteur, oubliées quand il recharge la page. */
-export function createDemo(now: Date = new Date(), added: Event[] = []) {
+/** Idées et ordres d'exemple, avant ce que le visiteur y change. */
+export function startingTrades(now: Date = new Date()): data.Trading {
+  const days = sessions(lastSession(now))
+  const day = (designDay?: string) => (designDay ? days[rank(designDay)] : null)
+  return {
+    ideas: data.IDEAS.map((idea) => ({ ...idea, closed: day(idea.closed) })),
+    orders: data.ORDERS.map((order) => ({ ...order, placed: day(order.placed), done: day(order.done),
+      fills: order.fills.map((f) => ({ ...f, day: day(f.day)!, event: f.event ? moved({ id: f.event }, days).id : null })) })),
+  }
+}
+
+/** `added` et `trading` : ce que le visiteur a ajouté ou changé, oublié quand il recharge la page. */
+export function createDemo(now: Date = new Date(), added: Event[] = [], trading: data.Trading = startingTrades(now)) {
   const days = sessions(lastSession(now))
   const today = days.at(-1)!
-  const day = (designDay: string) => days[rank(designDay)]
   const original = readLedger(days)
   const ledger: Ledger = withAdded(original, added, data.MORE)
   const whole = portfolio(ledger, days)
@@ -75,19 +85,24 @@ export function createDemo(now: Date = new Date(), added: Event[] = []) {
   /** Euros pour une unité, à la date d'une opération, et si ce taux a dû être saisi à la main. */
   const rateOf = (e: Event, currency: string) => rates(currency)[upTo(days, e.when.slice(0, 10))]
 
-  const orders = data.ORDERS.map((order) => {
-    const filled = order.fills.reduce((sum, fill) => sum + fill.quantity, 0)
+  const orders = trading.orders.map((order) => {
+    const filled = Number(order.fills.reduce((sum, fill) => sum + fill.quantity, 0).toFixed(8))
     const price = last(order.symbol)
     const open = order.status === 'waiting' || order.status === 'partly_filled'
     return {
       ...order, currency: data.SECURITIES[order.symbol].currency!, filled,
-      placed: order.placed ? day(order.placed) : null, done: order.done ? day(order.done) : null,
       averagePrice: filled ? order.fills.reduce((sum, fill) => sum + fill.quantity * fill.price, 0) / filled : null,
       /** Pour un ordre à suivre : écart entre le cours et la limite, en % du cours. */
-      price: open ? price : null, distancePct: open ? (Math.abs(order.limit - price) / price) * 100 : null,
-      fills: order.fills.map((fill) => ({ ...fill, day: day(fill.day), event: fill.event ? event(fill.event) : null })),
+      price: open ? price : null, distancePct: open && order.limit !== null ? (Math.abs(order.limit - price) / price) * 100 : null,
     }
   })
+  /** Gain d'une vente : connu si elle est la seule du titre. */
+  const realisedBy = (order: (typeof orders)[number] | null) => {
+    const asset = [...ledger.instruments, ...data.MORE].find((i) => i.symbol === order?.symbol)?.id
+    const sales = ledger.events.filter((e) => e.kind === 'sell' && e.movements.some((m) => m.asset === asset))
+    const own = sales.length > 0 && sales.every((e) => order!.fills.some((f) => f.event === e.id))
+    return own ? whole.results.find((r) => r.asset === asset)!.realised : null
+  }
 
   return {
     /** À afficher sur chaque écran : « Données d'exemple ». */
@@ -184,17 +199,25 @@ export function createDemo(now: Date = new Date(), added: Event[] = []) {
     },
 
     trades: async () => {
-      const ideas = data.IDEAS.map((idea) => {
+      const ideas = trading.ideas.map((idea) => {
         const price = last(idea.symbol)
-        return { ...idea, currency: data.SECURITIES[idea.symbol].currency!, price, closed: idea.closed ? day(idea.closed) : null,
-          sinceEntryPct: idea.status === 'in_progress' ? (price / idea.entry - 1) * 100 : null,
+        // Un ordre annulé sans exécution laisse l'idée en attente.
+        const order = orders.find((o) => o.idea === idea.id && (o.status !== 'cancelled' || o.filled)) ?? null
+        const over = idea.status === 'waiting' && order && order.status !== 'waiting' && order.status !== 'partly_filled' && order.filled
+        const status = !over ? idea.status : idea.side === 'sell' ? 'filled' as const : 'in_progress' as const
+        const entry = (over && order!.averagePrice) || idea.entry
+        return { ...idea, status, closed: over && idea.side === 'sell' ? order!.done : idea.closed,
+          currency: data.SECURITIES[idea.symbol].currency!, price,
+          sinceEntryPct: status === 'in_progress' ? (price / entry - 1) * 100 : null,
           /** Une idée déjà exécutée ne change plus rien : ses titres sont dans le portefeuille. */
-          effect: idea.status === 'waiting' ? effect(whole, idea) : null,
-          order: orders.find((o) => o.id === idea.id) ?? null,
-          realised: idea.status === 'filled' ? whole.results.find((r) => r.asset === idea.id.split('-')[0])!.realised : null }
+          effect: status === 'waiting' && !order?.filled ? effect(whole, idea) : null,
+          order, realised: status === 'filled' ? realisedBy(order) : null }
       })
       return { open: ideas.filter((i) => !i.closed), closed: ideas.filter((i) => i.closed), orders }
     },
+
+    /** Ce qu'une idée changerait. Répond tout de suite : il sert à chaque frappe. */
+    effectOf: (idea: Parameters<typeof effect>[1]) => effect(whole, idea),
 
     strategies: async () => data.STRATEGIES.map((strategy) => ({
       ...strategy,

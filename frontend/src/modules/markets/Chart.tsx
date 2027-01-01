@@ -66,6 +66,9 @@ export function Chart({ history, held, period, onPeriod, watching, phone }: Char
             <span aria-hidden="true">{watched ? '★' : '☆'}</span>&nbsp;{t('markets.in_watchlist')}
           </button>
         )}
+        {watching.known.some((k) => k.symbol === symbol) && (
+          <a className="action" href={href({ module: 'trades', view: 'ideas', asset: `new-${symbol}` })}>+ {t('trades.new_idea')}</a>
+        )}
         <Periods all={PERIODS.chart} value={period} onChange={onPeriod} />
       </div>
       {!phone && held && <Position held={held} phone={false} />}
