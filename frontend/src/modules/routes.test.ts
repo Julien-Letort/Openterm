@@ -12,6 +12,15 @@ it.each([
   ['tax/pnl', 'tax', 'summary'], ['constructor', 'markets', 'overview'],
 ])('adresse « %s » : %s, %s', (hash, module, view) => expect(route(hash)).toEqual({ module, view }))
 
+it('un titre a son adresse, même si son identifiant contient un signe réservé', () => {
+  for (const asset of ['nvda', 'MC.PA', 'a/b %']) {
+    const address = href({ module: 'portfolio', view: 'holdings', asset })
+    expect(route(address.slice(1))).toEqual({ module: 'portfolio', view: 'holdings', asset })
+  }
+  expect(route('portfolio/holdings/%')).toEqual({ module: 'portfolio', view: 'holdings', asset: '%' })
+  expect(route('portfolio/pnl/nvda')).toEqual({ module: 'portfolio', view: 'pnl' })
+})
+
 const ACCOUNTS = [{ id: 'pea', name: 'PEA' }, { id: 'kraken', name: 'Kraken' }]
 it.each([
   ['port', '#portfolio', undefined], [' PORT  pnl ', '#portfolio/pnl', undefined], ['P&L', '#portfolio/pnl', undefined],
@@ -26,6 +35,13 @@ it.each([
 it('une commande choisit aussi la période, si la vue la propose', () => {
   expect(command('risk 3y', ACCOUNTS)!.period).toBe('3Y')
   expect(command('port pnl ytd', ACCOUNTS)!.period).toBe('YTD')
+})
+
+it('« PORT » et un symbole ouvre un titre détenu ; un compte du même nom passe avant', () => {
+  const held = [{ asset: 'mc', symbol: 'MC.PA' }, { asset: 'pea', symbol: 'PEA' }]
+  expect(href(command('port mc.pa', ACCOUNTS, held)!.route)).toBe('#portfolio/holdings/mc')
+  expect(command('port pea', ACCOUNTS, held)).toMatchObject({ account: 'pea' })
+  expect(command('port nvda', ACCOUNTS, held)).toBeNull()
 })
 
 it.each(['AAPL', 'PORT XYZ', 'RISK YTD', 'TAX 1Y', 'constructor', ''])('commande inconnue « %s »', (input) => {

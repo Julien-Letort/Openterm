@@ -613,14 +613,14 @@ These tests need a local Firestore, as CI does; without it they are skipped:
 
 The demo (#75) will show the four modules to anyone, with example data. It is at `/demo.html`, a page separate from the
 terminal. For now nothing links to it, and it requires an account like the terminal. The three views of Portfolio are
-there, without adding or importing transactions; the other modules say that they are coming soon.
+there, and a security opens from Holdings; adding or importing transactions, and the other modules, come later.
 
 - `frontend/src/modules/` holds what the real modules will use too, and receives its data from outside: the modules, their
-  views, addresses (`#portfolio/pnl`) and commands (`PORT PNL`) in `routes.ts`, the bar of modules (at the top on a
+  views, addresses (`#portfolio/pnl`, `#portfolio/holdings/nvda`) and commands (`PORT PNL`, `PORT NVDA`) in `routes.ts`, the bar of modules (at the top on a
   computer, at the bottom on a phone), the choice of account and display currency.
-- `frontend/src/modules/portfolio/` holds the views of Portfolio: holdings, P&L and risk. Amounts arrive in euros and totals are
+- `frontend/src/modules/portfolio/` holds the views of Portfolio: holdings, one holding, P&L and risk. Amounts arrive in euros and totals are
   shown in the display currency; prices keep their own, and percentages are always calculated in euros. A security without
-  a price is left out of the totals, and each view says so.
+  a price is left out of the totals, and each view says so. Transactions show their amount in euros at the rate of their date.
 - `frontend/src/demo/DemoApp.tsx` puts them around the example data, with the "Example data" banner and the window that
   says what an account opens today. What a visitor chooses is forgotten when the page is reloaded.
 
