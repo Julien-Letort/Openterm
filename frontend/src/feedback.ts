@@ -1,14 +1,14 @@
 /**
- * Avis des visiteurs, avec capture d'écran annotée : Ybug, un service extérieur (#76). À l'essai sur les aperçus
- * seulement. Rien n'est demandé à Ybug avant d'ouvrir l'avis.
+ * Avis des visiteurs, avec capture d'écran annotée : Ybug, un service extérieur (#76). Dans la démo
+ * seulement : le portefeuille y est inventé. Rien n'est demandé à Ybug avant d'ouvrir l'avis.
  */
 import type { Lang } from './i18n'
 
 const PROJECT = 'xqt9nkdtv4q0aq8cw264' // visible dans la page : ce n'est pas un secret
 const SCRIPT = `https://widget.ybug.io/button/${PROJECT}.js`
 
-/** Les aperçus des pull requests, et un poste de développement. Jamais la production. */
-export const onTrial = (host: string) => host === 'localhost' || /^openterm-pr-\d+-[a-z0-9-]+(\.[a-z0-9-]+)?\.run\.app$/.test(host)
+/** Le site, les aperçus des pull requests, et un poste de développement : pas une copie du site, dont les avis nous arriveraient. */
+export const takesFeedback = (host: string) => host === 'tradingdata.fr' || host === 'localhost' || /^openterm-pr-\d+-[a-z0-9-]+(\.[a-z0-9-]+)?\.run\.app$/.test(host)
 
 interface Ybug { open: (step?: string) => void; destroy: () => void }
 declare global {
