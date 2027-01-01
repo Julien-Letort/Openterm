@@ -28,6 +28,7 @@ export function Holdings({ portfolio, performance, accounts, unit, period, onPer
   const { positions, value, dayChange, dayPct, leftOut, unrealised, breakdown } = portfolio
   const way = tone(dayChange)
   const add = <a className="action main" href={href({ ...route('portfolio'), add: { kind: 'buy' } })}>+ {t('add.button')}</a>
+  const addAccount = <a className="action" href={href({ ...route('portfolio'), screen: 'account' })}>+ {t('new_account.button')}</a>
   const head = (
     <Headline title={t(leftOut.length ? 'portfolio.value_incomplete' : 'portfolio.value')} value={amount(value, unit)} unit={unit}>
       <span className={way}>{signed(dayChange / unit.rate)}</span> {t('portfolio.today')} <span className={way}>{pct(dayPct)}</span>
@@ -67,13 +68,14 @@ export function Holdings({ portfolio, performance, accounts, unit, period, onPer
           </ul>
         </section>
         {add}
+        {addAccount}
       </>
     )
   }
 
   return (
     <>
-      <div className="with-actions">{head}{add}</div>
+      <div className="with-actions">{head}<span className="add-actions">{addAccount}{add}</span></div>
       <LeftOut symbols={leftOut} text="portfolio.left_out_total">
         {positions.filter((p, i) => p.value === null && positions.findIndex((o) => o.asset === p.asset) === i).map((p) => (
           <a key={p.asset} className="action" href={priceLink(p.asset)}>{t('price.enter')}{leftOut.length > 1 && ` · ${p.symbol}`}</a>

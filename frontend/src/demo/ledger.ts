@@ -21,8 +21,16 @@ export interface Event {
   /** Échange de cryptos : sa valeur en euros. */
   value?: number
 }
+export interface Account {
+  id: string
+  name: string
+  broker: string | null
+  type: string
+  country: string
+  currency: string
+}
 export interface Ledger {
-  accounts: typeof file.accounts
+  accounts: Account[]
   instruments: typeof file.instruments
   events: Event[]
   /** Prix saisis par le visiteur pour des titres que rien ne cote, par actif. */

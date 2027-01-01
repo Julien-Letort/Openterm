@@ -48,6 +48,13 @@ it('un symbole, seul ou avec GP et une période, ouvre son graphique', () => {
   expect(route('markets/news/x')).toEqual({ module: 'markets', view: 'news' })
 })
 
+it('un prix à saisir et un compte à ajouter ont leur adresse', () => {
+  expect(route('portfolio/price/alneo')).toEqual({ module: 'portfolio', view: 'holdings', price: 'alneo' })
+  expect(href(route('portfolio/price/alneo'))).toBe('#portfolio/price/alneo')
+  expect(href(route('portfolio/account'))).toBe('#portfolio/account')
+  expect(route('portfolio/price')).toEqual(route('portfolio'))
+})
+
 it('une opération à ajouter a son adresse et sa commande', () => {
   const known = [{ asset: 'mc', symbol: 'MC.PA' }]
   const asked = (input: string) => { const found = command(input, ACCOUNTS, [], known); return found && href(found.route) }

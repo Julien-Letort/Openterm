@@ -10,6 +10,7 @@ import { onTrial, openFeedback } from '../feedback'
 import { usePage, usePolling } from '../hooks'
 import { label, t, useLang } from '../i18n'
 import { PHONE, useMedia } from '../media'
+import { AddAccount } from '../modules/portfolio/AddAccount'
 import { AddTransaction } from '../modules/portfolio/AddTransaction'
 import type { Entry } from '../modules/portfolio/transaction'
 import { ModuleNav, ViewNav } from '../modules/Navigation'
@@ -19,7 +20,7 @@ import { ScopeMenu } from '../modules/ScopeMenu'
 import type { TaxState } from '../modules/tax/Tax'
 import { createDemo, startingTrades } from './backend'
 import { STRATEGIES, WATCHLIST, type Ticker, type Trading } from './data'
-import type { EnteredPrice, Event } from './ledger'
+import type { Account, EnteredPrice, Event } from './ledger'
 import { DemoHolding } from './DemoHolding'
 import { DemoMarkets } from './DemoMarkets'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
@@ -43,7 +44,8 @@ export function DemoApp() {
   const [trading, setTrading] = useState<Trading>(() => startingTrades(now))
   const [strategies, setStrategies] = useState(STRATEGIES)
   const [prices, setPrices] = useState<Record<string, EnteredPrice>>({})
-  const demo = useMemo(() => createDemo(now, added, trading, { prices }), [now, added, trading, prices])
+  const [newAccounts, setNewAccounts] = useState<Account[]>([])
+  const demo = useMemo(() => createDemo(now, added, trading, { prices, accounts: newAccounts }), [now, added, trading, prices, newAccounts])
   const book = useMemo(() => demo.book(), [demo])
   const [saved, setSaved] = useState<{ text: string; at: string } | null>(null)
   const [scope, setScope] = useState<Scope>({ account: null, currency: 'EUR' })
@@ -60,7 +62,7 @@ export function DemoApp() {
   const informed = useRef(false)
   const main = useRef<HTMLElement>(null)
 
-  const { data: accounts } = usePolling(() => demo.accounts(), 0, [])
+  const { accounts } = book
   const { data: all } = usePolling(() => demo.holdings(), 0, [demo])
 
   const title = t(moduleName(current.module))
@@ -91,7 +93,7 @@ export function DemoApp() {
   const run = (input: string) => {
     if (FEEDBACK && input.trim().toUpperCase() === 'FB') return giveFeedback()
     const held = (all?.positions ?? []).filter((p) => p.type !== 'cash')
-    const found = command(input, accounts ?? [], held, book.securities)
+    const found = command(input, accounts, held, book.securities)
     setMessage(found ? null : { text: t('demo.unknown_command', { command: input.trim() }), error: true })
     if (!found) return
     if (found.account) setScope((s) => ({ ...s, account: found.account! }))
@@ -148,7 +150,7 @@ export function DemoApp() {
 
       <main ref={main}>
         <ViewNav current={current} phone={phone}>
-          {current.module === 'portfolio' && <ScopeMenu scope={scope} accounts={accounts ?? []} onChange={setScope} />}
+          {current.module === 'portfolio' && <ScopeMenu scope={scope} accounts={accounts} onChange={setScope} />}
         </ViewNav>
         {current.module === 'markets' ? (
           <div className="portfolio markets">
@@ -164,15 +166,22 @@ export function DemoApp() {
             {current.add ? (
               <AddTransaction key={address} initial={current.add} account={scope.account} phone={phone}
                 book={{ ...names, splitNote: t('demo.split_note') }} onSave={(entry, then, text) => { record([entry]); confirm(then, text) }} />
+            ) : current.screen === 'account' ? (
+              <AddAccount names={accounts.map((a) => a.name)} currencies={book.currencies} phone={phone} onSave={(account) => {
+                const id = `account-${newAccounts.length + 1}`
+                setNewAccounts([...newAccounts, { ...account, id }])
+                setScope({ ...scope, account: id })
+                confirm(route('portfolio'), t('new_account.saved', { name: account.name }))
+              }} />
             ) : current.price ? (
               <DemoPrice key={address} demo={demo} asset={current.price} phone={phone} onSave={(price) => {
                 setPrices({ ...prices, [current.price!]: price })
                 confirm({ module: 'portfolio', view: 'holdings', asset: current.price }, t('price.saved'))
               }} />
             ) : current.asset ? (
-              <DemoHolding demo={demo} asset={current.asset} scope={scope} accounts={accounts ?? []} phone={phone} />
+              <DemoHolding demo={demo} asset={current.asset} scope={scope} accounts={accounts} phone={phone} />
             ) : (
-              <DemoPortfolio demo={demo} view={current.view} scope={scope} accounts={accounts ?? []} periods={periods}
+              <DemoPortfolio demo={demo} view={current.view} scope={scope} accounts={accounts} periods={periods}
                 onPeriods={setPeriods} phone={phone} />
             )}
           </div>
