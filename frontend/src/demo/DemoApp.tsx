@@ -17,10 +17,13 @@ import { command, href, moduleName, route, viewName, type Route } from '../modul
 import type { Scope } from '../modules/scope'
 import { ScopeMenu } from '../modules/ScopeMenu'
 import { createDemo } from './backend'
+import { WATCHLIST, type Ticker } from './data'
 import type { Event } from './ledger'
 import { DemoHolding } from './DemoHolding'
+import { DemoMarkets } from './DemoMarkets'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
 import { FeedbackNotice } from './FeedbackNotice'
+import { isSymbol } from './prices'
 import { SignUp } from './SignUp'
 
 const LEAVE = '/'
@@ -36,7 +39,12 @@ export function DemoApp() {
   const book = useMemo(() => demo.book(), [demo])
   const [saved, setSaved] = useState<{ text: string; at: string } | null>(null)
   const [scope, setScope] = useState<Scope>({ account: null, currency: 'EUR' })
-  const [periods, setPeriods] = useState<Periods>({ holdings: '1Y', pnl: '1Y', risk: '1Y' })
+  const [periods, setPeriods] = useState<Periods>({ chart: '1Y', holdings: '1Y', pnl: '1Y', risk: '1Y' })
+  const [watched, setWatched] = useState<string[]>(WATCHLIST)
+  // Le titre choisi reste affiché quand on passe d'une vue de Marchés à l'autre.
+  const [symbol, setSymbol] = useState<Ticker>('AAPL')
+  const asked = current.view === 'chart' ? current.asset : undefined
+  if (asked && asked !== symbol && isSymbol(asked)) setSymbol(asked)
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const signUp = useRef<HTMLDialogElement>(null)
   const notice = useRef<HTMLDialogElement>(null)
@@ -80,7 +88,7 @@ export function DemoApp() {
     if (found.account) setScope((s) => ({ ...s, account: found.account! }))
     // Un titre demandé s'ouvre même si le compte affiché ne le contient pas.
     const { asset } = found.route
-    if (asset) setScope((s) => (held.some((p) => p.asset === asset && p.account === s.account) ? s : { ...s, account: null }))
+    if (asset && found.route.module === 'portfolio') setScope((s) => (held.some((p) => p.asset === asset && p.account === s.account) ? s : { ...s, account: null }))
     if (found.period) setPeriods((p) => ({ ...p, [found.route.view]: found.period }))
     location.hash = href(found.route)
   }
@@ -126,7 +134,14 @@ export function DemoApp() {
         <ViewNav current={current} phone={phone}>
           {current.module === 'portfolio' && <ScopeMenu scope={scope} accounts={accounts ?? []} onChange={setScope} />}
         </ViewNav>
-        {current.module === 'portfolio' ? (
+        {current.module === 'markets' ? (
+          <div className="portfolio markets">
+            <h1 className="sr-only">{phone ? `${title} · ${view}` : title}</h1>
+            <DemoMarkets demo={demo} view={current.view} symbol={symbol} editing={current.view === 'watchlist' && current.asset === 'edit'}
+              period={periods.chart} onPeriod={(chart) => setPeriods({ ...periods, chart })} currency={scope.currency} phone={phone}
+              watching={{ symbols: watched, known: book.securities.filter((s) => isSymbol(s.symbol)), onChange: setWatched }} />
+          </div>
+        ) : current.module === 'portfolio' ? (
           <div className="portfolio">
             <h1 className="sr-only">{`${title} · ${view}`}</h1>
             <p ref={savedNote} role="status" className="saved-note">{saved?.at === address && <>✓ {saved.text} {t('demo.kept')}</>}</p>
@@ -142,7 +157,7 @@ export function DemoApp() {
           </div>
         ) : (
           <div className="demo-view">
-            <h1>{current.module === 'tax' || !phone && current.module === 'markets' ? title : `${title} · ${view}`}</h1>
+            <h1>{current.module === 'tax' ? title : `${title} · ${view}`}</h1>
             <p className="demo-soon">{t('demo.soon')}</p>
           </div>
         )}

@@ -16,7 +16,7 @@ export type ViewId = (typeof MODULES)[ModuleId]['views'][number]
 export interface Route {
   module: ModuleId
   view: ViewId
-  /** Titre ouvert depuis les positions : « #portfolio/holdings/nvda ». */
+  /** Titre ouvert : « #portfolio/holdings/nvda », « #markets/chart/NVDA ». « #markets/watchlist/edit » modifie la liste. */
   asset?: string
   /** Opération à ajouter : « #portfolio/add/sell/nvda ». */
   add?: { kind: Kind; asset?: string }
@@ -24,11 +24,14 @@ export interface Route {
 
 /** Périodes proposées par les vues qui en ont. */
 export const PERIODS = {
-  holdings: ['YTD', '1Y', 'ALL'], pnl: ['1M', 'YTD', '1Y', 'ALL'], risk: ['6M', '1Y', '3Y'],
+  chart: ['1M', '6M', '1Y', '5Y'], holdings: ['YTD', '1Y', 'ALL'], pnl: ['1M', 'YTD', '1Y', 'ALL'], risk: ['6M', '1Y', '3Y'],
 } as const
 export type PeriodView = keyof typeof PERIODS
 export type PeriodId = (typeof PERIODS)[PeriodView][number]
 export const periodsOf = (view: ViewId): readonly PeriodId[] => (Object.hasOwn(PERIODS, view) ? PERIODS[view as PeriodView] : [])
+
+/** Vues qui ouvrent un titre. */
+const OPENING: readonly ViewId[] = ['holdings', 'chart', 'watchlist']
 
 export const MODULE_IDS = Object.keys(MODULES) as ModuleId[]
 export const viewsOf = (module: ModuleId): readonly ViewId[] => MODULES[module].views
@@ -50,7 +53,7 @@ export function route(hash: string): Route {
     return { module, view: 'holdings', add: { kind: KINDS.find((k) => k === asset) ?? 'buy', ...(of ? { asset: decoded(of) } : {}) } }
   }
   const view = viewsOf(module).find((v) => v === name) ?? viewsOf(module)[0]
-  return asset && name === 'holdings' && view === name ? { module, view, asset: decoded(asset) } : { module, view }
+  return asset && view === name && OPENING.includes(view) ? { module, view, asset: decoded(asset) } : { module, view }
 }
 
 /** Une adresse tapée à la main peut contenir un « % » isolé. */
@@ -93,7 +96,7 @@ interface Command {
 
 /**
  * Ce que demande une commande ; null si elle n'est pas connue. « PORT PEA » choisit un compte, « PORT NVDA » ouvre un
- * titre détenu, « RISK 3Y » choisit une période, « ADD SELL NVDA » ajoute une opération sur un titre connu.
+ * titre détenu, « NVDA GP 6M » son graphique, « RISK 3Y » choisit une période, « ADD SELL NVDA » ajoute une opération sur un titre connu.
  */
 export function command(input: string, accounts: { id: string; name: string }[],
   held: { asset: string; symbol: string }[] = [], known = held): Command | null {
@@ -109,6 +112,13 @@ export function command(input: string, accounts: { id: string; name: string }[],
     const asset = known.find((k) => k.symbol.toUpperCase() === words[0])?.asset
     if (words.length > (asset && ON_SECURITY.includes(kind) ? 1 : 0)) return null
     return { route: { ...route('portfolio'), add: { kind, asset } } }
+  }
+  // « NVDA », « NVDA GP », « NVDA GP 6M » : comme dans le terminal.
+  const [, ticker, , span] = /^(\S+?)( GP)?(?: (\S+))?$/.exec(text) ?? []
+  const quoted = known.find((k) => k.symbol.toUpperCase() === ticker)
+  if (quoted) {
+    const period = PERIODS.chart.find((p) => p === span)
+    return span && !period ? null : { route: { module: 'markets', view: 'chart', asset: quoted.symbol }, period }
   }
   const [, start, last] = /^(.+) (\S+)$/.exec(text) ?? []
   if (!start || !Object.hasOwn(COMMANDS, start)) return null

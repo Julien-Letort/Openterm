@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { label } from '../i18n'
+import type { ChartPeriod } from '../modules/markets/Chart'
 import { Holdings, type HoldingsPeriod } from '../modules/portfolio/Holdings'
 import { Pnl, type PnlPeriod } from '../modules/portfolio/Pnl'
 import { Risk, type RiskPeriod } from '../modules/portfolio/Risk'
@@ -8,6 +9,7 @@ import type { Scope } from '../modules/scope'
 import type { Demo } from './backend'
 
 export interface Periods {
+  chart: ChartPeriod
   holdings: HoldingsPeriod
   pnl: PnlPeriod
   risk: RiskPeriod
