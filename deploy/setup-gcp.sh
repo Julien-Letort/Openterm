@@ -80,6 +80,25 @@ else
   fi
 fi
 
+# Optional, and never for previews: code from a pull request could write to anyone in the name of the site.
+RESEND="resend-api-key"
+resend=false
+if [ "$WORKFLOW" = deploy.yml ]; then
+  step "Optional secret: $RESEND, so that the app can send email"
+  if [ -n "$(gc secrets versions list "$RESEND" --filter=state=ENABLED --format='value(name)' 2>/dev/null || true)" ]; then
+    resend=true
+  else
+    read -rsp "Resend API key, with sending access only (press Enter to skip): " value
+    echo
+    if [ -n "$value" ]; then
+      gc secrets describe "$RESEND" >/dev/null 2>&1 ||
+        retry gc secrets create "$RESEND" --replication-policy=automatic
+      printf %s "$value" | gc secrets versions add "$RESEND" --data-file=-
+      resend=true
+    fi
+  fi
+fi
+
 step "Image repository (keeps the 5 latest images)"
 gc artifacts repositories describe openterm --location "$REGION" >/dev/null 2>&1 ||
   retry gc artifacts repositories create openterm --location "$REGION" --repository-format docker
@@ -114,6 +133,10 @@ if [ "$management" = true ]; then
   retry gc secrets add-iam-policy-binding "$MANAGEMENT" \
     --role roles/secretmanager.secretAccessor --member "serviceAccount:$APP"
 fi
+if [ "$resend" = true ]; then
+  retry gc secrets add-iam-policy-binding "$RESEND" \
+    --role roles/secretmanager.secretAccessor --member "serviceAccount:$APP"
+fi
 retry gc projects add-iam-policy-binding "$PROJECT" \
   --role roles/datastore.user --member "serviceAccount:$APP" --condition=None
 retry gc artifacts repositories add-iam-policy-binding openterm --location "$REGION" \
@@ -146,4 +169,8 @@ DONE
 if [ "$management" = true ]; then
   echo
   echo "To turn on account management, set AUTH0_MANAGEMENT_CLIENT_ID in the same file."
+fi
+if [ "$resend" = true ]; then
+  echo
+  echo "To let the app send email, set EMAIL_FROM in the same file."
 fi

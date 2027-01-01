@@ -77,6 +77,12 @@
             <td>Hasta la eliminación de la cuenta</td>
           </tr>
           <tr>
+            <td>Si cambia de correo electrónico: la nueva dirección y un código que se le envía, y después un mensaje a la antigua</td>
+            <td>Comprobar que la nueva dirección es suya, avisarle del cambio</td>
+            <td>Ejecución del contrato: las condiciones de uso (art. 6.1.b) para el código, interés legítimo en proteger las cuentas (art. 6.1.f) para el mensaje a la antigua dirección</td>
+            <td>La solicitud es válida durante 15 minutos. Resend conserva los mensajes enviados 30 días</td>
+          </tr>
+          <tr>
             <td>Rastro de una cuenta eliminada: huella de su identificador, fecha de la eliminación</td>
             <td>Impedir que una sesión abierta en otro dispositivo vuelva a crear datos</td>
             <td>Interés legítimo en que la eliminación sea efectiva (art. 6.1.f)</td>
@@ -165,7 +171,7 @@
     <p>
       Una cookie, <code>__Host-session</code>, mantiene su sesión iniciada. Contiene su dirección de correo, su
       nombre si se facilita, la dirección de su foto de perfil de Google si inicia sesión con Google, el
-      identificador de su cuenta, la versión de las condiciones aceptada, la hora en que se identificó y el idioma elegido para iniciar sesión, y caduca a los 7 días o al cerrar sesión. La página de inicio de sesión de Auth0 instala sus propias cookies, necesarias para iniciar sesión y para su seguridad. Si elige Google,
+      identificador de su cuenta, la versión de las condiciones aceptada, la hora en que se identificó y el idioma elegido para iniciar sesión, y caduca a los 7 días o al cerrar sesión. Mientras cambia de correo electrónico, también contiene el nuevo. La página de inicio de sesión de Auth0 instala sus propias cookies, necesarias para iniciar sesión y para su seguridad. Si elige Google,
       su página de inicio de sesión también instala las suyas.
     </p>
     <p>La demo funciona sin cookies y solo guarda <code>openterm.lang</code>, si elige un idioma en ella.</p>
@@ -185,6 +191,7 @@
         Ybug s.r.o. (República Checa), encargado del tratamiento que recibe las opiniones enviadas desde la demo. Su navegador solo lo
         contacta si abre el formulario de opinión: Ybug recibe entonces su dirección IP y la dirección de la página, aunque no envíe nada.
       </li>
+      <li>Resend (Plus Five Five, Inc.), encargado del tratamiento que envía los mensajes sobre un cambio de correo electrónico. Recibe la dirección y el mensaje.</li>
       <li>Nuestro proveedor de correo electrónico, para los mensajes que nos envía y los avisos que nos informan de una opinión.</li>
     </ul>
     <p>
@@ -212,13 +219,17 @@
       href="https://ybug.io/privacy-policy" rel="noreferrer">su política de privacidad</a> (en inglés).
     </p>
     <p>
+      Los mensajes sobre un cambio de correo electrónico los envía Resend, que los conserva en Estados Unidos. Resend ampara estas
+      transferencias con su certificación en el Marco de Privacidad de Datos UE-EE. UU. y con las cláusulas contractuales tipo.
+    </p>
+    <p>
       Artware Solutions LLC está establecida en Estados Unidos y puede consultar los datos descritos aquí desde
       ese país.
     </p>
 
     <h2>6. Sus derechos</h2>
     <p>
-      Su perfil permite cambiar la contraseña y, cuando se ofrezca esa opción, el nombre.
+      Su perfil permite cambiar la contraseña y, cuando se ofrezcan estas opciones, el nombre y el correo electrónico.
       En una cuenta de Google, estos cambios se hacen en Google.
     </p>
     <p>

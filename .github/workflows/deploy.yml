@@ -25,6 +25,8 @@ env:
   # Optional, to change or delete one's account: a separate Auth0 application, see "Account management" in the README. Empty: not offered.
   AUTH0_MANAGEMENT_DOMAIN: tradingdatafr.eu.auth0.com  # the tenant's own address, not the custom domain
   AUTH0_MANAGEMENT_CLIENT_ID: VjPQHt4qrEzA3i0CLHtaan08p4pdaXJ8  # not a secret, but auth0-management-secret must exist (deploy/setup-gcp.sh)
+  # Optional, to change one's email address: see "Sending email" in the README. Empty: not offered.
+  EMAIL_FROM: ""  # such as noreply@tradingdata.fr, once Resend has verified the domain and the secret resend-api-key exists
 
 jobs:
   checks:
@@ -73,10 +75,13 @@ jobs:
           if [ -n "$AUTH0_MANAGEMENT_CLIENT_ID" ]; then
             secrets="$secrets,AUTH0_MANAGEMENT_CLIENT_SECRET=auth0-management-secret:latest"
           fi
+          if [ -n "$EMAIL_FROM" ]; then
+            secrets="$secrets,RESEND_API_KEY=resend-api-key:latest"
+          fi
           gcloud run deploy openterm --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
             --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
             --set-secrets "$secrets" \
-            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID,FIRESTORE_PROJECT=$PROJECT,AUTH0_MANAGEMENT_DOMAIN=$AUTH0_MANAGEMENT_DOMAIN,AUTH0_MANAGEMENT_CLIENT_ID=$AUTH0_MANAGEMENT_CLIENT_ID" \
+            --update-env-vars "OPENTERM_DOMAIN=$DOMAIN,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID,FIRESTORE_PROJECT=$PROJECT,AUTH0_MANAGEMENT_DOMAIN=$AUTH0_MANAGEMENT_DOMAIN,AUTH0_MANAGEMENT_CLIENT_ID=$AUTH0_MANAGEMENT_CLIENT_ID,EMAIL_FROM=$EMAIL_FROM" \
             --no-invoker-iam-check --max-instances 1 --memory 1Gi
 
       - name: Check the sign-in

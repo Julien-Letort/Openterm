@@ -60,7 +60,7 @@ def test_no_translation_is_left_without_a_code():
 def test_every_error_code_used_is_declared():
     used = set()
     for file in BACKEND.glob("*.py"):
-        used |= set(re.findall(r'(?:DataError\(|detail\(|http_error\(\d+, )"(\w+)"', file.read_text(encoding="utf-8")))
+        used |= set(re.findall(r'(?:DataError\(|Refused\(|detail\(|http_error\(\d+, )"(\w+)"', file.read_text(encoding="utf-8")))
     assert used | ledger_api.CODES == errors.CODES
 
 

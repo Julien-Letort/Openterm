@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, type Account } from '../api'
 import { errorText } from '../errors'
 import { t } from '../i18n'
+import { EmailChange } from './EmailChange'
 
 interface Props {
   user: Account
@@ -11,12 +12,14 @@ interface Props {
 /** Nom, adresse et mot de passe. Auth0 envoie le lien : aucun mot de passe ne passe par ici. */
 export function AccountDetails({ user, onEdited }: Props) {
   const [name, setName] = useState<string | null>(null) // null : pas en cours de modification
+  const [changingEmail, setChangingEmail] = useState(!!user.email_pending) // page rechargée avant d'avoir saisi le code
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState('')
   const [error, setError] = useState<Error | null>(null)
 
   const edit = (value: string | null) => {
     setName(value)
+    setChangingEmail(false)
     setDone('')
     setError(null)
   }
@@ -56,7 +59,18 @@ export function AccountDetails({ user, onEdited }: Props) {
           </>
         )}
         <dt>{t('account.email')}</dt>
-        <dd>{user.email}</dd>
+        <dd>
+          {user.email}{' '}
+          {user.email_editable && !changingEmail && (
+            <button className="link-btn" disabled={busy} aria-label={t('account.change_email')}
+              onClick={() => {
+                edit(null)
+                setChangingEmail(true)
+              }}>
+              {t('account.change')}
+            </button>
+          )}
+        </dd>
         {user.password && (
           <>
             <dt>{t('account.password')}</dt>
@@ -66,6 +80,13 @@ export function AccountDetails({ user, onEdited }: Props) {
       </dl>
       {user.password && <p className="dim">{t('account.password_effect')}</p>}
       {user.password === false && <p className="dim">{t('account.by_google')}</p>}
+      {changingEmail && (
+        <EmailChange user={user} onEdited={onEdited} onCancel={() => setChangingEmail(false)}
+          onDone={() => {
+            setChangingEmail(false)
+            setDone(t('account.email_changed'))
+          }} />
+      )}
       {name !== null && (
         <form
           className="page-form"
