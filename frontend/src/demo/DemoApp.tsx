@@ -18,11 +18,12 @@ import type { Scope } from '../modules/scope'
 import { ScopeMenu } from '../modules/ScopeMenu'
 import type { TaxState } from '../modules/tax/Tax'
 import { createDemo, startingTrades } from './backend'
-import { WATCHLIST, type Ticker, type Trading } from './data'
+import { STRATEGIES, WATCHLIST, type Ticker, type Trading } from './data'
 import type { Event } from './ledger'
 import { DemoHolding } from './DemoHolding'
 import { DemoMarkets } from './DemoMarkets'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
+import { DemoStrategies } from './DemoStrategies'
 import { DemoTrades } from './DemoTrades'
 import { DemoTax } from './DemoTax'
 import { FeedbackNotice } from './FeedbackNotice'
@@ -39,6 +40,7 @@ export function DemoApp() {
   const [now] = useState(() => new Date())
   const [added, setAdded] = useState<Event[]>([])
   const [trading, setTrading] = useState<Trading>(() => startingTrades(now))
+  const [strategies, setStrategies] = useState(STRATEGIES)
   const demo = useMemo(() => createDemo(now, added, trading), [now, added, trading])
   const book = useMemo(() => demo.book(), [demo])
   const [saved, setSaved] = useState<{ text: string; at: string } | null>(null)
@@ -172,17 +174,17 @@ export function DemoApp() {
             <h1 className="sr-only">{title}</h1>
             <DemoTax demo={demo} state={tax} onChange={setTax} open={current.asset} phone={phone} />
           </div>
-        ) : current.view !== 'strategies' ? (
+        ) : (
           <div className="portfolio trades">
             <h1 className="sr-only">{`${title} · ${view}`}</h1>
             {note}
-            <DemoTrades demo={demo} book={names} view={current.view} open={current.asset} trading={trading} phone={phone}
-              onChange={(next) => setTrading(next as Trading)} onRecord={record} onDone={confirm} />
-          </div>
-        ) : (
-          <div className="demo-view">
-            <h1>{`${title} · ${view}`}</h1>
-            <p className="demo-soon">{t('demo.soon')}</p>
+            {current.view === 'strategies' ? (
+              <DemoStrategies demo={demo} strategies={strategies} open={current.asset} phone={phone}
+                securities={names.securities.filter((s) => isSymbol(s.symbol))} onChange={setStrategies} onDone={confirm} />
+            ) : (
+              <DemoTrades demo={demo} book={names} view={current.view} open={current.asset} trading={trading} phone={phone}
+                onChange={(next) => setTrading(next as Trading)} onRecord={record} onDone={confirm} />
+            )}
           </div>
         )}
         <footer>

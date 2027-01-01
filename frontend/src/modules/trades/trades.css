@@ -127,3 +127,47 @@
   grid-auto-flow: column;
   grid-template-columns: none;
 }
+
+.strategy-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+}
+@media (max-width: 1000px) {
+  .strategy-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.strategy-grid form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.strategy-grid li.current {
+  background: #14100a;
+}
+.strategy-grid li.current .list-row > :first-child {
+  font-weight: 700;
+}
+.trades .pick {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--text);
+  background: #0c0c0c;
+  border: 1px solid #555;
+  font: inherit;
+}
+.rules {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rules legend {
+  padding: 0;
+  color: var(--amber-dim);
+}
+.rules .tick {
+  border-bottom: 1px solid #222;
+}
+.trades .rule-words dt {
+  white-space: nowrap;
+}

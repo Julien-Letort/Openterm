@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDemo, effect, startingTrades, taxYear } from './backend'
 import { DESIGN_DAY, isSession, lastSession, rank, sessions } from './calendar'
-import { IDEAS, NEWS, RATES, SECURITIES } from './data'
+import { IDEAS, NEWS, RATES, SECURITIES, STRATEGIES } from './data'
 import { currencyOf } from './ledger'
 import file from './ledger.json'
 import { correlation, covariance, falls, performance, portfolio } from './portfolio'
 import { closes, rates } from './prices'
-import { aboveAverage } from './strategy'
+import { test } from './strategy'
 
 const DESIGN = new Date('2026-12-31T20:00:00Z')
 const demo = createDemo(DESIGN)
@@ -262,12 +262,24 @@ describe('les calculs', () => {
   })
 
   it('la stratégie : comparée à la détention, frais compris', () => {
-    const free = aboveAverage('MC.PA', days, 200, 0, 5)
-    const paid = aboveAverage('MC.PA', days, 200, 5, 5)
+    const own = { ...STRATEGIES[0], symbol: 'MC.PA' as const, average: 200, fee: 5, years: 5 as const }
+    const free = test({ ...own, fee: 0 }, days)
+    const paid = test(own, days)
     expect(paid.strategy).toMatchObject({ orders: free.strategy.orders, fees: free.strategy.orders * 5 })
     expect(paid.strategy.pct).toBeLessThan(free.strategy.pct)
     expect(paid.holding).toMatchObject({ orders: 1, investedPct: 100, fees: 5 })
     // Une moyenne d'un seul jour n'est jamais dépassée : aucun ordre.
-    expect(aboveAverage('MC.PA', days, 1, 5, 5).strategy).toEqual({ pct: 0, worstFall: 0, investedPct: 0, orders: 0, fees: 0 })
+    expect(test({ ...own, average: 1 }, days).strategy).toEqual({ pct: 0, worstFall: 0, investedPct: 0, orders: 0, fees: 0 })
+  })
+
+  it('deux moyennes, et un achat chaque mois', () => {
+    const [, cross, monthly] = STRATEGIES
+    // Une moyenne courte d'un jour est le cours : les deux règles se confondent.
+    expect(test({ ...cross, short: 1 }, days)).toEqual(test({ ...cross, rule: 'above_average' }, days))
+    const year = test({ ...monthly, years: 1 }, days)
+    expect(year.strategy).toMatchObject({ orders: 13, fees: 65 })
+    expect(year.strategy.investedPct).toBeGreaterThan(40)
+    expect(year.strategy.investedPct).toBeLessThan(70)
+    expect(year.lines.strategy).toHaveLength(year.days.length)
   })
 })
