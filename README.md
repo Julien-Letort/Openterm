@@ -578,7 +578,7 @@ frontend/src/commands.ts command line parser
 frontend/src/components/ one component per panel (Markets, Chart, Watchlist, Description, News)
 frontend/src/components/screens/ screens: AssetScreen, YieldCurve, Compare, MacroScreen, TimeChart
 frontend/src/ta/        technical analysis: calculations, settings, drawings
-frontend/src/modules/    navigation of the modules: Markets, Trades, Portfolio, Tax (see Demo)
+frontend/src/modules/    navigation of the modules: Markets, Trades, Portfolio, Taxes (see Demo)
 frontend/src/demo/       the demo: its page, its example data and the mock backend that serves it (see Demo)
 frontend/src/layout.ts  layout templates, saving; components/Workspace.tsx, LayoutMenu.tsx
 ```
@@ -616,7 +616,7 @@ links to it with `?lang=`, so that it opens in the same language. Visitors accep
 it (decided by Simon on 2027-01-01): the homepage and the demo's footer say so. Nothing is
 recorded, because there is no account to attach it to. Markets and the three views of Portfolio are there, a
 security opens from either, a transaction or an account can be added, an example broker file imported (none is read from
-the device), a price entered for a security that has none, and the watchlist edited. Tax lists what to check for the
+the device), a price entered for a security that has none, and the watchlist edited. Taxes lists what to check for the
 countries someone lived in, and writes files for an accountant; it calculates no tax. Trades follows ideas and the
 orders placed at a broker: a fill can be added to the holdings. Strategies tests a simple rule on the example prices.
 
@@ -632,7 +632,7 @@ password, the demo needs it too.
   the command line opens a chart. Charts are lines: the demo has one price a day.
 - `frontend/src/modules/trades/` holds Trades. `trading.ts` holds the rules on ideas, orders and fills. Nothing is ever sent to a
   broker.
-- `frontend/src/modules/tax/` holds Tax. `residence.ts` chooses the points to check from the countries, and `pages.ts` holds the
+- `frontend/src/modules/tax/` holds Taxes. `residence.ts` chooses the points to check from the countries, and `pages.ts` holds the
   links to official pages. The points are general information that no adviser has checked yet.
 - `frontend/src/modules/portfolio/` holds the views of Portfolio: holdings, one holding, P&L and risk. Amounts arrive in euros and totals are
   shown in the display currency; prices keep their own, and percentages are always calculated in euros. A security without
