@@ -10,7 +10,7 @@ import * as data from './data'
 import type { Ticker } from './data'
 import { currencyOf, ledger as readLedger, moved, withAdded, type Event, type Ledger } from './ledger'
 import { breakdown, cents, performance, portfolio, risk, start, type Period, type Portfolio } from './portfolio'
-import { closes, rates } from './prices'
+import { closes, isSymbol, rates } from './prices'
 import { aboveAverage } from './strategy'
 
 const INDEX = '^STOXX50E'
@@ -106,9 +106,10 @@ export function createDemo(now: Date = new Date(), added: Event[] = []) {
     /** Euros pour une unité. Seuls les totaux sont convertis : un cours reste dans sa monnaie. */
     rates: async (): Promise<Record<Currency, number>> => ({ EUR: 1, USD: rates('USD').at(-1)!, GBP: rates('GBP').at(-1)! }),
 
-    markets: async () => ({
+    /** `watched` : symboles suivis, dans l'ordre choisi par le visiteur. */
+    markets: async (watched: string[] = data.WATCHLIST) => ({
       groups: data.MARKETS.map(({ code, symbols }) => ({ code, rows: symbols.map(quote) })),
-      watchlist: data.WATCHLIST.map((symbol) => ({ ...quote(symbol), held: whole.positions.some((p) => p.symbol === symbol) })),
+      watchlist: watched.filter(isSymbol).map((symbol) => ({ ...quote(symbol), held: whole.positions.some((p) => p.symbol === symbol) })),
       news: data.NEWS.map((item) => ({ ...item, held: item.about.some((s) => whole.positions.some((p) => p.symbol === s)) })),
     }),
 

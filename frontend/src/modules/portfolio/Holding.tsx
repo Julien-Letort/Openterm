@@ -146,6 +146,9 @@ export function Holding({ portfolio, asset, history, transactions, ideas, news, 
   if (!held) return <><p>{back}</p><p>{t('holding.absent')}</p></>
 
   const add = <a className="action main" href={href({ ...route('portfolio'), add: { kind: 'buy', asset } })}>+ {t('add.button')}</a>
+  const chartLink = history && (
+    <a className="action" href={href({ module: 'markets', view: 'chart', asset: held.symbol })}>{t('holding.open_chart')}</a>
+  )
   const { symbol, currency, averageCost, value, dayPct, gain } = held
   const sold = transactions.reduce((sum, tx) => (tx.kind === 'sell' || tx.kind === 'swap' ? sum + Math.max(-(tx.quantity ?? 0), 0) : sum), 0)
   const cost = `${price(averageCost)} ${currency}`
@@ -177,6 +180,7 @@ export function Holding({ portfolio, asset, history, transactions, ideas, news, 
           : <p>{t('holding.average_cost')} {cost}</p>}
         <Box code="TX" title={t('holding.transactions')}>{list}</Box>
         {ideas.map((idea) => <Box key={idea.id} code="IDEA" title={t('holding.idea')}><IdeaCard idea={idea} /></Box>)}
+        {chartLink}
         {add}
       </>
     )
@@ -191,7 +195,7 @@ export function Holding({ portfolio, asset, history, transactions, ideas, news, 
   ]
   return (
     <>
-      <div className="with-actions"><div className="holding-head">{title}{back}</div>{add}</div>
+      <div className="with-actions"><div className="holding-head">{title}{back}</div><span className="add-actions">{chartLink}{add}</span></div>
       {noPrice}
       <dl className="summary-tiles">
         {tiles.map(([name, shown, note]) => (

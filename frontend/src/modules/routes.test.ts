@@ -37,6 +37,17 @@ it('une commande choisit aussi la période, si la vue la propose', () => {
   expect(command('port pnl ytd', ACCOUNTS)!.period).toBe('YTD')
 })
 
+it('un symbole, seul ou avec GP et une période, ouvre son graphique', () => {
+  const known = [{ asset: 'mc', symbol: 'MC.PA' }]
+  expect(command('mc.pa', [], [], known)).toEqual({ route: { module: 'markets', view: 'chart', asset: 'MC.PA' }, period: undefined })
+  expect(command('MC.PA gp 6m', [], [], known)?.period).toBe('6M')
+  expect(command('mc.pa 5Y', [], [], known)?.period).toBe('5Y')
+  expect(['MC.PA GP 9M', 'MC.PA DES', 'XYZ', 'GP'].map((input) => command(input, [], [], known))).toEqual([null, null, null, null])
+  expect(route('markets/chart/%5EGSPC')).toEqual({ module: 'markets', view: 'chart', asset: '^GSPC' })
+  expect(href({ module: 'markets', view: 'chart', asset: '^GSPC' })).toBe('#markets/chart/%5EGSPC')
+  expect(route('markets/news/x')).toEqual({ module: 'markets', view: 'news' })
+})
+
 it('une opération à ajouter a son adresse et sa commande', () => {
   const known = [{ asset: 'mc', symbol: 'MC.PA' }]
   const asked = (input: string) => { const found = command(input, ACCOUNTS, [], known); return found && href(found.route) }
