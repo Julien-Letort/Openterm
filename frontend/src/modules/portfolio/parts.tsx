@@ -38,6 +38,8 @@ export function Headline({ title, value, unit, children }:
   )
 }
 
+export const NoPrice = () => <b className="no-price">{t('portfolio.no_price')}</b>
+
 export function LeftOut({ symbols, text }: { symbols: string[]; text: Key }) {
   if (!symbols.length) return null
   return (
@@ -61,10 +63,11 @@ export function Periods<P extends PeriodId>({ all, value, onChange }:
   )
 }
 
-/** Titre ou argent : « AAPL Apple », « Liquidités en EUR ». */
-export function Name({ of: { symbol, name, type } }: { of: Pick<Position, 'symbol' | 'name' | 'type'> }) {
+/** Titre ou argent : « AAPL Apple », « Liquidités en EUR ». `link` : adresse du titre, ouverte par son symbole. */
+export function Name({ of: { symbol, name, type }, link }: { of: Pick<Position, 'symbol' | 'name' | 'type'>; link?: string }) {
   if (type === 'cash') return <>{t('portfolio.cash_in', { currency: symbol })}</>
-  return <><b className="ticker">{symbol}</b> <span className="dim">{subtitle(symbol, name)}</span></>
+  const ticker = <b className="ticker">{symbol}</b>
+  return <>{link ? <a href={link}>{ticker}</a> : ticker} <span className="dim">{subtitle(symbol, name)}</span></>
 }
 
 function sliceName(split: Split, code: string, accounts: Account[]): string {

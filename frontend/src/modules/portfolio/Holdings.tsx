@@ -1,9 +1,9 @@
 import { num, pct, percent, price, signed, tone } from '../../format'
 import { t } from '../../i18n'
-import { PERIODS } from '../routes'
+import { href, PERIODS, route } from '../routes'
 import { COLORS } from './colors'
 import { LineChart } from './LineChart'
-import { Box, Headline, LeftOut, Name, Periods, Signed, Slices } from './parts'
+import { Box, Headline, LeftOut, Name, NoPrice, Periods, Signed, Slices } from './parts'
 import type { Account, Performance, Portfolio, Position, Split, Unit } from './types'
 import { amount, quantity, short } from './values'
 
@@ -19,9 +19,9 @@ interface Props {
 }
 
 const SPLITS: Split[] = ['type', 'currency', 'country', 'account']
-const NoPrice = () => <b className="no-price">{t('portfolio.no_price')}</b>
 /** Un cours garde sa monnaie. Celui de l'argent serait 1 : on montre la somme. */
 const quoted = (p: Position) => `${p.type === 'cash' ? num(p.quantity) : price(p.price)} ${p.currency}`
+const link = ({ asset }: Position) => href({ ...route('portfolio'), asset })
 
 export function Holdings({ portfolio, performance, accounts, unit, period, onPeriod, phone }: Props) {
   const { positions, value, dayChange, dayPct, leftOut, unrealised, breakdown } = portfolio
@@ -43,17 +43,24 @@ export function Holdings({ portfolio, performance, accounts, unit, period, onPer
             <span>{t('portfolio.list_shows', { currency: unit.currency })}</span>
           </header>
           <ul className="holding-list">
-            {positions.map((p) => (
-              <li key={`${p.account} ${p.asset}`}>
-                <span><Name of={p} /></span>
-                <span>{p.value === null ? <NoPrice /> : amount(p.value, unit)}</span>
-                <small>
-                  {p.value === null ? `${quantity(p.quantity)} · ${t('portfolio.not_counted')}`
-                    : p.type === 'cash' ? quoted(p) : `${quantity(p.quantity)} × ${quoted(p)}`}
-                </small>
-                <small><Signed value={p.unrealised} unit={unit} /></small>
-              </li>
-            ))}
+            {positions.map((p) => {
+              const row = (
+                <>
+                  <span><Name of={p} /></span>
+                  <span>{p.value === null ? <NoPrice /> : amount(p.value, unit)}</span>
+                  <small>
+                    {p.value === null ? `${quantity(p.quantity)} · ${t('portfolio.not_counted')}`
+                      : p.type === 'cash' ? quoted(p) : `${quantity(p.quantity)} × ${quoted(p)}`}
+                  </small>
+                  <small><Signed value={p.unrealised} unit={unit} /></small>
+                </>
+              )
+              return (
+                <li key={`${p.account} ${p.asset}`}>
+                  {p.type === 'cash' ? <div className="list-row">{row}</div> : <a className="list-row" href={link(p)}>{row}</a>}
+                </li>
+              )
+            })}
           </ul>
         </section>
       </>
@@ -83,7 +90,7 @@ export function Holdings({ portfolio, performance, accounts, unit, period, onPer
               <tbody>
                 {positions.map((p) => (
                   <tr key={`${p.account} ${p.asset}`}>
-                    <th scope="row"><Name of={p} /></th>
+                    <th scope="row"><Name of={p} link={link(p)} /></th>
                     <td>{accounts.find((a) => a.id === p.account)?.name ?? p.account}</td>
                     <td>{p.type === 'cash' ? '' : quantity(p.quantity)}</td>
                     <td>{p.price === null ? <NoPrice /> : quoted(p)}</td>

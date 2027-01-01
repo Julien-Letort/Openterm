@@ -130,8 +130,9 @@ export function createDemo(now: Date = new Date()) {
       risk(accounts ? portfolio(ledger, days, accounts) : whole, days, period, INDEX),
 
     /** Opérations sur un titre, de la plus récente à la plus ancienne, sans les frais ni l'impôt. */
-    transactions: async (asset: string) =>
-      ledger.events.filter((e) => e.about === asset || e.movements.some((m) => m.asset === asset)).map((e) => {
+    transactions: async (asset: string, { accounts }: Shown = {}) =>
+      ledger.events.filter((e) => (e.about === asset || e.movements.some((m) => m.asset === asset))
+        && (!accounts || e.movements.some((m) => accounts.includes(m.account)))).map((e) => {
         const cash = e.movements.find((m) => m.role === 'main' && currencyOf(m.asset))!
         const moves = e.movements.find((m) => m.asset === asset)
         const [quantity, currency] = [moves ? Number(moves.quantity) : null, currencyOf(cash.asset)!]

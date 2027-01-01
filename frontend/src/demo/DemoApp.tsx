@@ -15,6 +15,7 @@ import { command, href, moduleName, route, viewName } from '../modules/routes'
 import type { Scope } from '../modules/scope'
 import { ScopeMenu } from '../modules/ScopeMenu'
 import { createDemo } from './backend'
+import { DemoHolding } from './DemoHolding'
 import { DemoPortfolio, type Periods } from './DemoPortfolio'
 import { SignUp } from './SignUp'
 
@@ -33,6 +34,7 @@ export function DemoApp() {
   const main = useRef<HTMLElement>(null)
 
   const { data: accounts } = usePolling(() => demo.accounts(), 0, [])
+  const { data: all } = usePolling(() => demo.holdings(), 0, [])
 
   const title = t(moduleName(current.module))
   const view = t(viewName(current.view))
@@ -50,10 +52,14 @@ export function DemoApp() {
   }
   const run = (input: string) => {
     if (FEEDBACK && input.trim().toUpperCase() === 'FB') return giveFeedback()
-    const found = command(input, accounts ?? [])
+    const held = (all?.positions ?? []).filter((p) => p.type !== 'cash')
+    const found = command(input, accounts ?? [], held)
     setMessage(found ? null : { text: t('demo.unknown_command', { command: input.trim() }), error: true })
     if (!found) return
     if (found.account) setScope((s) => ({ ...s, account: found.account! }))
+    // Un titre demandé s'ouvre même si le compte affiché ne le contient pas.
+    const { asset } = found.route
+    if (asset) setScope((s) => (held.some((p) => p.asset === asset && p.account === s.account) ? s : { ...s, account: null }))
     if (found.period) setPeriods((p) => ({ ...p, [found.route.view]: found.period }))
     location.hash = href(found.route)
   }
@@ -94,8 +100,12 @@ export function DemoApp() {
         {current.module === 'portfolio' ? (
           <div className="portfolio">
             <h1 className="sr-only">{`${title} · ${view}`}</h1>
-            <DemoPortfolio demo={demo} view={current.view} scope={scope} accounts={accounts ?? []} periods={periods}
-              onPeriods={setPeriods} phone={phone} />
+            {current.asset ? (
+              <DemoHolding demo={demo} asset={current.asset} scope={scope} accounts={accounts ?? []} phone={phone} />
+            ) : (
+              <DemoPortfolio demo={demo} view={current.view} scope={scope} accounts={accounts ?? []} periods={periods}
+                onPeriods={setPeriods} phone={phone} />
+            )}
           </div>
         ) : (
           <div className="demo-view">

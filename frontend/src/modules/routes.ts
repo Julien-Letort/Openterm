@@ -15,6 +15,8 @@ export type ViewId = (typeof MODULES)[ModuleId]['views'][number]
 export interface Route {
   module: ModuleId
   view: ViewId
+  /** Titre ouvert depuis les positions : « #portfolio/holdings/nvda ». */
+  asset?: string
 }
 
 /** Périodes proposées par les vues qui en ont. */
@@ -31,15 +33,26 @@ export const moduleName = (module: ModuleId): Key => `module.${module}`
 export const viewName = (view: ViewId): Key => `view.${view}`
 
 /** Adresse d'une vue. La première d'un module n'est pas écrite : « #portfolio ». */
-export function href({ module, view }: Route): string {
+export function href({ module, view, asset }: Route): string {
+  if (asset) return `#${module}/${view}/${encodeURIComponent(asset)}`
   return view === viewsOf(module)[0] ? `#${module}` : `#${module}/${view}`
 }
 
 /** Vue d'une adresse, sans son « # ». Une adresse inconnue mène à la première vue du module, ou aux marchés. */
 export function route(hash: string): Route {
-  const [id, view] = hash.split('/')
+  const [id, name, asset] = hash.split('/')
   const module = MODULE_IDS.find((m) => m === id) ?? 'markets'
-  return { module, view: viewsOf(module).find((v) => v === view) ?? viewsOf(module)[0] }
+  const view = viewsOf(module).find((v) => v === name) ?? viewsOf(module)[0]
+  return asset && name === 'holdings' && view === name ? { module, view, asset: decoded(asset) } : { module, view }
+}
+
+/** Une adresse tapée à la main peut contenir un « % » isolé. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
 }
 
 // Codes et alias français, anglais et espagnols, comme dans commands.ts.
@@ -61,12 +74,18 @@ interface Command {
   period?: PeriodId
 }
 
-/** Ce que demande une commande ; null si elle n'est pas connue. « PORT PEA » choisit un compte, « RISK 3Y » une période. */
-export function command(input: string, accounts: { id: string; name: string }[]): Command | null {
+/**
+ * Ce que demande une commande ; null si elle n'est pas connue. « PORT PEA » choisit un compte, « PORT NVDA » ouvre un
+ * titre détenu, « RISK 3Y » choisit une période.
+ */
+export function command(input: string, accounts: { id: string; name: string }[],
+  held: { asset: string; symbol: string }[] = []): Command | null {
   const text = input.trim().toUpperCase().replace(/\s+/g, ' ')
   if (Object.hasOwn(COMMANDS, text)) return { route: route(COMMANDS[text]) }
   const account = accounts.find((a) => text === `PORT ${a.name.toUpperCase()}`)
   if (account) return { route: route('portfolio'), account: account.id }
+  const security = held.find((h) => text === `PORT ${h.symbol.toUpperCase()}`)
+  if (security) return { route: { ...route('portfolio'), asset: security.asset } }
   const [, start, last] = /^(.+) (\S+)$/.exec(text) ?? []
   if (!start || !Object.hasOwn(COMMANDS, start)) return null
   const asked = route(COMMANDS[start])

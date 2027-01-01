@@ -145,9 +145,12 @@ test('au doigt, tout est assez grand', async ({ page }) => {
   test.skip(!isTouch(), 'téléphones et tablettes')
   await module(page, 'Portefeuille').click()
   await expect(page.locator('.total')).toBeVisible()
-  const small = await page.locator('button:visible, a:visible, select:visible').evaluateAll((all) =>
+  const small = () => page.locator('button:visible, a:visible, select:visible').evaluateAll((all) =>
     all.filter((el) => el.getBoundingClientRect().height < 36).map((el) => el.textContent))
-  expect(small).toEqual([])
+  expect(await small()).toEqual([])
+  await page.evaluate(() => { location.hash = 'portfolio/holdings/nvda' })
+  await expect(page.locator('.holding-head')).toBeVisible()
+  expect(await small()).toEqual([])
   if (isPhone()) await expect(page.locator('.module-tabs')).toBeInViewport({ ratio: 1 })
 })
 
@@ -199,4 +202,54 @@ test('chaque compte s’affiche dans les trois vues', async ({ page }) => {
       await expectFits(page)
     }
   }
+})
+
+test('un titre s’ouvre depuis les positions, et « précédent » y ramène', async ({ page }) => {
+  await module(page, 'Portefeuille').click()
+  await page.locator('.portfolio').getByRole('link', { name: 'NVDA' }).click()
+  await expect(page).toHaveURL(/#portfolio\/holdings\/nvda$/)
+  const main = page.locator('.portfolio')
+  await expect(main).toContainText(/7\s883,41/)
+  await expect(main).toContainText(/Réalisé sur 30 vendus\s*\+1\s240,50/)
+  await expect(main).toContainText('Demande des centres de données.')
+  await expect(page.locator(isPhone() ? '.holding-list li' : '.figures tbody tr')).toHaveCount(4)
+  await expectFits(page)
+  // Le total suit la monnaie choisie ; les prix et les opérations gardent la leur.
+  await page.getByLabel('Totaux en').selectOption('USD')
+  await expect(main).toContainText(/8\s574,00\s*USD/)
+  await expect(main).toContainText(/142,90\sUSD/)
+  await expect(main).toContainText(/\+3\s706,86/)
+  await page.getByRole('link', { name: 'Toutes les positions' }).click()
+  await expect(page.locator('.holding-list, .holdings-grid')).toBeVisible()
+  await page.goBack()
+  await expect(main).toContainText('Demande des centres de données.')
+})
+
+test('chaque titre s’ouvre, dans les trois langues', async ({ page }) => {
+  for (const lang of ['fr', 'en', 'es']) {
+    await page.locator(`.langs [lang=${lang}]`).click()
+    for (const [asset, symbol] of [['btc', 'BTC'], ['vusa', 'VUSA'], ['aapl', 'AAPL'], ['mc', 'MC.PA'], ['asml', 'ASML.AS'],
+      ['tte', 'TTE.PA'], ['alneo', 'ALNEO']]) {
+      await page.evaluate((hash) => { location.hash = hash }, `portfolio/holdings/${asset}`)
+      await expect(page.locator('.holding-head h2')).toContainText(symbol)
+      await expect(page.locator('main')).not.toContainText(/NaN|Infinity|undefined/)
+      await expect(page.locator('.line-chart')).toHaveCount(asset === 'alneo' ? 0 : 1)
+      await expectFits(page)
+    }
+  }
+})
+
+test('titre : sans prix, taux saisi à la main, absent du compte affiché', async ({ page }) => {
+  const main = page.locator('.portfolio')
+  await page.goto('/demo.html#portfolio/holdings/alneo')
+  await expect(main).toContainText('Aucun prix trouvé pour ALNEO')
+  await page.goto('/demo.html#portfolio/holdings/aapl')
+  await expect(main).toContainText('il a été saisi à la main')
+  await page.getByRole('combobox', { name: 'Compte' }).selectOption('PEA')
+  await expect(main).toContainText('Les comptes affichés ne contiennent pas ce titre.')
+  // La commande montre le titre, quitte à changer de compte.
+  await page.locator('.cmdbar input').fill('port nvda')
+  await page.locator('.cmdbar input').press('Enter')
+  await expect(main).toContainText(/7\s883,41/)
+  await expect(page.getByRole('combobox', { name: 'Compte' })).toHaveValue('')
 })

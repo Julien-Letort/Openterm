@@ -7,6 +7,8 @@ export interface Position {
   type: string
   currency: string
   quantity: number
+  /** Prix moyen pondéré, dans la monnaie du cours et sans les frais. */
+  averageCost: number
   /** null, comme tout ce qui en dépend, pour un titre sans cours. */
   price: number | null
   dayPct: number | null
@@ -63,6 +65,31 @@ export interface Risk {
   falls: { day: string; pct: number }[]
   correlation: { symbols: string[]; values: number[][] }
   shocks: { code: 'shares' | 'crypto' | 'dollar'; pct: number; change: number; changePct: number }[]
+}
+
+/** Opération sur un titre. Montant dans sa monnaie, puis en euros au taux de sa date. */
+export interface Transaction {
+  id: string
+  day: string
+  kind: string
+  account: string
+  quantity: number | null
+  price: number | null
+  currency: string
+  amount: number
+  rate: number
+  amountEur: number
+  /** Taux saisi à la main : aucun n'a été trouvé à cette date. */
+  rateMissing: boolean
+}
+export interface Idea {
+  id: string
+  status: string
+  reason: string
+  price: number
+  entry: number
+  stop?: number
+  target?: number
 }
 
 /** Monnaie des totaux, et sa valeur en euros aujourd'hui. */
