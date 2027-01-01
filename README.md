@@ -633,7 +633,8 @@ than the type of the texts.
 - `portfolio.ts` and `strategy.ts` compute every figure from them, so that all screens agree.
 
 **Feedback (#76), on trial.** On previews and on `localhost` only, a button and the command `FB` open [Ybug](https://ybug.io), where a
-visitor can write a message and annotate a screenshot. Production never shows it: the privacy policy must describe it first.
+visitor can write a message and annotate a screenshot. Production does not show it until the demo opens to the
+public. The privacy policy promises 12 months: delete older messages by hand, in Ybug and in the mailbox that receives its alerts.
 `frontend/src/feedback.ts` loads Ybug only when someone opens it, without console or network recording. Messages go to
 our Ybug project, whose ID in the code is not a secret. Browser tests replace Ybug with a fake.
 
