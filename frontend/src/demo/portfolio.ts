@@ -225,8 +225,12 @@ export interface Performance {
   indexPct: number
 }
 
-/** Valeur et performance au fil du temps, à côté d'un indice. Un titre sans cours compte comme de l'argent sorti. */
-export function performance(ledger: Ledger, days: string[], period: Period, index: string, accounts?: string[]): Performance {
+/**
+ * Valeur et performance au fil du temps, à côté d'un indice. Un titre sans cours compte comme de l'argent sorti.
+ * `currency` : monnaie de la valeur et des versements, au taux de chaque jour. Les pourcentages restent calculés en euros.
+ */
+export function performance(ledger: Ledger, days: string[], period: Period, index: string, accounts?: string[],
+  currency = 'EUR'): Performance {
   const quantities = new Map<string, number>()
   const [value, paidIn, flows]: number[][] = [[], [], []]
   const events = new Map<string, Ledger['events']>()
@@ -234,6 +238,7 @@ export function performance(ledger: Ledger, days: string[], period: Period, inde
     const day = event.when.slice(0, 10)
     events.set(day, [...(events.get(day) ?? []), event])
   }
+  const shown = rates(currency)
   const instruments = new Map(ledger.instruments.map((i) => [i.id, i]))
   const worth = (asset: string, quantity: number, i: number) => {
     const currency = currencyOf(asset) ?? instruments.get(asset)!.currency
@@ -248,7 +253,7 @@ export function performance(ledger: Ledger, days: string[], period: Period, inde
       const main = sum(money(movements, 'main').map((m) => cents(worth(m.asset, Number(m.quantity), i))))
       if (EXTERNAL.includes(event.kind)) {
         flow += main
-        paid += main
+        paid += main / shown[i]
       } else if (movements.some((m) => !currencyOf(m.asset) && !closes(instruments.get(m.asset)!.symbol))) flow += main
     }
     value.push(cents(sum([...quantities].map(([asset, quantity]) => worth(asset, quantity, i)))))
@@ -261,7 +266,7 @@ export function performance(ledger: Ledger, days: string[], period: Period, inde
   const reference = closes(index)!.slice(first)
   const last = days.length - 1
   return {
-    days: days.slice(first), value: value.slice(first), paidIn: paidIn.slice(first), portfolio: line,
+    days: days.slice(first), value: value.map((v, i) => cents(v / shown[i])).slice(first), paidIn: paidIn.slice(first), portfolio: line,
     index: reference.map((close) => (close / reference[0]) * 100),
     timeWeighted: line.at(-1)! - 100, indexPct: (reference.at(-1)! / reference[0] - 1) * 100,
     moneyWeighted: moneyWeighted(value[first], value[last], flows.slice(first + 1), last - first),

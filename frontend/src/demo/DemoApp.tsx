@@ -11,11 +11,11 @@ import { usePage, usePolling } from '../hooks'
 import { t, useLang } from '../i18n'
 import { PHONE, useMedia } from '../media'
 import { ModuleNav, ViewNav } from '../modules/Navigation'
-import { PortfolioTotal } from '../modules/PortfolioTotal'
 import { command, href, moduleName, route, viewName } from '../modules/routes'
 import type { Scope } from '../modules/scope'
 import { ScopeMenu } from '../modules/ScopeMenu'
 import { createDemo } from './backend'
+import { DemoPortfolio, type Periods } from './DemoPortfolio'
 import { SignUp } from './SignUp'
 
 const LEAVE = '/'
@@ -27,16 +27,12 @@ export function DemoApp() {
   const current = route(usePage())
   const [demo] = useState(() => createDemo())
   const [scope, setScope] = useState<Scope>({ account: null, currency: 'EUR' })
+  const [periods, setPeriods] = useState<Periods>({ holdings: '1Y', pnl: '1Y', risk: '1Y' })
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
   const signUp = useRef<HTMLDialogElement>(null)
   const main = useRef<HTMLElement>(null)
 
   const { data: accounts } = usePolling(() => demo.accounts(), 0, [])
-  const { data: held } = usePolling(async () => {
-    const [holdings, rates] = await Promise.all(
-      [demo.holdings({ accounts: scope.account ? [scope.account] : undefined }), demo.rates()])
-    return { holdings, rate: rates[scope.currency], currency: scope.currency }
-  }, 0, [scope])
 
   const title = t(moduleName(current.module))
   const view = t(viewName(current.view))
@@ -58,6 +54,7 @@ export function DemoApp() {
     setMessage(found ? null : { text: t('demo.unknown_command', { command: input.trim() }), error: true })
     if (!found) return
     if (found.account) setScope((s) => ({ ...s, account: found.account! }))
+    if (found.period) setPeriods((p) => ({ ...p, [found.route.view]: found.period }))
     location.hash = href(found.route)
   }
 
@@ -94,14 +91,18 @@ export function DemoApp() {
         <ViewNav current={current} phone={phone}>
           {current.module === 'portfolio' && <ScopeMenu scope={scope} accounts={accounts ?? []} onChange={setScope} />}
         </ViewNav>
-        <div className="demo-view">
-          <h1>{current.module === 'tax' || (current.module === 'markets' && !phone) ? title : `${title} · ${view}`}</h1>
-          {current.module === 'portfolio' && held && (
-            <PortfolioTotal value={held.holdings.value / held.rate} dayChange={held.holdings.dayChange / held.rate}
-              dayPct={held.holdings.dayPct} currency={held.currency} incomplete={held.holdings.leftOut.length > 0} />
-          )}
-          <p className="demo-soon">{t('demo.soon')}</p>
-        </div>
+        {current.module === 'portfolio' ? (
+          <div className="portfolio">
+            <h1 className="sr-only">{`${title} · ${view}`}</h1>
+            <DemoPortfolio demo={demo} view={current.view} scope={scope} accounts={accounts ?? []} periods={periods}
+              onPeriods={setPeriods} phone={phone} />
+          </div>
+        ) : (
+          <div className="demo-view">
+            <h1>{current.module === 'tax' || !phone && current.module === 'markets' ? title : `${title} · ${view}`}</h1>
+            <p className="demo-soon">{t('demo.soon')}</p>
+          </div>
+        )}
         <footer>
           {phone && <LanguageMenu full />}
           <span>{t('demo.disclaimer')}</span>

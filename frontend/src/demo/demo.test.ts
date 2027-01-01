@@ -20,6 +20,14 @@ const everything = async (d = demo) => ({
 })
 
 describe('les chiffres de la maquette', () => {
+  it('la monnaie d’affichage convertit la valeur au taux de chaque jour, pas les pourcentages', async () => {
+    const [eur, usd] = [await demo.performance('1Y'), await demo.performance('1Y', { currency: 'USD' })]
+    const rate = rates('USD').slice(-eur.days.length)
+    expect(usd.value[0]).toBeCloseTo(eur.value[0] / rate[0], 1)
+    expect(usd.value.at(-1)).toBeCloseTo((await demo.holdings()).value / (await demo.rates()).USD, 1)
+    expect([usd.timeWeighted, usd.moneyWeighted, usd.portfolio]).toEqual([eur.timeWeighted, eur.moneyWeighted, eur.portfolio])
+  })
+
   it('portefeuille', async () => {
     const p = await demo.holdings()
     expect(p).toMatchObject({

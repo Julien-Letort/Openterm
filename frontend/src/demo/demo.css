@@ -76,6 +76,9 @@
   outline-offset: 2px;
 }
 
+.demo main > .portfolio {
+  flex: 1 0 auto;
+}
 .demo-view {
   flex: 1 0 auto;
   display: flex;

@@ -95,6 +95,8 @@ export function createDemo(now: Date = new Date()) {
     time: TIME,
     person: data.PERSON,
     days,
+    /** Indice de référence de performance() et de risk(). */
+    index: data.SECURITIES[INDEX].name,
 
     /** Même forme que /api/ledger. */
     ledger: async () => ledger,
@@ -121,7 +123,8 @@ export function createDemo(now: Date = new Date()) {
     accounts: async () =>
       ledger.accounts.map((account) => ({ ...account, value: portfolio(ledger, days, [account.id]).value })),
 
-    performance: async (period: Period, { accounts }: Shown = {}) => performance(ledger, days, period, INDEX, accounts),
+    performance: async (period: Period, { accounts, currency }: Shown & { currency?: Currency } = {}) =>
+      performance(ledger, days, period, INDEX, accounts, currency),
 
     risk: async (period: '6M' | '1Y' | '3Y', { accounts }: Shown = {}) =>
       risk(accounts ? portfolio(ledger, days, accounts) : whole, days, period, INDEX),

@@ -1,0 +1,76 @@
+/** Ce que les trois vues du portefeuille reçoivent. Montants en euros ; un cours est dans sa monnaie. */
+export interface Position {
+  account: string
+  asset: string
+  symbol: string
+  name: string
+  type: string
+  currency: string
+  quantity: number
+  /** null, comme tout ce qui en dépend, pour un titre sans cours. */
+  price: number | null
+  dayPct: number | null
+  value: number | null
+  weight: number | null
+  unrealised: number | null
+  priceEffect: number | null
+  currencyEffect: number | null
+}
+export interface Slice {
+  code: string
+  value: number
+  weight: number
+}
+export type Split = 'type' | 'currency' | 'country' | 'account'
+export interface Portfolio {
+  positions: Position[]
+  results: { asset: string; realised: number; dividends: number }[]
+  breakdown: Record<Split, Slice[]>
+  value: number
+  dayChange: number
+  dayPct: number
+  leftOut: string[]
+  unrealised: number
+  priceEffect: number
+  currencyEffect: number
+  realised: number
+  dividends: number
+  interest: number
+  fees: number
+  gain: number
+}
+export interface Performance {
+  days: string[]
+  /** Dans la monnaie d'affichage, au taux de chaque jour. */
+  value: number[]
+  paidIn: number[]
+  /** Base 100, calculée en euros, comme les pourcentages. */
+  portfolio: number[]
+  index: number[]
+  timeWeighted: number
+  moneyWeighted: number
+  indexPct: number
+}
+export interface Risk {
+  days: number
+  volatility: number
+  worstFall: number
+  worstDay: string
+  beta: number
+  largest: Slice[]
+  currency: Slice[]
+  country: Slice[]
+  falls: { day: string; pct: number }[]
+  correlation: { symbols: string[]; values: number[][] }
+  shocks: { code: 'shares' | 'crypto' | 'dollar'; pct: number; change: number; changePct: number }[]
+}
+
+/** Monnaie des totaux, et sa valeur en euros aujourd'hui. */
+export interface Unit {
+  currency: string
+  rate: number
+}
+export interface Account {
+  id: string
+  name: string
+}
