@@ -613,9 +613,10 @@ These tests need a local Firestore, as CI does; without it they are skipped:
 
 The demo (#75) will show the four modules to anyone, with example data. It is at `/demo.html`, a page separate from the
 terminal. For now nothing links to it, and it requires an account like the terminal. Markets and the three views of
-Portfolio are there, a security opens from either, a transaction or an account can be added, a price entered
-for a security that has none, and the watchlist edited. Tax lists what
-to check for the countries someone lived in, and writes files for an accountant; it calculates no tax. Trades
+Portfolio are there, a security opens from either, a transaction or an account can be added, an example broker file
+imported (none is read from the device), a price entered for a security that has none, and the watchlist edited. Tax
+lists what to check for the countries someone lived in, and writes files for an accountant; it calculates no tax.
+Trades
 follows ideas and the orders placed at a broker: a fill can be added to the holdings. Strategies
 tests a simple rule on the example prices. Importing a file comes later.
 

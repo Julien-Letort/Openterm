@@ -8,14 +8,13 @@
 import { lastSession, rank, sessions, TIME, upTo } from './calendar'
 import * as data from './data'
 import type { Ticker } from './data'
+import { canUndo, fileLines, importedEvents, type Settled } from './import'
 import { currencyOf, ledger as readLedger, moved, withAdded, type EnteredPrice, type Event, type Ledger } from './ledger'
 import { breakdown, cents, performance, portfolio, risk, start, type Period, type Portfolio } from './portfolio'
 import { closes, isSymbol, rates } from './prices'
 import { test } from './strategy'
 
 const INDEX = '^STOXX50E'
-/** Un fichier de courtier couvre une année : autant de séances. */
-const FILE_SESSIONS = 261
 
 export type Currency = 'EUR' | 'USD' | 'GBP'
 export interface Shown {
@@ -76,6 +75,8 @@ export function startingTrades(now: Date = new Date()): data.Trading {
 export interface Entered {
   prices?: Ledger['prices']
   accounts?: Ledger['accounts']
+  /** Le fichier d'exemple est importé, avec ces choix. */
+  imported?: Settled
 }
 
 /** `added`, `trading` et `entered` : ce que le visiteur a ajouté ou changé, oublié quand il recharge la page. */
@@ -85,14 +86,16 @@ export function createDemo(now: Date = new Date(), added: Event[] = [], trading:
   const today = days.at(-1)!
   const original = readLedger(days)
   const newAccounts = entered.accounts ?? []
-  const ledger: Ledger = { ...withAdded(original, added, data.MORE), prices: entered.prices,
-    accounts: [...original.accounts, ...newAccounts] }
+  const others = [...data.MORE, data.UNKNOWN]
+  const ledgerOf = (events: Event[]): Ledger => ({ ...withAdded(original, [...events, ...added], others), prices: entered.prices,
+    accounts: [...original.accounts, ...newAccounts] })
+  const imported = entered.imported ? importedEvents(original, days, entered.imported) : []
+  const ledger = ledgerOf(imported)
   const whole = portfolio(ledger, days)
   const rateMissing = moved({ id: data.RATE_MISSING }, days).id
-  const event = (id: string) => moved({ id }, days).id
 
   /** Euros pour une unité, à la date d'une opération, et si ce taux a dû être saisi à la main. */
-  const rateOf = (e: Event, currency: string) => rates(currency)[upTo(days, e.when.slice(0, 10))]
+  const rateOf = (e: Event, currency: string) => (currency !== 'EUR' && e.rate) || rates(currency)[upTo(days, e.when.slice(0, 10))]
 
   const orders = trading.orders.map((order) => {
     const filled = Number(order.fills.reduce((sum, fill) => sum + fill.quantity, 0).toFixed(8))
@@ -267,7 +270,7 @@ export function createDemo(now: Date = new Date(), added: Event[] = [], trading:
         const currency = cash ? currencyOf(cash.asset)! : null
         const rate = currency ? rateOf(e, currency) : null
         const [amount, quantity] = [cash && Number(cash.quantity), out && Math.abs(Number(out.quantity))]
-        const rated = { currency, eur_rate: rate, rate_source: e.id === rateMissing ? 'missing' : null }
+        const rated = { currency, eur_rate: rate, rate_source: e.id === rateMissing || e.rate ? 'missing' : null }
         const costs = {
           fee: cost('fee') ? Math.abs(Number(cost('fee')!.quantity)) : null, fee_currency: cost('fee') ? currencyOf(cost('fee')!.asset) : null,
           tax: cost('tax') ? Math.abs(Number(cost('tax')!.quantity)) : null, tax_currency: cost('tax') ? currencyOf(cost('tax')!.asset) : null,
@@ -289,22 +292,27 @@ export function createDemo(now: Date = new Date(), added: Event[] = [], trading:
       })
     },
 
-    /** Exemple de fichier à importer : ce qu'un relevé d'IBKR contiendrait, et ce que le journal en a déjà. */
-    importFile: async () => {
-      const known = data.ALREADY_THERE.map(event)
-      const read = original.events.filter((e) => e.kind !== 'transfer' && e.movements.some((m) => m.account === 'ibkr')
-        && days.indexOf(e.when.slice(0, 10)) >= days.length - FILE_SESSIONS)
-      const lines = read.map((e, i) => ({
-        line: i + 1, event: e,
-        status: e.id === rateMissing ? 'to_check' as const : known.includes(e.id) ? 'already_there' as const : 'new' as const,
-      }))
+    /** Le fichier d'exemple, avec ce que ces choix en feraient. Répond tout de suite. */
+    importFile: (settled: Settled = entered.imported ?? {}) => {
+      const lines = fileLines(original, days, settled)
+      const symbol = (asset: string) => [...original.instruments, ...others].find((i) => i.id === asset)!.symbol
       const count = (status: string) => lines.filter((l) => l.status === status).length
-      const unreadable = data.UNREADABLE.reduce((sum, u) => sum + u.lines, 0)
+      const after = entered.imported ? ledger : ledgerOf(importedEvents(original, days, settled))
       return {
-        name: 'ibkr.csv', account: 'ibkr', lines, unreadable: data.UNREADABLE, rateMissing,
-        counts: { all: lines.length + unreadable, new: count('new'), alreadyThere: count('already_there'),
-          toCheck: count('to_check') + unreadable },
-        after: whole.positions.filter((p) => p.account === 'ibkr').map(({ symbol, type, quantity }) => ({ symbol, type, quantity })),
+        name: 'example-ibkr.csv', account: data.FILE.account, unknown: data.UNKNOWN.id,
+        lines: lines.map(({ line, event, missing, status }) => {
+          const main = event.movements.filter((m) => m.role === 'main' && m.account === data.FILE.account)
+          const security = main.find((m) => !currencyOf(m.asset))
+          const cash = main.filter((m) => currencyOf(m.asset)).sort((a, b) => Number(b.quantity) - Number(a.quantity))[0]
+          const asset = security?.asset ?? event.about
+          const [quantity, amount] = [security ? Math.abs(Number(security.quantity)) : null, cash ? Math.abs(Number(cash.quantity)) : null]
+          return { line, missing, status, day: event.when.slice(0, 10), kind: event.kind, symbol: asset ? symbol(asset) : null, quantity,
+            price: quantity && amount ? amount / quantity : null, amount, currency: cash ? currencyOf(cash.asset)! : null }
+        }),
+        counts: { all: lines.length, new: count('new'), alreadyThere: count('already_there'), toCheck: count('to_check'), leftOut: count('left_out') },
+        /** Ce que le compte contient ensuite, à comparer au relevé. */
+        after: portfolio(after, days, [data.FILE.account]).positions.map(({ symbol, type, quantity }) => ({ symbol, type, quantity })),
+        canUndo: canUndo(ledger.events, imported),
       }
     },
   }

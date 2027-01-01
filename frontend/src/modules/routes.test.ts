@@ -52,6 +52,10 @@ it('un prix à saisir et un compte à ajouter ont leur adresse', () => {
   expect(route('portfolio/price/alneo')).toEqual({ module: 'portfolio', view: 'holdings', price: 'alneo' })
   expect(href(route('portfolio/price/alneo'))).toBe('#portfolio/price/alneo')
   expect(href(route('portfolio/account'))).toBe('#portfolio/account')
+  expect(['account', 'import', 'import/check', 'import/lines'].map((s) => href(route(`portfolio/${s}`)))).toEqual(
+    ['#portfolio/account', '#portfolio/import', '#portfolio/import/check', '#portfolio/import/lines'])
+  expect(href(command('imp', ACCOUNTS)!.route)).toBe('#portfolio/import')
+  expect(route('portfolio/import/x')).toEqual(route('portfolio'))
   expect(route('portfolio/price')).toEqual(route('portfolio'))
 })
 

@@ -212,10 +212,23 @@ export const TAX = {
   ] as { id: 'foreign_accounts' | 'foreign_fund' | 'pea' | 'isa'; countries: ('FR' | 'US' | 'GB')[]; done: boolean; accounts: string[]; symbols?: Ticker[]; note?: Key }[],
 } as const
 
-/** Lignes d'un fichier que l'on ne sait pas lire seules. */
-export const UNREADABLE = [
-  { reason: 'unknown_security', security: 'XS0000000001', lines: 3 },
-  { reason: 'not_handled', kind: 'spin_off', lines: 1 },
-] as const
-/** Opérations déjà saisies à la main avant l'import du fichier. */
-export const ALREADY_THERE = ['2026-03-03-ibkr-aapl', '2026-03-03-ibkr-exchange', '2026-03-03-ibkr-deposit']
+/** Titre que le fichier d'exemple nomme par un code inconnu. Ses prix sont ceux d'AIR.PA. */
+export const UNKNOWN = { id: 'xs0000000001', symbol: 'XS0000000001', name: 'XS0000000001', isin: null, type: 'stock', currency: 'EUR' }
+type FileLine = { day: string; kind: string; about?: string; missing?: 'security' | 'rate' | 'spin_off'
+  movements: [asset: string, quantity: string, role?: 'fee' | 'tax'][] }
+const unknown = (day: string, paid: string): FileLine =>
+  ({ day, kind: 'buy', missing: 'security', movements: [[UNKNOWN.id, '4'], ['cash:EUR', paid], ['cash:EUR', '-1.85', 'fee']] })
+/** Fichier d'exemple d'IBKR : ce que le journal a déjà depuis `from`, et ces lignes, qu'il n'a pas. Dates de la maquette. */
+export const FILE: { account: string; from: string; lines: FileLine[] } = {
+  account: 'ibkr', from: '2026-11-12', lines: [
+    { day: '2026-12-01', kind: 'deposit', movements: [['cash:EUR', '5300.00']] },
+    { day: '2026-12-01', kind: 'exchange', movements: [['cash:EUR', '-3202.12'], ['cash:USD', '3400.00']] },
+    { day: '2026-12-02', kind: 'buy', movements: [['msft', '5'], ['cash:USD', '-2121.00'], ['cash:EUR', '-1.85', 'fee']] },
+    unknown('2026-12-03', '-635.60'),
+    unknown('2026-12-10', '-655.60'),
+    { day: '2026-12-11', kind: 'buy', movements: [['amzn', '6'], ['cash:USD', '-1235.40'], ['cash:EUR', '-1.85', 'fee']] },
+    { day: '2026-12-14', kind: 'dividend', about: 'msft', missing: 'rate', movements: [['cash:USD', '4.55'], ['cash:USD', '-0.68', 'tax']] },
+    { day: '2026-12-15', kind: 'spin_off', missing: 'spin_off', movements: [] },
+    unknown('2026-12-17', '-673.60'),
+  ],
+}

@@ -11,6 +11,8 @@ import { usePage, usePolling } from '../hooks'
 import { label, t, useLang } from '../i18n'
 import { PHONE, useMedia } from '../media'
 import { AddAccount } from '../modules/portfolio/AddAccount'
+import { Import } from '../modules/portfolio/Import'
+import type { Settled } from '../modules/portfolio/import'
 import { AddTransaction } from '../modules/portfolio/AddTransaction'
 import type { Entry } from '../modules/portfolio/transaction'
 import { ModuleNav, ViewNav } from '../modules/Navigation'
@@ -45,7 +47,11 @@ export function DemoApp() {
   const [strategies, setStrategies] = useState(STRATEGIES)
   const [prices, setPrices] = useState<Record<string, EnteredPrice>>({})
   const [newAccounts, setNewAccounts] = useState<Account[]>([])
-  const demo = useMemo(() => createDemo(now, added, trading, { prices, accounts: newAccounts }), [now, added, trading, prices, newAccounts])
+  // Le fichier d'exemple : ce qui a été décidé pour ses lignes, et s'il est importé.
+  const [settled, setSettled] = useState<Settled>({})
+  const [imported, setImported] = useState(false)
+  const demo = useMemo(() => createDemo(now, added, trading, { prices, accounts: newAccounts, imported: imported ? settled : undefined }),
+    [now, added, trading, prices, newAccounts, imported, settled])
   const book = useMemo(() => demo.book(), [demo])
   const [saved, setSaved] = useState<{ text: string; at: string } | null>(null)
   const [scope, setScope] = useState<Scope>({ account: null, currency: 'EUR' })
@@ -173,6 +179,20 @@ export function DemoApp() {
                 setScope({ ...scope, account: id })
                 confirm(route('portfolio'), t('new_account.saved', { name: account.name }))
               }} />
+            ) : current.screen ? (
+              <Import screen={current.screen} file={demo.importFile(settled)} settled={settled} done={imported} phone={phone}
+                broker="Interactive Brokers" account="IBKR" source={t('demo.import_note')} securities={names.securities} close={book.price}
+                onSettle={setSettled}
+                onImport={() => {
+                  setImported(true)
+                  setScope((s) => (s.account && s.account !== 'ibkr' ? { ...s, account: null } : s))
+                  location.hash = href({ ...route('portfolio'), screen: 'import' })
+                }}
+                onUndo={() => {
+                  setImported(false)
+                  setSettled({})
+                  confirm(route('portfolio'), t('import.undone'))
+                }} />
             ) : current.price ? (
               <DemoPrice key={address} demo={demo} asset={current.price} phone={phone} onSave={(price) => {
                 setPrices({ ...prices, [current.price!]: price })
