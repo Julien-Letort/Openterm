@@ -579,6 +579,8 @@
   "demo.example": "Example data",
   "demo.banner": "Example data. Nothing you do here is saved.",
   "demo.leave": "Leave the demo",
+  "demo.feedback": "Feedback",
+  "demo.feedback_failed": "The feedback form could not be opened. A content blocker may be stopping it.",
   "demo.close": "Close",
   "demo.command": "Type MKT, TRD, PORT, PNL, RISK or TAX",
   "demo.unknown_command": "{command}: the demo does not know this command. Try PORT, PNL or TAX.",

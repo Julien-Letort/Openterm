@@ -579,6 +579,8 @@
   "demo.example": "Données d'exemple",
   "demo.banner": "Données d'exemple. Rien de ce que vous faites ici n'est enregistré.",
   "demo.leave": "Quitter la démo",
+  "demo.feedback": "Votre avis",
+  "demo.feedback_failed": "Impossible d’ouvrir le formulaire d’avis. Un bloqueur de contenu l’empêche peut-être.",
   "demo.close": "Fermer",
   "demo.command": "Tapez MKT, TRD, PORT, PNL, RISK ou TAX",
   "demo.unknown_command": "{command} : la démo ne connaît pas cette commande. Essayez PORT, PNL ou TAX.",
