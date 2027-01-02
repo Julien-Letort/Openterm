@@ -619,14 +619,20 @@ A person can also enter what no source gives:
 
 - **The value of a transaction without cash**, such as a crypto swap, a reward or securities moved between accounts:
   `"value": {"amount": "1854.03", "currency": "EUR"}`. It is the worth of everything exchanged or received, without the
-  fees. It is refused when cash is part of the exchange, because the value is then already known.
+  fees; for fees alone, such as network fees paid in crypto, it is their worth. It is refused when cash is part of the exchange,
+  because the value is then already known.
 - **The exchange rate of a transaction**: `"rate": {"source": "USD", "target": "EUR", "rate": "0.92"}` means that 1 USD was
   worth 0.92 EUR. `source` must be a currency of the transaction. `target` can be any other currency, except the other side of
-  a currency exchange, whose amounts already give the rate.
+  a currency exchange, whose amounts already give the rate. Values and rates take the ISO 4217 codes, those the euro replaced, and CNH.
 - **Prices of a security that nothing quotes**: `PUT` and `DELETE /api/ledger/instruments/{id}/prices/{day}`, with
-  `{"price": "4.20", "source": "annual report"}`; `source` is optional. The price is for one unit as it was on that day, before any later
-  split, in the currency of the instrument. That currency is required, and cannot change while there are prices. There is one
-  price a day, up to 500 for each instrument, on up to 200 instruments. They are deleted with the instrument.
+  `{"price": "4.20", "currency": "USD", "source": "annual report"}`; `source` is optional. The price is for one unit as it was on that day, before any later
+  split, in the currency of the instrument. The request repeats that currency, and is refused if another device has changed it in the
+  meantime. It cannot change while there are prices. There is one price a day, up to 500 for each instrument, on up to 200
+  instruments. They are deleted with the instrument.
+
+Prices of an instrument are stored as one JSON text, not one field a day: Firestore indexes every field, and deleting a full
+ledger or account could then exceed the size it allows at once. Amounts in hundredths of a currency (GBX, ILA, ZAC) are refused
+when saving: convert them first. Those already saved are still read.
 
 While `features.new_personal_data` is closed, all three are refused with `not_available`; other transactions are still accepted.
 The export is at version 2 since these were added: a program written for version 1 would not know them. A version 1

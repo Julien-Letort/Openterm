@@ -129,6 +129,7 @@
   "error.ledger_unavailable": "vos opérations sont inaccessibles pour l'instant. Réessayez dans un instant.",
   "error.no_time_zone": "il manque le fuseau horaire de la date.",
   "error.not_available": "cette fonction n'est pas encore disponible.",
+  "error.other_currency": "ce titre a une autre monnaie. Rechargez la page.",
   "error.unknown_account": "ce compte n'existe pas ou plus.",
   "error.unknown_instrument": "ce titre n'existe pas ou plus.",
   "error.confirm_identity": "cette opération demande de vous identifier à nouveau.",

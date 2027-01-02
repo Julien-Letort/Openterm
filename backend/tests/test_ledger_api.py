@@ -3,6 +3,8 @@
 import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -16,6 +18,8 @@ import ledger
 import ledger_api
 import preferences
 from ledger import LedgerError, read_account, read_event, read_instrument, write_event
+from ledger.records import write_price
+from ledger.store import _one_field
 
 URL = "/api/ledger"
 BROKER = {"name": "Courtier", "broker": "Interactive Brokers", "type": "ordinary", "country": "FR", "currency": "EUR"}
@@ -36,7 +40,7 @@ DIVIDEND = {"kind": "dividend", "when": "2026-03-02T20:00:00+00:00", "settles": 
     {"account": "ib", "asset": "cash:USD", "quantity": "4.55", "role": "main"},
     {"account": "ib", "asset": "cash:USD", "quantity": "-0.68", "role": "tax"}],
     "rate": {"source": "USD", "target": "EUR", "rate": "0.920000000000000000000000000001"}}
-PRICE = {"price": "4.20", "source": "Rapport annuel"}
+PRICE = {"price": "4.20", "currency": "USD", "source": "Rapport annuel"}
 
 
 def code(response):
@@ -221,7 +225,7 @@ def fill_entered(person):
     fill(person)
     for path, record in (("instruments/btc", BITCOIN), ("instruments/eth", ETHER), ("events/echange", SWAP),
                          ("events/dividende", DIVIDEND), ("instruments/apple/prices/2026-02-01", PRICE),
-                         ("instruments/apple/prices/2025-12-31", {"price": "0.000000000000000000000000000001", "source": None})):
+                         ("instruments/apple/prices/2025-12-31", {**PRICE, "price": "0.000000000000000000000000000001"})):
         assert person.put(f"{URL}/{path}", json=record).status_code == 204, path
 
 
@@ -233,7 +237,7 @@ def test_entered_values_rates_and_prices_come_back_exactly(person):
     for found in (saved, export):
         assert found["events"][-2:] == [{"id": "echange", **SWAP}, {"id": "dividende", **DIVIDEND}]
         assert found["prices"] == [
-            {"instrument": "apple", "day": "2025-12-31", "price": "0.000000000000000000000000000001", "source": None},
+            {"instrument": "apple", "day": "2025-12-31", **PRICE, "price": "0.000000000000000000000000000001"},
             {"instrument": "apple", "day": "2026-02-01", **PRICE}]
     assert not {"value", "rate"} & saved["events"][0].keys()
     raw = person.base.document(person.user_id).collection("ledger").document("main").collection("events").document("achat").get()
@@ -249,7 +253,7 @@ def test_one_person_cannot_reach_the_prices_of_another(person):
     assert code(other.put(price, json=PRICE)) == (422, "unknown_instrument")
     assert other.delete(price).status_code == 204
     other.put(f"{URL}/instruments/apple", json=APPLE)
-    other.put(price, json={"price": "999"})
+    other.put(price, json={**PRICE, "price": "999"})
     other.delete(f"{URL}/instruments/apple")
     other.delete(URL)
     assert person.get(URL).json() == before
@@ -265,7 +269,7 @@ def test_changing_and_deleting_a_price(person):
     person.put(f"{URL}/instruments/apple", json=APPLE)
     url = f"{URL}/instruments/apple/prices"
     for day, price in (("2026-02-01", "1"), ("2026-01-01", "2"), ("2026-02-01", "0")):
-        assert person.put(f"{url}/{day}", json={"price": price}).status_code == 204
+        assert person.put(f"{url}/{day}", json={"price": price, "currency": "USD"}).status_code == 204
     assert prices() == [("2026-01-01", "2", None), ("2026-02-01", "0", None)]
     for _ in range(2):
         assert person.delete(f"{url}/2026-01-01").status_code == 204
@@ -316,6 +320,73 @@ def test_a_price_never_outlives_its_instrument(person):
             for done in (pool.submit(add), pool.submit(store.delete_instrument, person.user_id, "apple")):
                 done.result()
         assert store.load(person.user_id) == ledger.Book()
+
+
+@emulator
+def test_a_price_saved_during_an_erase_does_not_survive_it(person, monkeypatch):
+    """Juste avant et juste après chaque suppression envoyée à la base."""
+    from google.cloud.firestore_v1.batch import WriteBatch
+
+    store, commit, attempts = ledger_api.store, WriteBatch.commit, []
+
+    def add():
+        if len(attempts) == 20:  # un effacement qui n'en finit pas
+            return
+        try:
+            store.save_price(person.user_id, "apple", ledger.read_price("2026-02-01", PRICE))
+            attempts.append("saved")
+        except LedgerError as exc:
+            attempts.append(exc.code)
+
+    def interrupted(batch, *args, **kwargs):
+        add()
+        done = commit(batch, *args, **kwargs)
+        add()
+        return done
+
+    fill_entered(person)
+    monkeypatch.setattr(WriteBatch, "commit", interrupted)
+    store.erase(person.user_id)
+    monkeypatch.undo()
+    assert attempts[0] == "saved" and attempts[-1] == "unknown_instrument"
+    assert store.load(person.user_id) == ledger.Book()
+
+
+@emulator
+def test_a_price_in_another_currency_is_refused(person):
+    """Un autre appareil a changé la monnaie du titre : 4,20 dollars ne doivent pas devenir 4,20 euros."""
+    price = f"{URL}/instruments/apple/prices/2026-02-01"
+    person.put(f"{URL}/instruments/apple", json={**APPLE, "currency": "EUR"})
+    assert code(person.put(price, json=PRICE)) == (409, "other_currency")
+    assert person.get(URL).json()["prices"] == []
+    assert person.put(price, json={**PRICE, "currency": "EUR"}).status_code == 204
+
+
+@emulator
+def test_prices_of_an_instrument_are_one_short_index_entry(person):
+    """Firestore indexe chaque champ : un champ par jour rendrait une suppression groupée trop grosse pour lui."""
+    store = ledger_api.store
+    person.put(f"{URL}/instruments/apple", json=APPLE)
+    worst = ledger.EnteredPrice(date(2026, 1, 1), Decimal("1" * 20 + "." + "1" * 30), "USD", "x" + "\x01" * 118 + "x")
+    days = [replace(worst, day=date(2025, 1, 1) + timedelta(n)) for n in range(500)]
+    saved = person.base.document(person.user_id).collection("ledger").document("main").collection("prices").document("apple")
+    store.save_price(person.user_id, "apple", days[0])
+    assert [type(value) for value in saved.get().to_dict().values()] == [str]
+    saved.set(_one_field({price.day.isoformat(): write_price(price) for price in days[:-1]}))  # un par un serait trop long
+    store.save_price(person.user_id, "apple", days[-1])
+    assert store.load(person.user_id).prices == {"apple": tuple(days)}
+    assert len(saved.get().get("days").encode()) < 500_000  # Firestore refuse un document de plus de 1 Mio
+
+
+@emulator
+def test_amounts_in_pence_are_refused_but_still_read(person):
+    fill(person)
+    deposit = {"kind": "deposit", "when": BUY["when"], "movements": [{"account": "ib", "asset": "cash:GBX", "quantity": "100"}]}
+    for path, record in (("accounts/b", {**BROKER, "currency": "GBX"}), ("instruments/b", {**APPLE, "currency": "GBX"}), ("events/b", deposit)):
+        assert code(person.put(f"{URL}/{path}", json=record)) == (422, "invalid_currency")
+    saved = person.base.document(person.user_id).collection("ledger").document("main")
+    saved.collection("events").document("b").set({**deposit, "uses": ["ib"]})  # enregistrée avant ce refus
+    assert positions(person)["ib", "cash:GBX"] == "100"
 
 
 @emulator
@@ -459,6 +530,15 @@ def test_what_a_value_and_a_rate_can_go_with():
     assert accepted("transfer", ("a", "eth", "-1"), ("b", "eth", "1"), **worth)
     assert accepted("deposit", ("a", "eth", "1"), **worth)
     assert not accepted("deposit", ("a", "cash:USD", "1"), **worth)
+    fee = {"account": "a", "quantity": "-0.001", "role": "fee"}  # frais de réseau, seuls
+    for asset, allowed in (("eth", True), ("cash:USD", False)):
+        try:
+            read_event("x", {"kind": "fee", "when": BUY["when"], "movements": [{**fee, "asset": asset}], **worth})
+        except LedgerError as exc:
+            assert not allowed and exc.code == "invalid_fee"
+        else:
+            assert allowed
+    assert accepted("deposit", ("a", "cash:CNH", "1"), rate={"source": "CNH", "target": "EUR", "rate": "0.13"})
     assert not accepted("buy", ("a", "eth", "1"), ("a", "cash:USD", "-5"), **worth)
     change = ("a", "cash:USD", "-5"), ("a", "cash:EUR", "4")
     assert accepted("exchange", *change, rate=pound)
@@ -468,12 +548,20 @@ def test_what_a_value_and_a_rate_can_go_with():
 
 @pytest.mark.parametrize("day, record, expected", [
     ("2026-02-30", PRICE, "invalid_date"), ("20260201", PRICE, "invalid_date"), ("1026-02-01", PRICE, "invalid_date"),
-    ("2026-02-01", {"price": "-1"}, "invalid_amount"), ("2026-02-01", {"price": "4,2"}, "invalid_amount"),
-    ("2026-02-01", {"price": "NaN"}, "invalid_amount"), ("2026-02-01", {"price": 4.2}, "invalid_price"),
-    ("2026-02-01", {}, "invalid_price"), ("2026-02-01", None, "invalid_price"), ("2026-02-01", {**PRICE, "currency": "EUR"}, "invalid_price"),
+    ("2026-02-01", {**PRICE, "price": "-1"}, "invalid_amount"), ("2026-02-01", {**PRICE, "price": "4,2"}, "invalid_amount"),
+    ("2026-02-01", {**PRICE, "price": "NaN"}, "invalid_amount"), ("2026-02-01", {**PRICE, "price": 4.2}, "invalid_price"),
+    ("2026-02-01", {}, "invalid_price"), ("2026-02-01", None, "invalid_price"), ("2026-02-01", {"price": "4.2"}, "invalid_price"),
+    ("2026-02-01", {**PRICE, "currency": "euro"}, "invalid_currency"), ("2026-02-01", {**PRICE, "extra": 1}, "invalid_price"),
     ("2026-02-01", {**PRICE, "source": "x" * 121}, "invalid_price"),
 ])
 def test_refused_prices(day, record, expected):
     with pytest.raises(LedgerError) as error:
         ledger.read_price(day, record)
     assert error.value.code == expected
+
+
+def test_zero_has_no_sign():
+    expired = read_event("x", {**BUY, "movements": [BUY["movements"][0], {**BUY["movements"][1], "quantity": "-0.00"}]})
+    assert write_event(expired)["movements"][1]["quantity"] == "0.00"
+    worthless = ledger.Book(prices={"a": (ledger.read_price("2026-02-01", {**PRICE, "price": "-0"}),)})
+    assert worthless.written()["prices"][0]["price"] == "0"

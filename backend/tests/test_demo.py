@@ -51,5 +51,5 @@ def test_the_real_ledger_accepts_what_the_demo_lets_people_enter():
     assert swap.value == ledger.Money(Decimal("1854.03"), "EUR")
     assert dividend.rate == ledger.ExchangeRate("USD", "EUR", Decimal("0.92"))
     entered = {"price": 4.2, "day": "2026-12-14"}
-    price = ledger.read_price(entered["day"], {"price": text(entered["price"])})
-    assert price == ledger.EnteredPrice(date(2026, 12, 14), Decimal("4.2"))
+    price = ledger.read_price(entered["day"], {"price": text(entered["price"]), "currency": "EUR"})  # Alnéo est en euros
+    assert price == ledger.EnteredPrice(date(2026, 12, 14), Decimal("4.2"), "EUR")

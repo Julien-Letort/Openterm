@@ -23,8 +23,10 @@ from errors import http_error
 CODES = {
     "currency_in_use", "in_use", "incomplete", "invalid_account", "invalid_amount", "invalid_currency", "invalid_date",
     "invalid_instrument", "invalid_isin", "invalid_price", "invalid_split", "invalid_transaction", "ledger_full",
-    "no_time_zone", "unknown_account", "unknown_instrument",
+    "no_time_zone", "other_currency", "unknown_account", "unknown_instrument",
 }
+# La demande est juste, mais pas avec ce qui est enregistré.
+CONFLICTS = {"currency_in_use", "in_use", "ledger_full", "other_currency"}
 
 log = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/api/ledger")
@@ -41,7 +43,7 @@ def _run(request: Request, action: Callable[[ledger.Store, str], T]) -> T:
         return action(store, user["id"])
     except ledger.LedgerError as exc:
         code = exc.code if exc.code in CODES else "invalid_transaction"
-        raise http_error(409 if code in ("currency_in_use", "in_use", "ledger_full") else 422, code) from None
+        raise http_error(409 if code in CONFLICTS else 422, code) from None
     except HTTPException:
         raise
     except Exception as exc:  # le message de la bibliothèque contient l'identifiant de la personne
@@ -108,7 +110,7 @@ def save_event(request: Request, id: str, record: dict[str, Any] = Body()) -> No
 
 @router.put("/instruments/{id}/prices/{day}", status_code=204, dependencies=[Depends(features.new_personal_data)])
 def save_price(request: Request, id: str, day: str, record: dict[str, Any] = Body()) -> None:
-    """Prix saisi pour un titre que rien ne cote, dans sa monnaie. Un seul par jour : le dernier envoyé reste."""
+    """Prix saisi pour un titre que rien ne cote, dans la monnaie du titre, à répéter. Un seul par jour : le dernier envoyé reste."""
     _run(request, lambda own, user_id: own.save_price(user_id, id, ledger.read_price(day, record)))
 
 

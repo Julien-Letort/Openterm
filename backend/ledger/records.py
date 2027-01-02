@@ -150,6 +150,7 @@ class _ExchangeRate(_Record):
 
 class _Price(_Record):
     price: Amount
+    currency: Currency  # répétée : si un autre appareil a changé celle du titre, ce prix est refusé
     source: _text(120) | None = None
 
 
@@ -207,11 +208,11 @@ def read_event(id: str, record: Any) -> Event:
 
 def read_price(day: str, record: Any) -> EnteredPrice:
     p = read(_Price, record, "invalid_price")
-    return EnteredPrice(read_day(day), amount(p.price), p.source)
+    return EnteredPrice(read_day(day), amount(p.price), p.currency, p.source)
 
 
 def _write(value: Decimal) -> str:
-    return format(value, "f")  # str() écrirait parfois « 1E-7 »
+    return format(value or abs(value), "f")  # str() écrirait parfois « 1E-7 » ; abs : « 0 », pas « -0 »
 
 
 def write_event(event: Event) -> dict[str, Any]:
@@ -232,7 +233,11 @@ def write_event(event: Event) -> dict[str, Any]:
 
 
 def write_price(price: EnteredPrice) -> dict[str, Any]:
-    return {"price": _write(price.price), "source": price.source}
+    return {"price": _write(price.price), "currency": price.currency, "source": price.source}
+
+
+def currencies(event: Event) -> set[str]:
+    return set() if isinstance(event, Split) else {c for m in event.movements if (c := currency_of(m.asset))}
 
 
 def uses(event: Event) -> tuple[set[str], set[str]]:

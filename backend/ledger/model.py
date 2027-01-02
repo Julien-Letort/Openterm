@@ -26,7 +26,11 @@ CURRENCIES = frozenset(
     "MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG "
     "SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST "
     "XAF XCD XCG XOF XPF YER ZAR ZMW ZWG "
+    "CNH "  # yuan échangé hors de Chine : pas un code ISO, mais les courtiers l'utilisent
     "ATS BEF BGN CYP DEM EEK ESP FIM FRF GRD HRK IEP ITL LTL LUF LVL MTL NLG PTE SIT SKK".split())
+
+# Centièmes que des sources donnent comme des monnaies : 100 GBX font 1 GBP. Lus comme une livre, ils fausseraient tout.
+HUNDREDTHS = frozenset({"GBX", "ILA", "ZAC"})
 
 _CASH = "cash:"
 
@@ -156,11 +160,13 @@ class EnteredPrice:
 
     day: date
     price: Decimal
+    currency: str
     source: str | None = None  # d'où vient ce prix
 
     def __post_init__(self) -> None:
         if _checked(self.price) < 0:
             raise LedgerError("invalid_amount")
+        cash(self.currency)
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,7 +178,7 @@ class Transaction:
     about: str | None = None  # titre qui verse le dividende
     settles: date | None = None
     sequence: int = 0  # ordre au même instant : un relevé ne donne souvent que le jour
-    value: Money | None = None  # ce que valait en tout ce qui a été échangé ou reçu sans argent, sans compter les frais
+    value: Money | None = None  # ce que valait en tout ce qui a été échangé ou reçu sans argent, hors frais ; ou les frais, s'ils sont seuls
     rate: ExchangeRate | None = None  # remplace le taux du jour pour cette opération
 
     def __post_init__(self) -> None:
@@ -213,7 +219,7 @@ Event = Transaction | Split
 
 def _value_makes_sense(t: Transaction) -> bool:
     """S'il y a de l'argent dans l'échange, sa valeur est déjà connue."""
-    return t.value is None or (bool(t.main) and all(currency_of(m.asset) is None for m in t.main))
+    return t.value is None or all(currency_of(m.asset) is None for m in t.main or t.movements)
 
 
 def _rate_makes_sense(t: Transaction) -> bool:
