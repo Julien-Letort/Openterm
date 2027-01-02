@@ -76,12 +76,15 @@ class Daily:
 
 
 class Source(Protocol):
+    code: str  # nom de la source, à montrer avec les cours
+
     def daily(self, symbol: str, start: date) -> Daily:
         """Cours depuis `start`. SourceDown si la source est en panne, une autre erreur si ce symbole n'a rien."""
 
 
 class Yahoo:
     """Yahoo Finance, par yfinance : pour un usage personnel seulement (#21)."""
+    code = "YAHOO"  # comme LiveProvider.source dans app.py : l'interface le traduit
 
     def daily(self, symbol: str, start: date) -> Daily:
         import yfinance as yf  # import différé, comme dans app.py
