@@ -10,19 +10,20 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Any, TypeVar
 
-from fastapi import APIRouter, Body, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 import account
+import features
 import ledger
 import preferences
 from errors import http_error
 
 # Refus du journal que l'interface traduit. Ceux d'un type d'opération (« invalid_buy »…) donnent invalid_transaction.
 CODES = {
-    "in_use", "incomplete", "invalid_account", "invalid_amount", "invalid_currency", "invalid_date", "invalid_instrument",
-    "invalid_isin", "invalid_split", "invalid_transaction", "ledger_full", "no_time_zone", "unknown_account",
-    "unknown_instrument",
+    "currency_in_use", "in_use", "incomplete", "invalid_account", "invalid_amount", "invalid_currency", "invalid_date",
+    "invalid_instrument", "invalid_isin", "invalid_price", "invalid_split", "invalid_transaction", "ledger_full",
+    "no_time_zone", "unknown_account", "unknown_instrument",
 }
 
 log = logging.getLogger("uvicorn.error")
@@ -40,7 +41,9 @@ def _run(request: Request, action: Callable[[ledger.Store, str], T]) -> T:
         return action(store, user["id"])
     except ledger.LedgerError as exc:
         code = exc.code if exc.code in CODES else "invalid_transaction"
-        raise http_error(409 if code in ("in_use", "ledger_full") else 422, code) from None
+        raise http_error(409 if code in ("currency_in_use", "in_use", "ledger_full") else 422, code) from None
+    except HTTPException:
+        raise
     except Exception as exc:  # le message de la bibliothèque contient l'identifiant de la personne
         log.error("Journal inaccessible : %s", type(exc).__name__)
         raise http_error(503, "ledger_unavailable") from None
@@ -55,7 +58,7 @@ def _load(own: ledger.Store, user_id: str) -> ledger.Book:
 
 @router.get("")
 def read(request: Request) -> dict:
-    """Comptes, titres et opérations, de la plus ancienne à la plus récente."""
+    """Comptes, titres, opérations, de la plus ancienne à la plus récente, et prix saisis."""
     return _run(request, _load).written()
 
 
@@ -93,7 +96,25 @@ def save_instrument(request: Request, id: str, record: dict[str, Any] = Body()) 
 
 @router.put("/events/{id}", status_code=204)
 def save_event(request: Request, id: str, record: dict[str, Any] = Body()) -> None:
-    _run(request, lambda own, user_id: own.save_event(user_id, ledger.read_event(id, record)))
+    """La valeur et le taux saisis sont de nouvelles données personnelles : refusés tant qu'elles sont fermées."""
+    def save(own: ledger.Store, user_id: str) -> None:
+        event = ledger.read_event(id, record)
+        if isinstance(event, ledger.Transaction) and (event.value or event.rate):
+            features.new_personal_data()
+        own.save_event(user_id, event)
+
+    _run(request, save)
+
+
+@router.put("/instruments/{id}/prices/{day}", status_code=204, dependencies=[Depends(features.new_personal_data)])
+def save_price(request: Request, id: str, day: str, record: dict[str, Any] = Body()) -> None:
+    """Prix saisi pour un titre que rien ne cote, dans sa monnaie. Un seul par jour : le dernier envoyé reste."""
+    _run(request, lambda own, user_id: own.save_price(user_id, id, ledger.read_price(day, record)))
+
+
+@router.delete("/instruments/{id}/prices/{day}", status_code=204, dependencies=[Depends(features.new_personal_data)])
+def delete_price(request: Request, id: str, day: str) -> None:
+    _run(request, lambda own, user_id: own.delete_price(user_id, id, ledger.read_day(day)))
 
 
 @router.delete("/accounts/{id}", status_code=204)
@@ -104,6 +125,7 @@ def delete_account(request: Request, id: str) -> None:
 
 @router.delete("/instruments/{id}", status_code=204)
 def delete_instrument(request: Request, id: str) -> None:
+    """Refusé tant que des opérations l'utilisent. Ses prix saisis s'effacent avec lui."""
     _run(request, lambda own, user_id: own.delete_instrument(user_id, id))
 
 

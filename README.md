@@ -615,6 +615,23 @@ Each person's ledger is in Firestore, under their account (`backend/ledger/store
 access to it under `/api/ledger`: accounts, instruments, transactions (`events`), positions at any date, export and deletion. The caller
 chooses the identifiers, so sending the same request twice adds nothing. Quantities are text in the database, the API and the export.
 
+A person can also enter what no source gives:
+
+- **The value of a transaction without cash**, such as a crypto swap, a reward or securities moved between accounts:
+  `"value": {"amount": "1854.03", "currency": "EUR"}`. It is the worth of everything exchanged or received, without the
+  fees. It is refused when cash is part of the exchange, because the value is then already known.
+- **The exchange rate of a transaction**: `"rate": {"source": "USD", "target": "EUR", "rate": "0.92"}` means that 1 USD was
+  worth 0.92 EUR. `source` must be a currency of the transaction. `target` can be any other currency, except the other side of
+  a currency exchange, whose amounts already give the rate.
+- **Prices of a security that nothing quotes**: `PUT` and `DELETE /api/ledger/instruments/{id}/prices/{day}`, with
+  `{"price": "4.20", "source": "annual report"}`; `source` is optional. The price is for one unit as it was on that day, before any later
+  split, in the currency of the instrument. That currency is required, and cannot change while there are prices. There is one
+  price a day, up to 500 for each instrument, on up to 200 instruments. They are deleted with the instrument.
+
+While `features.new_personal_data` is closed, all three are refused with `not_available`; other transactions are still accepted.
+The export is at version 2 since these were added: a program written for version 1 would not know them. A version 1
+file is also a valid version 2 file, without `prices`.
+
 These tests need a local Firestore, as CI does; without it they are skipped:
 `gcloud emulators firestore start --host-port=localhost:8085`, then
 `FIRESTORE_EMULATOR_HOST=localhost:8085 python -m pytest backend/tests`.

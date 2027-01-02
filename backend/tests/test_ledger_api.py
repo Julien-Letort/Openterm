@@ -11,6 +11,7 @@ from test_auth import auth0, client, sign_in  # noqa: F401  (fixtures)
 from test_preferences import emulator
 
 import account
+import features
 import ledger
 import ledger_api
 import preferences
@@ -25,6 +26,17 @@ BUY = {"kind": "buy", "when": "2026-01-03T15:30:00-05:00", "settles": "2026-01-0
     {"account": "ib", "asset": "cash:USD", "quantity": "-1", "role": "fee"}]}
 SPLIT = {"kind": "split", "when": "2026-02-01T00:00:00+00:00", "account": "ib", "asset": "apple", "new": "4", "old": "1",
          "sequence": 0}
+EMPTY = {"accounts": [], "instruments": [], "events": [], "prices": []}
+ETHER, BITCOIN = ({"symbol": symbol, "name": None, "isin": None, "type": "crypto", "currency": "EUR"} for symbol in ("ETH", "BTC"))
+SWAP = {"kind": "swap", "when": "2026-03-01T20:00:00+00:00", "settles": None, "sequence": 0, "about": None, "movements": [
+    {"account": "ib", "asset": "btc", "quantity": "-0.02", "role": "main"},
+    {"account": "ib", "asset": "eth", "quantity": "0.559", "role": "main"}],
+    "value": {"amount": "1854.030", "currency": "EUR"}}
+DIVIDEND = {"kind": "dividend", "when": "2026-03-02T20:00:00+00:00", "settles": None, "sequence": 0, "about": "apple", "movements": [
+    {"account": "ib", "asset": "cash:USD", "quantity": "4.55", "role": "main"},
+    {"account": "ib", "asset": "cash:USD", "quantity": "-0.68", "role": "tax"}],
+    "rate": {"source": "USD", "target": "EUR", "rate": "0.920000000000000000000000000001"}}
+PRICE = {"price": "4.20", "source": "Rapport annuel"}
 
 
 def code(response):
@@ -59,17 +71,17 @@ def positions(person, at=None):
 
 @emulator
 def test_what_is_saved_comes_back(person):
-    assert person.get(URL).json() == {"accounts": [], "instruments": [], "events": []}
+    assert person.get(URL).json() == EMPTY
     fill(person)
     saved = {"accounts": [{"id": "ib", **BROKER}], "instruments": [{"id": "apple", **APPLE}],
-             "events": [{"id": "achat", **BUY}, {"id": "division", **SPLIT}]}
+             "events": [{"id": "achat", **BUY}, {"id": "division", **SPLIT}], "prices": []}
     assert person.get(URL).json() == saved
     assert positions(person) == {("ib", "apple"): "40", ("ib", "cash:USD"): "-1501.10"}
     assert positions(person, "2026-01-31T00:00:00+00:00")["ib", "apple"] == "10"
     assert positions(person, "2026-01-01T00:00:00+00:00") == {}
     export = person.get(f"{URL}/export")
     assert "attachment" in export.headers["content-disposition"]
-    assert {k: v for k, v in export.json().items() if k in saved} == saved and export.json()["version"] == 1
+    assert {k: v for k, v in export.json().items() if k in saved} == saved and export.json()["version"] == 2
 
 
 @emulator
@@ -77,7 +89,7 @@ def test_one_person_cannot_reach_the_ledger_of_another(person):
     fill(person)
     before = person.get(URL).json()
     other = person.another()
-    assert other.get(URL).json() == {"accounts": [], "instruments": [], "events": []} and positions(other) == {}
+    assert other.get(URL).json() == EMPTY and positions(other) == {}
     assert code(other.put(f"{URL}/events/achat", json=BUY)) == (422, "unknown_account")  # les mêmes identifiants, mais chez elle
     for path in ("events/achat", "events/division", "instruments/apple", "accounts/ib", ""):
         assert other.delete(f"{URL}/{path}".rstrip("/")).status_code == 204
@@ -155,11 +167,11 @@ def test_erasing_the_ledger(person, monkeypatch):
     person.base.write(person.user_id, preferences.Preferences(lang="es"))
     fill(person)
     assert person.delete(URL).status_code == 204 and person.delete(URL).status_code == 204
-    assert person.get(URL).json() == {"accounts": [], "instruments": [], "events": []}
+    assert person.get(URL).json() == EMPTY
     assert person.base.read(person.user_id).lang == "es"  # le reste du compte n'a pas bougé
     fill(person)
     account.Data(person.base).erase(person.user_id)  # suppression du compte sur le site
-    assert person.get(URL).json() == {"accounts": [], "instruments": [], "events": []}
+    assert person.get(URL).json() == EMPTY
 
 
 @emulator
@@ -204,10 +216,149 @@ def test_the_database_does_not_answer(client, auth0, monkeypatch, store, caplog)
     assert "auth0|1" not in caplog.text
 
 
+def fill_entered(person):
+    """Tout ce qui se saisit à la main : la valeur d'un échange, un taux et des prix."""
+    fill(person)
+    for path, record in (("instruments/btc", BITCOIN), ("instruments/eth", ETHER), ("events/echange", SWAP),
+                         ("events/dividende", DIVIDEND), ("instruments/apple/prices/2026-02-01", PRICE),
+                         ("instruments/apple/prices/2025-12-31", {"price": "0.000000000000000000000000000001", "source": None})):
+        assert person.put(f"{URL}/{path}", json=record).status_code == 204, path
+
+
+@emulator
+def test_entered_values_rates_and_prices_come_back_exactly(person):
+    fill_entered(person)
+    fill_entered(person)  # un second envoi n'ajoute rien
+    saved, export = person.get(URL).json(), person.get(f"{URL}/export").json()
+    for found in (saved, export):
+        assert found["events"][-2:] == [{"id": "echange", **SWAP}, {"id": "dividende", **DIVIDEND}]
+        assert found["prices"] == [
+            {"instrument": "apple", "day": "2025-12-31", "price": "0.000000000000000000000000000001", "source": None},
+            {"instrument": "apple", "day": "2026-02-01", **PRICE}]
+    assert not {"value", "rate"} & saved["events"][0].keys()
+    raw = person.base.document(person.user_id).collection("ledger").document("main").collection("events").document("achat").get()
+    assert raw.to_dict() == {**BUY, "uses": ["apple", "ib"]}  # les autres opérations gardent leur forme
+
+
+@emulator
+def test_one_person_cannot_reach_the_prices_of_another(person):
+    fill_entered(person)
+    before = person.get(URL).json()
+    other, price = person.another(), f"{URL}/instruments/apple/prices/2026-02-01"
+    assert other.get(URL).json() == EMPTY
+    assert code(other.put(price, json=PRICE)) == (422, "unknown_instrument")
+    assert other.delete(price).status_code == 204
+    other.put(f"{URL}/instruments/apple", json=APPLE)
+    other.put(price, json={"price": "999"})
+    other.delete(f"{URL}/instruments/apple")
+    other.delete(URL)
+    assert person.get(URL).json() == before
+    stranger = TestClient(person.app, base_url="https://tradingdata.fr", follow_redirects=False)
+    for method in ("PUT", "DELETE"):
+        assert code(stranger.request(method, price, json=PRICE)) == (401, "signed_out")
+
+
+@emulator
+def test_changing_and_deleting_a_price(person):
+    def prices():
+        return [(p["day"], p["price"], p["source"]) for p in person.get(URL).json()["prices"]]
+    person.put(f"{URL}/instruments/apple", json=APPLE)
+    url = f"{URL}/instruments/apple/prices"
+    for day, price in (("2026-02-01", "1"), ("2026-01-01", "2"), ("2026-02-01", "0")):
+        assert person.put(f"{url}/{day}", json={"price": price}).status_code == 204
+    assert prices() == [("2026-01-01", "2", None), ("2026-02-01", "0", None)]
+    for _ in range(2):
+        assert person.delete(f"{url}/2026-01-01").status_code == 204
+        assert prices() == [("2026-02-01", "0", None)]
+    person.delete(f"{url}/2026-02-01")
+    assert prices() == [] and person.delete(f"{url}/2026-02-01").status_code == 204
+
+
+@emulator
+def test_prices_follow_their_instrument(person):
+    apple, price = f"{URL}/instruments/apple", f"{URL}/instruments/apple/prices/2026-02-01"
+    assert code(person.put(price, json=PRICE)) == (422, "unknown_instrument")
+    person.put(apple, json={**APPLE, "currency": None})
+    assert code(person.put(price, json=PRICE)) == (422, "invalid_instrument")  # 4,20 quoi ?
+    person.put(apple, json=APPLE)
+    person.put(price, json=PRICE)
+    for currency in ("EUR", None):
+        assert code(person.put(apple, json={**APPLE, "currency": currency})) == (409, "currency_in_use")
+    assert person.put(apple, json={**APPLE, "symbol": "NEW"}).status_code == 204
+    assert len(person.get(URL).json()["prices"]) == 1
+    assert person.delete(apple).status_code == 204
+    assert person.get(URL).json() == EMPTY
+    person.put(apple, json=APPLE)
+    assert person.get(URL).json()["prices"] == []  # le même identifiant ne retrouve pas d'anciens prix
+    assert person.put(apple, json={**APPLE, "currency": "EUR"}).status_code == 204
+
+
+@emulator
+def test_an_instrument_in_use_keeps_its_prices(person):
+    fill_entered(person)
+    assert code(person.delete(f"{URL}/instruments/apple")) == (409, "in_use")
+    assert len(person.get(URL).json()["prices"]) == 2
+
+
+@emulator
+def test_a_price_never_outlives_its_instrument(person):
+    store, price = ledger_api.store, ledger.read_price("2026-02-01", PRICE)
+
+    def add():
+        try:
+            store.save_price(person.user_id, "apple", price)
+        except LedgerError as exc:
+            assert exc.code == "unknown_instrument"
+
+    for _ in range(3):
+        store.save_instrument(person.user_id, "apple", read_instrument(APPLE))
+        with ThreadPoolExecutor(2) as pool:
+            for done in (pool.submit(add), pool.submit(store.delete_instrument, person.user_id, "apple")):
+                done.result()
+        assert store.load(person.user_id) == ledger.Book()
+
+
+@emulator
+def test_limits_on_prices(person, monkeypatch):
+    settings = ledger.Store.load.__globals__
+    monkeypatch.setitem(settings["MOST"], "prices", 1)
+    monkeypatch.setitem(settings, "MOST_DAYS", 2)
+    for id in ("a", "b"):
+        person.put(f"{URL}/instruments/{id}", json=APPLE)
+    for day in ("01", "02", "01"):  # remplacer un prix reste possible
+        assert person.put(f"{URL}/instruments/a/prices/2026-01-{day}", json=PRICE).status_code == 204
+    assert code(person.put(f"{URL}/instruments/a/prices/2026-01-03", json=PRICE)) == (409, "ledger_full")
+    assert code(person.put(f"{URL}/instruments/b/prices/2026-01-01", json=PRICE)) == (409, "ledger_full")
+
+
+@emulator
+def test_erasing_the_entered_prices(person):
+    everything = person.base.document(person.user_id).collection("ledger").document("main").collection("prices")
+    for erase in (lambda: person.delete(URL), lambda: account.Data(person.base).erase(person.user_id)):
+        fill_entered(person)
+        assert len(list(everything.stream())) == 1
+        erase()
+        assert list(everything.stream()) == [] and person.get(URL).json() == EMPTY
+
+
+@emulator
+def test_closed_until_encryption(person, monkeypatch):
+    fill_entered(person)
+    before = person.get(URL).json()
+    monkeypatch.setattr(features, "OPEN", False)
+    for path, record in (("events/echange", SWAP), ("events/dividende", DIVIDEND), ("instruments/apple/prices/2026-02-01", PRICE)):
+        assert code(person.put(f"{URL}/{path}", json=record)) == (404, "not_available")
+    assert code(person.delete(f"{URL}/instruments/apple/prices/2026-02-01")) == (404, "not_available")
+    assert person.get(URL).json() == before
+    for id, record in (("echange", SWAP), ("dividende", DIVIDEND)):  # sans ces champs, rien ne change
+        plain = {k: v for k, v in record.items() if k not in ("value", "rate")}
+        assert person.put(f"{URL}/events/{id}", json=plain).status_code == 204
+
+
 # ------------------------------------------------------------------ forme écrite, sans base
 
 def test_events_are_written_and_read_back():
-    for id, record in (("achat", BUY), ("division", SPLIT)):
+    for id, record in (("achat", BUY), ("division", SPLIT), ("echange", SWAP), ("dividende", DIVIDEND)):
         assert write_event(read_event(id, json.loads(json.dumps(record)))) == record
     small = read_event("r", {**BUY, "movements": [{**m, "quantity": q} for m, q in zip(BUY["movements"], ("1e-7", "-1E+2", "-1"))]})
     assert [m["quantity"] for m in write_event(small)["movements"]] == ["0.0000001", "-100", "-1"]
@@ -261,3 +412,68 @@ def test_refused_accounts():
                               ({"country": "France"}, "invalid_account"), ({"currency": "euro"}, "invalid_currency")):
         with pytest.raises(LedgerError, match=expected):
             read_account({**BROKER, **changes})
+
+
+EURO = {"source": "USD", "target": "EUR", "rate": "0.92"}
+
+
+@pytest.mark.parametrize("record, changes, expected", [
+    (SWAP, {"value": {"amount": 1854.03, "currency": "EUR"}}, "invalid_transaction"),
+    (SWAP, {"value": 1854.03}, "invalid_transaction"),
+    (SWAP, {"value": {"amount": "1854.03"}}, "invalid_transaction"),
+    (SWAP, {"value": {"amount": "0", "currency": "EUR"}}, "invalid_amount"),
+    (SWAP, {"value": {"amount": "-1", "currency": "EUR"}}, "invalid_amount"),
+    (SWAP, {"value": {"amount": "NaN", "currency": "EUR"}}, "invalid_amount"),
+    (SWAP, {"value": {"amount": "1", "currency": "EUE"}}, "invalid_currency"),
+    (SWAP, {"value": {"amount": "1", "currency": "euro"}}, "invalid_currency"),
+    (SWAP, {"rate": EURO}, "invalid_swap"),  # pas de dollars dans cette opération
+    (DIVIDEND, {"value": SWAP["value"]}, "invalid_dividend"),  # l'argent reçu est déjà sa valeur
+    (DIVIDEND, {"rate": 0.92}, "invalid_transaction"),
+    (DIVIDEND, {"rate": {**EURO, "rate": 0.92}}, "invalid_transaction"),
+    (DIVIDEND, {"rate": {**EURO, "rate": "0"}}, "invalid_amount"),
+    (DIVIDEND, {"rate": {**EURO, "rate": "Infinity"}}, "invalid_amount"),
+    (DIVIDEND, {"rate": {**EURO, "target": "EUE"}}, "invalid_currency"),
+    (DIVIDEND, {"rate": {**EURO, "target": "USD"}}, "invalid_currency"),
+    (DIVIDEND, {"rate": {"source": "EUR", "target": "USD", "rate": "1.08"}}, "invalid_dividend"),  # à l'envers
+    (SPLIT, {"rate": EURO}, "invalid_split"),
+    (SPLIT, {"value": SWAP["value"]}, "invalid_split"),
+])
+def test_refused_values_and_rates(record, changes, expected):
+    with pytest.raises(LedgerError) as error:
+        read_event("x", {**record, **changes})
+    assert error.value.code == expected
+
+
+def test_what_a_value_and_a_rate_can_go_with():
+    def accepted(kind, *moves, **rest):
+        movements = [{"account": account, "asset": asset, "quantity": quantity} for account, asset, quantity in moves]
+        record = {"kind": kind, "when": BUY["when"], "movements": movements, **rest}
+        try:
+            return write_event(read_event("x", record)) and True
+        except LedgerError as exc:
+            assert exc.code == f"invalid_{kind}"
+            return False
+    worth, pound = {"value": {"amount": "5", "currency": "USD"}}, {"source": "USD", "target": "GBP", "rate": "0.8"}
+    assert accepted("reward", ("a", "eth", "1"), **worth)
+    assert accepted("reward", ("a", "eth", "1"), **worth, rate=pound)  # le taux de la valeur
+    assert accepted("transfer", ("a", "eth", "-1"), ("b", "eth", "1"), **worth)
+    assert accepted("deposit", ("a", "eth", "1"), **worth)
+    assert not accepted("deposit", ("a", "cash:USD", "1"), **worth)
+    assert not accepted("buy", ("a", "eth", "1"), ("a", "cash:USD", "-5"), **worth)
+    change = ("a", "cash:USD", "-5"), ("a", "cash:EUR", "4")
+    assert accepted("exchange", *change, rate=pound)
+    assert not accepted("exchange", *change, rate=EURO)  # le change donne déjà ce taux
+    assert accepted("buy", ("a", "eth", "1"), ("a", "cash:USD", "-5"), rate=pound, value=None)
+
+
+@pytest.mark.parametrize("day, record, expected", [
+    ("2026-02-30", PRICE, "invalid_date"), ("20260201", PRICE, "invalid_date"), ("1026-02-01", PRICE, "invalid_date"),
+    ("2026-02-01", {"price": "-1"}, "invalid_amount"), ("2026-02-01", {"price": "4,2"}, "invalid_amount"),
+    ("2026-02-01", {"price": "NaN"}, "invalid_amount"), ("2026-02-01", {"price": 4.2}, "invalid_price"),
+    ("2026-02-01", {}, "invalid_price"), ("2026-02-01", None, "invalid_price"), ("2026-02-01", {**PRICE, "currency": "EUR"}, "invalid_price"),
+    ("2026-02-01", {**PRICE, "source": "x" * 121}, "invalid_price"),
+])
+def test_refused_prices(day, record, expected):
+    with pytest.raises(LedgerError) as error:
+        ledger.read_price(day, record)
+    assert error.value.code == expected

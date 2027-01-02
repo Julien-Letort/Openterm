@@ -18,9 +18,11 @@ from typing import Annotated, Any, Literal, TypeVar
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-from ledger.model import Event, Kind, LedgerError, Movement, Role, Split, Transaction, amount, cash, currency_of
+from ledger.model import (
+    EnteredPrice, Event, ExchangeRate, Kind, LedgerError, Money, Movement, Role, Split, Transaction, amount, cash, currency_of,
+)
 
-FORMAT = {"format": "tradingdata.fr/ledger", "version": 1}  # en tête de l'export
+FORMAT = {"format": "tradingdata.fr/ledger", "version": 2}  # en tête de l'export ; 2 : valeurs, taux et prix saisis
 SPLIT = "split"  # à la place du type d'opération
 
 
@@ -87,7 +89,7 @@ def _when(text: str) -> datetime:
     return when
 
 
-def _day(text: str) -> date:
+def read_day(text: str) -> date:
     if not re.fullmatch(r"\d{4}-\d\d-\d\d", text):
         raise LedgerError("invalid_date")
     return _when(text).date()
@@ -135,6 +137,22 @@ class _Movement(_Record):
     role: Role = Role.MAIN
 
 
+class _Money(_Record):
+    amount: Amount
+    currency: Currency
+
+
+class _ExchangeRate(_Record):
+    source: Currency
+    target: Currency
+    rate: Amount
+
+
+class _Price(_Record):
+    price: Amount
+    source: _text(120) | None = None
+
+
 class _Transaction(_Record):
     kind: Kind
     when: Annotated[str, Field(max_length=40)]
@@ -142,6 +160,8 @@ class _Transaction(_Record):
     about: Id | None = None
     settles: Annotated[str, Field(max_length=10)] | None = None
     sequence: Sequence = 0
+    value: _Money | None = None
+    rate: _ExchangeRate | None = None
 
 
 class _Split(_Record):
@@ -180,7 +200,14 @@ def read_event(id: str, record: Any) -> Event:
         return Split(id, _when(s.when), s.account, s.asset, amount(s.new), amount(s.old), s.sequence)
     t = read(_Transaction, record, "invalid_transaction")
     movements = tuple(Movement(m.account, m.asset, amount(m.quantity), m.role) for m in t.movements)
-    return Transaction(id, t.kind, _when(t.when), movements, t.about, t.settles and _day(t.settles), t.sequence)
+    return Transaction(id, t.kind, _when(t.when), movements, t.about, t.settles and read_day(t.settles), t.sequence,
+                       t.value and Money(amount(t.value.amount), t.value.currency),
+                       t.rate and ExchangeRate(t.rate.source, t.rate.target, amount(t.rate.rate)))
+
+
+def read_price(day: str, record: Any) -> EnteredPrice:
+    p = read(_Price, record, "invalid_price")
+    return EnteredPrice(read_day(day), amount(p.price), p.source)
 
 
 def _write(value: Decimal) -> str:
@@ -191,11 +218,21 @@ def write_event(event: Event) -> dict[str, Any]:
     if isinstance(event, Split):
         return {"kind": SPLIT, "when": event.when.isoformat(), "account": event.account, "asset": event.asset,
                 "new": _write(event.new), "old": _write(event.old), "sequence": event.sequence}
-    return {
+    record = {
         "kind": event.kind.value, "when": event.when.isoformat(),
         "movements": [{"account": m.account, "asset": m.asset, "quantity": _write(m.quantity), "role": m.role.value}
                       for m in event.movements],
         "about": event.about, "settles": event.settles and event.settles.isoformat(), "sequence": event.sequence}
+    # Absents s'ils n'ont pas été saisis : les autres opérations gardent leur forme.
+    if event.value:
+        record["value"] = {"amount": _write(event.value.amount), "currency": event.value.currency}
+    if event.rate:
+        record["rate"] = {"source": event.rate.source, "target": event.rate.target, "rate": _write(event.rate.rate)}
+    return record
+
+
+def write_price(price: EnteredPrice) -> dict[str, Any]:
+    return {"price": _write(price.price), "source": price.source}
 
 
 def uses(event: Event) -> tuple[set[str], set[str]]:
@@ -213,9 +250,12 @@ class Book:
     accounts: dict[str, Account] = field(default_factory=dict)
     instruments: dict[str, Instrument] = field(default_factory=dict)
     events: tuple[Event, ...] = ()
+    prices: dict[str, tuple[EnteredPrice, ...]] = field(default_factory=dict)  # par titre, du plus ancien au plus récent
 
     def written(self) -> dict[str, Any]:
         def listed(items: Mapping[str, _Record]) -> list[dict[str, Any]]:
             return [{"id": key, **item.model_dump(mode="json")} for key, item in items.items()]
         return {"accounts": listed(self.accounts), "instruments": listed(self.instruments),
-                "events": [{"id": event.id, **write_event(event)} for event in self.events]}
+                "events": [{"id": event.id, **write_event(event)} for event in self.events],
+                "prices": [{"instrument": id, "day": price.day.isoformat(), **write_price(price)}
+                           for id, prices in self.prices.items() for price in prices]}
