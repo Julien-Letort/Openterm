@@ -271,6 +271,8 @@ def test_a_period_that_ends_on_february_29():
     ({**ABOVE, "fee": 5}, "invalid_amount"),
     ({**ABOVE, "fee": "NaN"}, "invalid_amount"),
     ({**ABOVE, "fee": "0.00001"}, "invalid_amount"),
+    ({**ABOVE, "fee": "0e999999999"}, "invalid_amount"),
+    ({**ABOVE, "capital": "1e999999999"}, "invalid_amount"),
     ({**ABOVE, "capital": "99"}, "invalid_amount"),
     ({**ABOVE, "capital": "1e10"}, "invalid_amount"),
     ({**ABOVE, "capital": "100", "fee": "100"}, "invalid_amount"),
@@ -279,3 +281,8 @@ def test_wrong_settings_are_refused(record, code):
     with pytest.raises(StrategyError) as error:
         read_rules(record)
     assert error.value.code == code
+
+
+@pytest.mark.parametrize("fee", ["0", "-0", "0e30", "0.0000"])
+def test_no_fee_is_written_as_zero(fee):
+    assert float(text := format(read_rules({**ABOVE, "fee": fee}).fee * 13, "f")) == 0 and "-" not in text and len(text) < 8

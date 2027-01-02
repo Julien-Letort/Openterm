@@ -158,7 +158,9 @@ def test_a_transfer_loses_nothing_on_the_way():
         Transaction("t", Kind.TRANSFER, day(1), moves)
 
 
-@pytest.mark.parametrize("text", ["", "abc", "1,5", "NaN", "Infinity", "1e20", "0." + "0" * 30 + "1"])
+@pytest.mark.parametrize("text", ["", "abc", "1,5", "NaN", "Infinity", "1e20", "0." + "0" * 30 + "1",
+                                  # Courts à écrire, mais trop grands pour un calcul, ou trop longs une fois écrits en entier.
+                                  "1e999999999", "-1e999999999", "1e-999999999", "0e999999999"])
 def test_unreadable_amounts_are_refused(text):
     with pytest.raises(LedgerError, match="invalid_amount"):
         amount(text)

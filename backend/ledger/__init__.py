@@ -10,7 +10,7 @@ doivent partir des mêmes opérations.
 from ledger.model import (
     Event, Kind, LedgerError, Movement, Role, Split, Transaction, amount, cash, currency_of,
 )
-from ledger.positions import Holding, holdings, in_order
+from ledger.positions import Holding, after_split, holdings, in_order
 from ledger.records import (
     FORMAT, Account, AccountType, Book, Instrument, InstrumentType, is_isin, read_account, read_event, read_instrument,
     write_event,
@@ -19,6 +19,6 @@ from ledger.store import Store
 
 __all__ = [
     "FORMAT", "Account", "AccountType", "Book", "Event", "Holding", "Instrument", "InstrumentType", "Kind", "LedgerError",
-    "Movement", "Role", "Split", "Store", "Transaction", "amount", "cash", "currency_of", "holdings", "in_order",
+    "Movement", "Role", "Split", "Store", "Transaction", "after_split", "amount", "cash", "currency_of", "holdings", "in_order",
     "is_isin", "read_account", "read_event", "read_instrument", "write_event",
 ]

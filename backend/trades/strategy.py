@@ -7,9 +7,9 @@ Ne pas connaître l'avenir : une décision prise à la clôture d'une séance es
 premier jour suit donc le signal de la veille de la période. L'achat mensuel ne regarde aucun cours : il a lieu à
 l'ouverture de la première séance de la période, puis de chaque mois, et le nombre de mois est connu d'avance.
 
-Argent : montants, frais et quantités sont des Decimal, et leurs sommes et produits sont exacts. Seule la quantité achetée
-est arrondie, vers le bas, à 12 décimales : on ne dépense jamais plus que prévu, et le reste demeure en argent. Les comparaisons
-de moyennes sont exactes aussi. Les statistiques (baisse, part investie, taux par an, courbes) sont en virgule flottante.
+Argent : montants, frais et quantités sont des Decimal, et leurs sommes et produits sont exacts. Deux arrondis seulement :
+la quantité achetée, vers le bas, à 12 décimales (on ne dépense jamais plus que prévu, et le reste demeure en argent), et les
+parts d'un achat mensuel, au centime, dont le total reste exactement le capital. Les comparaisons de moyennes sont exactes. Les statistiques (baisse, part investie, taux par an, courbes) sont en virgule flottante.
 
 Sans un cours dont le résultat dépend, StrategyError donne un code, jamais un chiffre approché.
 """
@@ -128,7 +128,7 @@ def _money(text: Any) -> Decimal:
         raise StrategyError("invalid_amount") from None
     if -value.as_tuple().exponent > MONEY_DECIMALS:
         raise StrategyError("invalid_amount")
-    return value
+    return value + 0  # « -0 » devient 0
 
 
 def needed_from(rules: Rules, today: date) -> date:
