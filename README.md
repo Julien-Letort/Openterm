@@ -638,9 +638,9 @@ like any other, so positions are a sum. Quantities are exact decimals, never flo
 country has its own rule, and all of them must start from the same transactions.
 
 `portfolio.value()` gives the value and the gains of a ledger on a day, in the display currency. Each transaction counts at the
-exchange rate of its date: nothing is calculated in euros and converted afterwards. The cost is a weighted average per account,
-without fees, which are shown apart; it is not a tax calculation. Cash in another currency can gain or lose too. A reward costs
-nothing, and a transfer between accounts keeps its cost. A swap counts at the market value of what is received, or of what
+exchange rate of its date: nothing is calculated in euros and converted afterwards. The cost is a weighted average across all
+accounts, even when only one is shown, without fees, which are shown apart; it is not a tax calculation. Cash in another currency can gain or lose too. A reward costs
+nothing, and a transfer between accounts changes no cost. A swap counts at the market value of what is received, or of what
 is given if that is unknown. A security deposited or withdrawn counts at its market value. When a price
 or a rate is missing, the amount is unknown and each total names the assets it leaves out. It receives its prices from outside:
 they must be real, and those of the time, not adjusted for later splits.

@@ -3,12 +3,14 @@
 Chaque opération compte au taux de change de sa date. Calculer en euros puis convertir au taux du jour donnerait un gain
 à un Américain dont les actions américaines n'ont pas bougé.
 
-Le prix de revient est un prix moyen pondéré, par compte et sans les frais, qui sont à part. Ce n'est pas un calcul
+Le prix de revient est un prix moyen pondéré, sans les frais, qui sont à part. Il est commun à tous les comptes, même si un
+seul est affiché : un titre a le même prix de revient partout, et un virement ne change rien. Ce n'est pas un calcul
 d'impôt : chaque pays a sa règle (module tax).
 
 L'argent est un actif comme un autre : des dollars gardés par quelqu'un qui compte en euros gagnent ou perdent aussi.
 
-Il y a toujours : valeur − versements = gain + impôts retenus (négatifs).
+Pour tous les comptes ensemble : valeur − versements = gain + impôts retenus (négatifs). Pour un seul, ce n'est pas
+toujours vrai : un achat sur un autre compte change le prix de revient, donc le gain.
 
 Le jour d'une opération est celui de son propre fuseau. Des opérations du même jour saisies dans des fuseaux très éloignés
 peuvent donc compter dans un autre ordre : le total reste juste, mais pas toujours sa part réalisée.
@@ -105,7 +107,7 @@ class Valuation:
 
 @dataclass(slots=True)
 class _Lot:
-    """Coûts du même signe que la quantité : négatifs pour une vente à découvert ou un découvert."""
+    """Un actif, tous comptes réunis. Coûts du même signe que la quantité : négatifs pour une vente à découvert ou un découvert."""
 
     quantity: Decimal = ZERO
     cost: Decimal = ZERO  # monnaie d'affichage
@@ -138,17 +140,21 @@ class _Calculation:
                  convert: Convert) -> None:
         self.book, self.prices, self.currency, self.day, self.convert = book, prices, currency, day, convert
         self.accounts = accounts
-        self.lots: dict[tuple[str, str], _Lot] = {}
+        self.held: dict[tuple[str, str], Decimal] = {}  # quantité de chaque actif sur chaque compte
+        self.lots: dict[str, _Lot] = {}
         self.results: dict[str, Result] = {}
         self.exchanged, self.interest, self.fees, self.tax, self.paid_in = (Total() for _ in range(5))
         self.natives: dict[str, str | None] = {}
-        self.today: dict[tuple[str, str], tuple[Decimal, Decimal]] = {}  # argent du jour : quantité et coût
+        self.today: dict[str, dict[str, tuple[Decimal, Decimal]]] = {}  # argent du jour, par compte : quantité et coût
 
     def shown(self, account: str) -> bool:
         return self.accounts is None or account in self.accounts
 
-    def lot(self, account: str, asset: str) -> _Lot:
-        return self.lots.setdefault((account, asset), _Lot())
+    def lot(self, asset: str) -> _Lot:
+        return self.lots.setdefault(asset, _Lot())
+
+    def hold(self, account: str, asset: str, quantity: Decimal) -> None:
+        self.held[account, asset] = self.held.get((account, asset), ZERO) + quantity
 
     def result(self, asset: str) -> Result:
         return self.results.setdefault(asset, Result())
@@ -184,24 +190,31 @@ class _Calculation:
         return cost
 
     def place(self, account: str, asset: str, quantity: Decimal, cost: Decimal, native: Decimal) -> None:
+        self.hold(account, asset, quantity)
         if currency_of(asset):
-            held, paid = self.today.get((account, asset), (ZERO, ZERO))
-            self.today[account, asset] = held + quantity, paid + cost
+            today = self.today.setdefault(asset, {})
+            held, paid = today.get(account, (ZERO, ZERO))
+            today[account] = held + quantity, paid + cost
         else:
-            self.enter(account, asset, quantity, cost, native)
+            self.realise(self.lot(asset).move(quantity, cost, native), asset, {account: quantity})
 
-    def settle(self, *keys: tuple[str, str]) -> None:
+    def settle(self) -> None:
         """L'argent d'une même journée se compense : changer des euros pour payer un titre en dollars, ou l'impôt retenu sur
         un dividende, n'est pas vendre les dollars déjà détenus."""
-        for key in keys or tuple(self.today):
-            quantity, cost = self.today.pop(key, (ZERO, ZERO))
+        for asset, moved in self.today.items():
+            quantity, cost = (sum(column, ZERO) for column in zip(*moved.values()))
             if quantity:
-                self.enter(*key, quantity, cost, quantity)
+                gain = self.lot(asset).move(quantity, cost, quantity)
+                # Le gain revient aux comptes qui ont bougé dans ce sens.
+                self.realise(gain, asset, {a: q for a, (q, _) in moved.items() if q * quantity > 0})
+        self.today.clear()
 
-    def enter(self, account: str, asset: str, quantity: Decimal, cost: Decimal, native: Decimal) -> None:
-        gain = self.lot(account, asset).move(quantity, cost, native)
-        if self.shown(account) and gain != 0:  # NaN != 0 : un gain inconnu est compté comme manquant
-            (self.exchanged if currency_of(asset) else self.result(asset).realised).add(gain, asset)
+    def realise(self, gain: Decimal, asset: str, moved: dict[str, Decimal]) -> None:
+        """Compte le gain des comptes affichés, selon ce que chacun a retiré."""
+        ours = sum((q for account, q in moved.items() if self.shown(account)), ZERO)
+        if ours and gain != 0:  # NaN != 0 : un gain inconnu est compté comme manquant
+            total = self.exchanged if currency_of(asset) else self.result(asset).realised
+            total.add(gain * (ours / sum(moved.values(), ZERO)), asset)
 
     def add(self, total: Total, m: Movement, amount: Decimal) -> None:
         if self.shown(m.account):
@@ -209,8 +222,14 @@ class _Calculation:
 
     def split(self, s: Split) -> None:
         """Ni gain ni perte : le même prix payé, pour un autre nombre de titres."""
-        lot = self.lot(s.account, s.asset)
-        lot.quantity = ledger.after_split(lot.quantity, s)
+        before = self.held.get((s.account, s.asset), ZERO)
+        after = self.held[s.account, s.asset] = ledger.after_split(before, s)
+        lot = self.lot(s.asset)
+        old, lot.quantity = lot.quantity, lot.quantity + after - before
+        if old and old * lot.quantity <= 0:
+            # Historique incomplet, ou poussière arrondie à zéro : il n'y a plus rien à quoi rattacher ce coût.
+            self.realise(-lot.cost, s.asset, {s.account: Decimal(1)})
+            lot.cost = lot.native = ZERO
 
     def transaction(self, t: Transaction) -> None:
         day = t.when.date()
@@ -257,39 +276,44 @@ class _Calculation:
                 self.add(self.fees if m.role is Role.FEE else self.tax, m, amount)
 
     def transfer(self, main: tuple[Movement, ...], day: date) -> None:
-        """Ni achat ni vente : le prix de revient suit. Pour un seul des deux comptes, c'est un versement à ce prix."""
+        """Ni achat ni vente. Pour un seul des deux comptes, c'est un versement ou un retrait, au prix de revient."""
         given, received = sorted(main, key=lambda m: m.quantity)
-        self.settle((given.account, given.asset), (received.account, received.asset))
-        source, quantity = self.lot(given.account, given.asset), received.quantity
-        cost = native = ZERO
-        covered = min(max(source.quantity, ZERO), quantity)
-        if covered:
-            part = covered / source.quantity
-            cost, native = source.cost * part, source.native * part
-            source.quantity -= covered
-            source.cost = source.cost - cost if source.quantity else ZERO
-            source.native = source.native - native if source.quantity else ZERO
-        if rest := quantity - covered:  # découvert, ou historique incomplet : ce qui manque compte à sa valeur du jour
-            amount, currency = self.worth(given.asset, rest, day)
-            more = self.converted(amount, currency, self.currency, day)
-            also = rest if currency_of(given.asset) else self.converted(amount, currency, self.native(given.asset), day)
-            self.enter(given.account, given.asset, -rest, -more, -also)
-            cost, native = cost + more, native + also
-        self.enter(received.account, received.asset, quantity, cost, native)
+        for m in main:
+            self.hold(m.account, m.asset, m.quantity)
         if self.shown(given.account) != self.shown(received.account):
+            cost = received.quantity * self.average(given.asset, day)
             self.add(self.paid_in, given, -cost)
             self.add(self.paid_in, received, cost)
 
-    def position(self, account: str, asset: str, lot: _Lot) -> dict:
+    def average(self, asset: str, day: date) -> Decimal:
+        """Prix de revient d'une unité ; à défaut (rien d'acheté, découvert), sa valeur ce jour-là."""
+        lot = self.lot(asset)
+        quantity, cost = lot.quantity, lot.cost
+        today = self.today.get(asset, {}).values()
+        if (more := sum((q for q, _ in today), ZERO)) > 0:
+            quantity, cost = quantity + more, cost + sum((c for _, c in today), ZERO)
+        if quantity > 0:
+            return cost / quantity
+        amount, currency = self.worth(asset, Decimal(1), day)
+        return self.converted(amount, currency, self.currency, day)
+
+    def position(self, account: str, asset: str, quantity: Decimal) -> dict:
         money = currency_of(asset)
         price = Price(Decimal(1), money) if money else self.prices(asset, self.day)
-        worth = lot.quantity * price.amount if price else UNKNOWN
+        worth = quantity * price.amount if price else UNKNOWN
         value = self.converted(worth, price and price.currency, self.currency, self.day)
-        unrealised = value - lot.cost
+        lot = self.lot(asset)
+        if lot.quantity:
+            part = quantity / lot.quantity
+            cost, native = lot.cost * part, lot.native * part
+        else:  # un compte doit ce qu'un autre détient : rien n'a été payé, et rien n'est gagné
+            cost, native = value, worth
+        unrealised = value - cost
         # Rien payé : pas de taux d'achat, tout vient du cours.
-        effect = (worth - lot.native) * (lot.cost / lot.native) if lot.native else unrealised
-        return {"account": account, "asset": asset, "quantity": lot.quantity, "currency": money or self.native(asset),
-                "price": price and _known(price.amount), "average_cost": _known(lot.native / lot.quantity), "value": _known(value),
+        effect = (worth - native) * (cost / native) if native else unrealised
+        return {"account": account, "asset": asset, "quantity": quantity, "currency": money or self.native(asset),
+                "price": price and _known(price.amount), "average_cost": _known(lot.native / lot.quantity) if lot.quantity else None,
+                "value": _known(value),
                 "unrealised": _known(unrealised), "price_effect": _known(effect), "currency_effect": _known(unrealised - effect)}
 
     def run(self) -> Valuation:
@@ -304,8 +328,8 @@ class _Calculation:
             self.split(event) if isinstance(event, Split) else self.transaction(event)
         self.settle()
 
-        found = [self.position(account, asset, lot) for (account, asset), lot in sorted(self.lots.items())
-                 if lot.quantity and self.shown(account)]
+        found = [self.position(account, asset, quantity) for (account, asset), quantity in sorted(self.held.items())
+                 if quantity and self.shown(account)]
         totals = {name: Total() for name in ("value", "unrealised", "price_effect", "currency_effect")}
         for p in found:
             for name, total in totals.items():

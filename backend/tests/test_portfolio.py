@@ -153,33 +153,56 @@ def test_a_swap_without_any_price_leaves_the_cost_unknown():
     assert v.unrealised.missing == {"eth"} and v.realised.missing == {"obscure"} and v.gain.missing == {"eth", "obscure"}
 
 
-def test_a_transfer_keeps_the_cost_and_is_not_a_gain():
+def test_the_cost_is_the_same_on_every_account():
+    """Décidé par Simon le 2027-01-02."""
+    events = [event(D1, "deposit", ("EUR", "1000")), event(D1, "deposit", ("EUR", "1000", "main", "b")),
+              event(D1, "buy", ("obscure", "1"), ("EUR", "-100")),
+              event(D1, "buy", ("obscure", "3", "main", "b"), ("EUR", "-420", "main", "b"))]
+    assert {p.account: p.average_cost for p in valued(events).positions if p.asset == "obscure"} == {"a": 130, "b": 130}
+    [_, alone] = valued(events, accounts=["a"]).positions
+    assert alone.average_cost == 130  # même si un seul compte est affiché
+    events.append(event(D2, "sell", ("obscure", "-1"), ("EUR", "150")))
+    assert valued(events).realised.amount == valued(events, accounts=["a"]).realised.amount == 20
+    assert valued(events, accounts=["b"]).realised.amount == 0
+
+
+def test_money_sold_is_a_gain_of_the_account_that_sold_it():
+    events = [event(D1, "deposit", ("USD", "100")), event(D1, "deposit", ("USD", "100", "main", "b")),
+              event(D2, "exchange", ("USD", "-50", "main", "b"), ("EUR", "45", "main", "b"))]
+    assert [valued(events, accounts=shown).realised.amount for shown in (None, ["a"], ["b"])] == [near("5"), 0, near("5")]
+
+
+def test_a_transfer_is_not_a_gain():
     events = [event(D1, "deposit", ("USD", "1000")), event(D1, "buy", ("apple", "4"), ("USD", "-800")),
               event(D2, "transfer", ("apple", "-1"), ("apple", "1", "main", "b")),
               event(D2, "transfer", ("USD", "-100"), ("USD", "100", "main", "b"))]
     v = valued(events)
     assert v.realised.amount == 0 and v.paid_in.amount == near("800") and balanced(v)
-    assert {(p.account, p.asset): p.average_cost for p in v.positions if p.asset == "apple"} == {
-        ("a", "apple"): 200, ("b", "apple"): 200}
+    assert {p.account: p.average_cost for p in v.positions if p.asset == "apple"} == {"a": 200, "b": 200}
     b = valued(events, accounts=["b"])
     assert b.paid_in.amount == near("240")  # 200 $ + 100 $ à 0,80
     assert b.value.amount == near("230") and balanced(b) and balanced(valued(events, accounts=["a"]))
 
 
-def test_a_transfer_of_more_than_is_known_keeps_the_known_cost():
+def test_a_transfer_of_more_than_is_known_changes_no_cost():
     events = [event(D1, "deposit", ("EUR", "3000")), event(D1, "buy", ("btc", "0.9"), ("EUR", "-2700")),
               event(D2, "transfer", ("btc", "-1"), ("btc", "1", "main", "b"))]
     v = valued(events)
     assert v.realised.amount == 0 and balanced(v)
-    held = {p.account: p for p in v.positions if p.asset == "btc"}
-    assert held["b"].average_cost == near("3060")  # 2 700 €, et 0,1 au cours de 3 600 €
-    assert (held["a"].quantity, held["a"].average_cost) == (D("-0.1"), near("3600"))
+    assert {p.account: (p.quantity, p.average_cost) for p in v.positions if p.asset == "btc"} == {
+        "a": (D("-0.1"), near("3000")), "b": (1, near("3000"))}
+
+
+def test_a_transfer_from_an_empty_account():
+    """Il manque l'achat : un compte doit ce que l'autre détient."""
+    v = valued([event(D1, "transfer", ("btc", "-1"), ("btc", "1", "main", "b"))])
+    assert [(p.quantity, p.average_cost, p.unrealised) for p in v.positions] == [(-1, None, 0), (1, None, 0)]
+    assert v.value.amount == v.gain.amount == 0
 
 
 def test_a_transfer_of_an_unknown_cost_realises_nothing():
-    events = [event(D1, "deposit", ("obscure", "2")), event(D2, "transfer", ("obscure", "-1"), ("obscure", "1", "main", "b"))]
-    for v in (valued(events), valued(events[:1] + [event(D2, "transfer", ("obscure", "-2"), ("obscure", "2", "main", "b"))])):
-        assert not v.realised.missing and v.unrealised.missing == {"obscure"}
+    v = valued([event(D1, "deposit", ("obscure", "2")), event(D2, "transfer", ("obscure", "-2"), ("obscure", "2", "main", "b"))])
+    assert not v.realised.missing and v.unrealised.missing == {"obscure"}
 
 
 def test_an_exchange_with_one_unknown_rate_is_not_a_loss():
@@ -279,9 +302,13 @@ def test_nothing_is_lost_or_counted_twice(seed):
         ])()
     events = [some() for _ in range(40)]
     for currency in ("EUR", "USD", "GBP"):
-        for accounts in (None, ["a"], ["b"]):
-            v = valued(events, currency, accounts=accounts)
-            assert balanced(v) and not v.gain.missing
-            assert v.unrealised.amount == near(v.price_effect.amount + v.currency_effect.amount)
+        every, a, b = (valued(events, currency, accounts=accounts) for accounts in (None, ["a"], ["b"]))
+        assert balanced(every)
+        for v in (every, a, b):
+            assert not v.gain.missing and v.unrealised.amount == near(v.price_effect.amount + v.currency_effect.amount)
+        # Les deux comptes font le tout.
+        for name in ("value", "unrealised", "realised", "dividends", "fees", "tax", "gain", "paid_in"):
+            assert getattr(a, name).amount + getattr(b, name).amount == near(getattr(every, name).amount), name
+        for v, shown in ((every, "ab"), (a, "a"), (b, "b")):
             assert {(p.account, p.asset): p.quantity for p in v.positions} == {
-                key: q for key, q in ledger.holdings(events).items() if not accounts or key.account in accounts}
+                key: q for key, q in ledger.holdings(events).items() if key.account in shown}
