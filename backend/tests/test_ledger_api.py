@@ -1,6 +1,7 @@
 """Le journal enregistré, à travers ses adresses. Avec un vrai Firestore local : voir test_preferences.py."""
 
 import json
+import re
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -8,6 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from conftest import BACKEND
 from starlette.testclient import TestClient
 from test_auth import auth0, client, sign_in  # noqa: F401  (fixtures)
 from test_preferences import emulator
@@ -189,6 +191,48 @@ def test_a_deleted_account_can_no_longer_write(person, monkeypatch):
     assert code(person.put(f"{URL}/accounts/ib", json=BROKER)) == (401, "signed_out")
 
 
+WRITES = [("PUT", "accounts/ib", BROKER), ("PUT", "instruments/apple", APPLE), ("PUT", "events/achat", BUY),
+          ("PUT", "events/division", SPLIT), ("PUT", "instruments/apple/prices/2026-02-01", PRICE),
+          ("DELETE", "instruments/apple/prices/2026-02-01", None), ("DELETE", "instruments/apple", None), ("DELETE", "accounts/ib", None)]
+
+
+@emulator
+@pytest.mark.parametrize("method, path, record", WRITES)
+def test_a_write_already_under_way_does_not_survive_the_deletion_of_the_account(person, monkeypatch, method, path, record):
+    """La suppression se fait en entier entre la vérification de la connexion et l'écriture."""
+    data, signed_in = account.Data(person.base), account.signed_in
+    monkeypatch.setattr(account, "data", data)
+    fill_entered(person)
+
+    def deleted_just_after(request):
+        user = signed_in(request)
+        data.mark(user["id"])
+        data.erase(user["id"])
+        return user
+
+    monkeypatch.setattr(account, "signed_in", deleted_just_after)
+    assert code(person.request(method, f"{URL}/{path}", json=record)) == (401, "signed_out")
+    assert list(person.base.document(person.user_id).collections()) == []
+
+
+@emulator
+def test_a_person_who_comes_back_after_a_deletion_can_write(person, auth0, monkeypatch):  # noqa: F811
+    """Le même compte Google garde son identifiant : la trace de l'ancienne suppression ne doit pas le bloquer."""
+    monkeypatch.setattr(account, "data", account.Data(person.base))
+    account.data.mark(person.user_id)
+    assert code(person.put(f"{URL}/accounts/ib", json=BROKER)) == (401, "signed_out")
+    auth0.claims = {"sub": person.user_id, "email": "x@example.com"}
+    sign_in(person, auth0)
+    assert person.put(f"{URL}/accounts/ib", json=BROKER).status_code == 204
+
+
+def test_every_write_checks_that_the_account_still_exists():
+    """Une écriture ajoutée plus tard, en lot par exemple, doit passer par _in_transaction."""
+    source = (BACKEND / "ledger" / "store.py").read_text(encoding="utf-8")
+    assert source.count("firestore.transactional(") == 1
+    assert not re.search(r"(?<!transaction)\.(set|create|update)\(", source)
+
+
 @emulator
 def test_limits(person, monkeypatch):
     monkeypatch.setitem(ledger.Store.load.__globals__["MOST"], "accounts", 1)
@@ -308,20 +352,26 @@ def test_an_instrument_in_use_keeps_its_prices(person):
 
 @emulator
 def test_a_price_never_outlives_its_instrument(person):
+    from google.api_core.exceptions import Aborted  # la base renonce parfois quand deux demandes s'attendent
+
     store, price = ledger_api.store, ledger.read_price("2026-02-01", PRICE)
 
-    def add():
+    def attempt(action):
         try:
-            store.save_price(person.user_id, "apple", price)
+            action()
+        except Aborted:
+            pass
         except LedgerError as exc:
             assert exc.code == "unknown_instrument"
 
     for _ in range(3):
         store.save_instrument(person.user_id, "apple", read_instrument(APPLE))
         with ThreadPoolExecutor(2) as pool:
-            for done in (pool.submit(add), pool.submit(store.delete_instrument, person.user_id, "apple")):
-                done.result()
-        assert store.load(person.user_id) == ledger.Book()
+            list(pool.map(attempt, (lambda: store.save_price(person.user_id, "apple", price),
+                                    lambda: store.delete_instrument(person.user_id, "apple"))))
+        book = store.load(person.user_id)
+        assert book.prices.keys() <= book.instruments.keys()
+        store.erase(person.user_id)
 
 
 @emulator

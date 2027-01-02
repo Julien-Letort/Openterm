@@ -40,7 +40,7 @@ def _run(request: Request, action: Callable[[ledger.Store, str], T]) -> T:
     if not store:
         raise http_error(503, "ledger_unavailable")
     try:
-        return action(store, user["id"])
+        return action(store.checked(account.still_exists(request)), user["id"])
     except ledger.LedgerError as exc:
         code = exc.code if exc.code in CODES else "invalid_transaction"
         raise http_error(409 if code in CONFLICTS else 422, code) from None

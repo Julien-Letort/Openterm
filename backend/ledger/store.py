@@ -52,10 +52,16 @@ def _check_units(used: set[str]) -> None:
 
 class Store:
     """`document` donne le document d'une personne (preferences.Store.document). Une panne de la base lève l'exception de
-    la bibliothèque ; un refus, LedgerError."""
+    la bibliothèque ; un refus, LedgerError.
 
-    def __init__(self, document: Callable[[str], Any]) -> None:
-        self._document = document
+    `check` reçoit chaque transaction avant toute écriture, et lève une exception pour la refuser."""
+
+    def __init__(self, document: Callable[[str], Any], check: Callable[[Any], None] | None = None) -> None:
+        self._document, self._check = document, check
+
+    def checked(self, check: Callable[[Any], None]) -> Store:
+        """Le même journal, qui vérifie en plus à chaque écriture que la personne a encore le droit d'écrire."""
+        return Store(self._document, check)
 
     def _all(self, user_id: str, name: str) -> Any:
         return self._document(user_id).collection("ledger").document("main").collection(name)
@@ -185,11 +191,16 @@ class Store:
 
         self._in_transaction(document, delete)
 
-    @staticmethod
-    def _in_transaction(document: Any, action: Callable[[Any], None]) -> None:
+    def _in_transaction(self, document: Any, action: Callable[[Any], None]) -> None:
+        """Par ici passe tout ce qui enregistre ou modifie ; seuls des effacements s'en passent."""
         from google.cloud import firestore  # long à charger, et inutile sans comptes
 
-        firestore.transactional(action)(document._client.transaction())
+        def run(transaction: Any) -> None:
+            if self._check:
+                self._check(transaction)
+            action(transaction)
+
+        firestore.transactional(run)(document._client.transaction())
 
     def erase(self, user_id: str) -> None:
         """Efface tout le journal, les opérations d'abord. En cas de panne au milieu, on peut recommencer.

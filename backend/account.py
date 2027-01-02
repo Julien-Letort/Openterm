@@ -18,7 +18,8 @@ Un module dont les données sont sous users/{identifiant} n'a rien à faire. Pou
     @account.erases
     def erase_reports(user_id: str) -> None: ...      # lève une exception si tout n'est pas effacé ; peut être rappelée
 
-Et avant toute lecture ou écriture au nom d'une personne : account.signed_in(request).
+Et avant toute lecture ou écriture au nom d'une personne : account.signed_in(request). Dans une
+transaction qui écrit : account.still_exists(request).
 
 Auth0 : une application « Machine to Machine » qui a les droits de MANAGEMENT_SCOPES, dans les variables
 AUTH0_MANAGEMENT_*. Sans elles, le site marche et le profil dit d'écrire à l'adresse de contact. Jamais celles de la
@@ -131,8 +132,8 @@ class Data:
         self._trace(user_id).set({"at": now, "expires": now + timedelta(seconds=auth.SESSION_SECONDS)},
                                  **self.store.limits)
 
-    def deleted_at(self, user_id: str) -> float | None:
-        saved = self._trace(user_id).get(**self.store.limits).to_dict()
+    def deleted_at(self, user_id: str, transaction: Any = None) -> float | None:
+        saved = self._trace(user_id).get(transaction=transaction, **self.store.limits).to_dict()
         return saved["at"].timestamp() if saved else None
 
     def erase(self, user_id: str) -> None:
@@ -209,6 +210,10 @@ def is_deleted(session: Mapping[str, Any]) -> bool:
     except Exception as exc:
         log.warning("Suppressions illisibles : %s", type(exc).__name__)
         return False
+    return _ends(session, deleted)
+
+
+def _ends(session: Mapping[str, Any], deleted: float | None) -> bool:
     return deleted is not None and deleted >= session.get("since", 0)  # sans date : session d'avant cette règle
 
 
@@ -220,6 +225,18 @@ def signed_in(request: Request) -> dict:
     if not session.get("user"):
         raise http_error(401, "signed_out")
     return session["user"]
+
+
+def still_exists(request: Request) -> Callable[[Any], None]:
+    """Vérification à faire en premier dans la transaction Firestore qui écrit. Après signed_in, le compte peut être supprimé
+    avant que l'écriture n'arrive : elle recréerait des données que plus rien n'effacerait."""
+    session = dict(request.scope.get("session", {}))
+
+    def check(transaction: Any) -> None:
+        if data and _ends(session, data.deleted_at(session["user"]["id"], transaction)):
+            raise http_error(401, "signed_out")
+
+    return check
 
 
 def recently_confirmed(session: Mapping[str, Any]) -> bool:

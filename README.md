@@ -672,7 +672,10 @@ A person can also enter what no source gives:
   instruments. They are deleted with the instrument.
 
 Prices of an instrument are stored as one JSON text, not one field a day: Firestore indexes every field, and deleting a full
-ledger or account could then exceed the size it allows at once. Amounts in a smaller unit (GBX, ILA, KWF, USX, ZAC) are refused
+ledger or account could then exceed the size it allows at once. Every write reads the trace of deleted accounts in its own database transaction (`account.still_exists`), so that one already under
+way when an account is deleted is refused instead of creating data that nothing would erase.
+
+Amounts in a smaller unit (GBX, ILA, KWF, USX, ZAC) are refused
 when saving: convert them first. Those already saved are still read.
 
 While `features.new_personal_data` is closed, all three are refused with `not_available`; other transactions are still accepted.
