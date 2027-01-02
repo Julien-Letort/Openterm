@@ -41,7 +41,7 @@ def holdings(events: Iterable[Event], at: datetime | None = None) -> dict[Holdin
         if isinstance(event, Split):
             key = Holding(event.account, event.asset)
             if key in held:
-                held[key] = _split(held[key], event)
+                held[key] = after_split(held[key], event)
             continue
         for m in event.movements:
             key = Holding(m.account, m.asset)
@@ -49,8 +49,8 @@ def holdings(events: Iterable[Event], at: datetime | None = None) -> dict[Holdin
     return {key: quantity for key, quantity in held.items() if quantity}
 
 
-def _split(quantity: Decimal, split: Split) -> Decimal:
-    """Exact si possible ; sinon arrondi à 18 décimales (10 titres regroupés par 3 en font 3,333…)."""
+def after_split(quantity: Decimal, split: Split) -> Decimal:
+    """Quantité après la division. Exacte si possible ; sinon arrondi à 18 décimales (10 titres regroupés par 3 en font 3,333…)."""
     total = _EXACT.multiply(quantity, split.new)
     try:
         exact = _EXACT.divide(total, split.old)
