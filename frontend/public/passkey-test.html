@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Passkey test · tradingdata.fr</title>
+    <!-- Essai jetable pour #72, à ne pas fusionner : en anglais seulement. Rien n'est envoyé au serveur. -->
+    <link rel="stylesheet" href="/legal.css" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      button { font: inherit; padding: 10px 14px; margin: 4px 8px 4px 0; background: #1c1c1c; color: #ffa028; border: 1px solid #ffa028; border-radius: 4px; cursor: pointer; }
+      button:disabled { color: #8a8a8a; border-color: #444; cursor: default; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #2a2a2a; padding: 10px; }
+      .status { min-height: 1.6em; font-weight: 600; }
+      .ok { color: #4cd07d; }
+      .bad { color: #ff6b6b; }
+    </style>
+  </head>
+  <body>
+    <h1>Can a passkey encrypt data on this device?</h1>
+    <p>
+      A test for <a href="https://github.com/Julien-Letort/Openterm/issues/72">issue #72</a>. It uses a made-up sentence,
+      and sends nothing to our server. It creates up to two passkeys on this device, named "tradingdata.fr test".
+    </p>
+
+    <section id="asked">
+      <h2>Test 1: passkey made for encryption</h2>
+      <p>The best case: the passkey is created with encryption in mind.</p>
+      <button data-do="create">1. Create the passkey</button>
+      <button data-do="encrypt">2. Encrypt</button>
+      <button data-do="decrypt">3. Reload and decrypt</button>
+      <p class="status" role="status"></p>
+    </section>
+
+    <section id="plain">
+      <h2>Test 2: ordinary passkey</h2>
+      <p>Created without mentioning encryption, as a sign-in service might do. This is the case that matters for Auth0.
+        It may not work: that is a useful result too.</p>
+      <button data-do="create">1. Create the passkey</button>
+      <button data-do="encrypt">2. Encrypt</button>
+      <button data-do="decrypt">3. Reload and decrypt</button>
+      <p class="status" role="status"></p>
+    </section>
+
+    <section id="other">
+      <h2>Test 3: the same passkey on a second device (optional)</h2>
+      <p>
+        On another device that shares your passkeys (same Apple or Google account, for example), open this page and press
+        the button without creating anything. Press it on the first device too, and choose the same passkey: the codes must match.
+      </p>
+      <button data-do="code">Show the code</button>
+      <p class="status" role="status"></p>
+    </section>
+
+    <h2>Results</h2>
+    <p>Copy them into issue #72, and add the name of your device and of your password manager. The issue is public.</p>
+    <pre id="report"></pre>
+    <button id="copy">Copy the results</button>
+    <button id="clear">Start again</button>
+    <p id="note" class="dim" role="status"></p>
+    <p class="dim">
+      When you have finished, delete the "tradingdata.fr test" passkeys in your password manager: a web page cannot do it for you.
+    </p>
+    <script src="/passkey-test.js"></script>
+  </body>
+</html>

@@ -53,6 +53,7 @@ PUBLIC = frozenset({
     "/logo.svg", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/share.png",
     "/sign-in-logo.png",
     "/manifest.webmanifest", "/home.css",
+    "/passkey-test.html", "/passkey-test.js",  # essai jetable pour #72, à ne pas fusionner
     *(f"/home-{image}.{lang}.webp" for image in ("terminal", "compare", "options", "curve", "economy")
       for lang in auth.LANGUAGES),
 })
