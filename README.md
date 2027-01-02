@@ -93,6 +93,31 @@ Exchange rates for the portfolio are the ECB's daily reference rates, since 1999
 ECB does not publish, the rate is missing: a total that needs it must be marked as incomplete. These rates are never simulated,
 and do not cover crypto. They are kept in `backend/.cache/` too. A screen that uses them must name the ECB as the source.
 
+Daily prices for the portfolio, risk and strategies come from `backend/prices.py`: the open and close of a stock, fund, index or
+crypto, since 1980 at the earliest. No screen uses them yet (#55).
+
+- They are never simulated, whatever `TERMINAL_DATA` says. With `mock`, or if the source does not answer, a price is missing.
+  A closed day takes the last price before it, up to 7 days.
+- Yahoo's closes are already adjusted for later splits, but not for dividends. By default the adjustment is undone, to give the
+  price traded on the day, which matches the quantities in the ledger. `adjusted=True` gives the continuous series, for charts
+  and returns. On a day without a session, the price is for one share of that day: if a split took place since the last session,
+  it is that session's price converted to the new shares.
+- **Rule for callers:** a split that Yahoo did not list yet when the prices were downloaded (up to 6 hours ago, or 7 days in an
+  outage) is not converted, and `backend/prices.py` cannot tell. If `latest` is true and the ledger has a split after
+  `Price.day` and up to the valuation day, treat the price as missing. A converted price is never `latest`.
+- Yahoo's splits are sometimes wrong, or its earlier prices not adjusted, or adjusted twice. Prices traded before a split are then
+  missing, not guessed: when the ratio is implausible (over 500 for 1), when no price follows the split yet, or when the price
+  jumps by about that ratio, in either direction. In this last case they are missing from the adjusted series too. A list can
+  therefore start later than asked. A false split with an ordinary ratio, or a wrong adjustment for a ratio below 1.5, cannot be
+  detected.
+- Prices quoted in pence, US or South African cents, agorot or Kuwaiti fils are converted to the main unit. Yahoo gives no
+  currency for some indices: it is then unknown.
+- For today, the price is the latest known, up to 6 hours old (more during an outage), and marked as such, even if it comes from
+  an earlier session. The history leaves today out, as it only has closes.
+- They are kept in `backend/.cache/`: 5 years per symbol, or the whole history once an older date is asked for. Above 50 MB, the
+  oldest files are deleted.
+- The source is one small class, `Yahoo`, to be replaced before prices are shown to the public (#21).
+
 Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ, ^SPX…): Yahoo
 does not publish options on European stocks. Historical volatility is calculated for every security.
 
@@ -582,6 +607,7 @@ backend/serve.py        deployment: access control, API and built interface on a
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache
 backend/rates.py        daily exchange rates with their history (ECB), to value a portfolio
+backend/prices.py       daily prices with their history, never simulated, to value a portfolio
 backend/options.py      option chains, historical and implied volatility, most active stocks
 frontend/src/App.tsx    page layout, command routing, function keys
 frontend/src/commands.ts command line parser

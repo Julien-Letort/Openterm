@@ -133,3 +133,14 @@ def test_partial_download_is_completed_from_the_cache_and_retried_soon(today, tm
     monkeypatch.setattr(macro.time, "time", lambda: now + macro.RETRY_SECONDS + 1)
     macro.disk_cached("macro_US", build)
     assert len(calls) == 2
+
+
+def test_a_cache_file_deleted_during_the_read_is_downloaded_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(macro, "CACHE_DIR", tmp_path)
+    (tmp_path / "x.json").write_text("{}")
+
+    def deleted(self, **options):
+        raise FileNotFoundError(self)
+
+    monkeypatch.setattr(type(tmp_path), "read_text", deleted)
+    assert macro.disk_cached("x", lambda: {"points": [1]}) == {"points": [1]}
