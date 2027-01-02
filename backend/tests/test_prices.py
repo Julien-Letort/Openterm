@@ -1,4 +1,5 @@
 import json
+import os
 import threading
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -80,6 +81,12 @@ def test_the_session_of_today_is_not_a_close(source):
     assert prices.close("MC.PA", TODAY).latest
     assert not prices.close("MC.PA", date(2026, 12, 28)).latest
     assert [p.day for p in prices.history("MC.PA", date(2026, 12, 23))] == DAYS[1:4]
+    # Téléchargé avant la séance demandée : ce n'est pas encore le cours de ce jour-là.
+    later = prices.close("MC.PA", TODAY + timedelta(days=1))
+    assert (later.day, later.latest) == (TODAY, True)
+    source.known["EARLY"] = prices.Daily("EUR", [(DAYS[3], 103.0, 103.0)], [], TODAY)
+    early = prices.close("EARLY", TODAY)
+    assert (early.day, early.latest) == (DAYS[3], True)
     # Le lendemain, la clôture remplace le dernier cours, et entre dans l'historique.
     source.known["MC.PA"] = prices.Daily("EUR", [(TODAY, 103.0, 105.0)], [], TODAY + timedelta(days=1))
     source.now += 24 * 3600
@@ -98,11 +105,73 @@ def test_prices_before_a_split_are_those_traded_at_the_time(source):
     assert close("X", date(2026, 12, 23), adjusted=True) == 303
 
 
-@pytest.mark.parametrize("quoted, currency", [("GBp", "GBP"), ("GBX", "GBP"), ("ZAc", "ZAR"), ("ILA", "ILS")])
+def test_a_price_from_before_a_split_is_given_in_the_shares_of_the_requested_day(source):
+    # TOPS, 2026-11 : 1 pour 10 un jour sans cotation. Ici le 26, entre les séances du 24 et du 28.
+    source.known["X"] = daily(splits=[(date(2026, 12, 26), Fraction(1, 10))])
+    assert close("X", date(2026, 12, 24)) == close("X", date(2026, 12, 25)) == Decimal("10.2")
+    price = prices.close("X", date(2026, 12, 27))
+    assert (price.day, price.open, price.close) == (date(2026, 12, 24), Decimal("101.5"), 102)
+    assert [p.close for p in prices.history("X", DAYS[2])] == [Decimal("10.2"), 103]
+
+
+@pytest.mark.parametrize("ratio", [Fraction(5000), Fraction(1, 1_000_000), Fraction(0), Fraction(-2), None])
+def test_an_implausible_split_makes_earlier_traded_prices_missing(source, ratio):
+    # NPN.JO, 2023-09-13 : Yahoo annonce 5000 pour 1, mais le cours n'a pas bougé.
+    source.known["X"] = daily(splits=[(DAYS[2], ratio)])
+    assert close("X", DAYS[1]) is None
+    assert close("X", DAYS[2]) == 102
+    assert [p.day for p in prices.history("X", DAYS[0])] == DAYS[2:4]
+    assert close("X", DAYS[1], adjusted=True) == 101
+    assert len(prices.history("X", DAYS[0], adjusted=True)) == 4
+
+
+@pytest.mark.parametrize("closes", [
+    (0.30, 0.32, 3.15, 3.09, 3.01),  # le saut est au jour de la division
+    (0.30, 0.32, 0.32, 3.09, 3.01),  # ou à la séance suivante : le premier jour n'a pas eu d'échange
+])
+def test_prices_that_yahoo_did_not_adjust_are_missing(source, closes):
+    source.known["X"] = daily(closes=closes, splits=[(DAYS[2], Fraction(1, 10))])
+    for adjusted in (False, True):
+        assert close("X", DAYS[1], adjusted=adjusted) is None
+        assert {p.close for p in prices.history("X", DAYS[0], adjusted=adjusted)} <= {Decimal("3.15"), Decimal("3.09")}
+        assert close("X", DAYS[3], adjusted=adjusted) == Decimal("3.09")
+
+
+def test_large_reverse_splits_and_ordinary_moves_are_kept(source):
+    # DCTH, 2019-12-24 : 1 pour 700, bien ajusté.
+    source.known["X"] = daily(closes=(30.1, 29.4, 28.7, 24.0, 21.25), splits=[(DAYS[2], Fraction(1, 700))])
+    assert close("X", DAYS[1]) == Decimal("0.042")
+    source.known["Y"] = daily(closes=(100.0, 100.0, 80.0, 80.0, 80.0), splits=[(DAYS[2], Fraction(2))])
+    assert close("Y", DAYS[1]) == 200
+    source.known["Z"] = daily(splits=[(DAYS[2], Fraction(1, 25_000))])
+    assert close("Z", DAYS[1]) == Decimal("0.00404")
+
+
+def test_a_split_without_a_price_after_it_cannot_be_checked(source):
+    source.known["X"] = daily(splits=[(TODAY + timedelta(days=1), Fraction(4))])
+    assert close("X", TODAY) is None
+    assert close("X", TODAY + timedelta(days=2)) is None
+    assert close("X", TODAY, adjusted=True) == 104
+
+
+@pytest.mark.parametrize("quoted, currency", [
+    ("GBp", "GBP"), ("GBX", "GBP"), ("ZAc", "ZAR"), ("ILA", "ILS"), ("USX", "USD")])
 def test_prices_in_hundredths_are_converted(source, quoted, currency):
     source.known["VUSA.L"] = daily(quoted, closes=[7512.5] * 5)
     assert close("VUSA.L", DAYS[0]) == Decimal("75.125")
     assert prices.currency("VUSA.L") == currency
+
+
+def test_prices_in_thousandths_are_converted(source):
+    source.known["NBK.KW"] = daily("KWF", closes=[1012.0] * 5)
+    assert close("NBK.KW", DAYS[0]) == Decimal("1.012")
+    assert prices.currency("NBK.KW") == "KWD"
+
+
+def test_an_index_may_have_no_currency(source):
+    source.known["^STOXX50E"] = daily(None)
+    assert prices.currency("^STOXX50E") is None
+    assert prices.close("^STOXX50E", TODAY).currency is None
 
 
 def test_prices_in_pounds_are_kept(source):
@@ -205,10 +274,25 @@ def test_simultaneous_requests_download_once(source):
 
 
 def test_memory_is_bounded(source, monkeypatch):
-    monkeypatch.setattr(prices, "MEMORY_SERIES", 3)
-    for i in range(6):
-        close(f"S{i}", TODAY)
-    assert len(prices._memory) == 3
+    monkeypatch.setattr(prices, "MEMORY_POINTS", 20)  # 5 jours par symbole, et 1 pour l'entrée
+    source.known = {f"S{i}": daily() for i in range(6)}
+    for symbol in source.known:
+        assert close(symbol, TODAY) == 104
+    assert list(prices._memory) == ["prices_S3", "prices_S4", "prices_S5"]
+
+
+def test_old_cache_files_are_deleted(source, monkeypatch, tmp_path):
+    (tmp_path / "rates_USD.json").write_text("x" * 5000)
+    source.known = {f"S{i}": daily() for i in range(6)}
+    for i, symbol in enumerate(source.known):
+        close(symbol, TODAY)
+        os.utime(tmp_path / f"prices_{symbol}.json", (i, i))
+    size = (tmp_path / "prices_S0.json").stat().st_size
+    monkeypatch.setattr(prices, "DISK_BYTES", 3 * size)
+    source.known["NEW"] = daily()
+    close("NEW", TODAY)
+    assert {p.name for p in tmp_path.iterdir()} == {
+        "rates_USD.json", "prices_S3.json", "prices_S4.json", "prices_S5.json", "prices_NEW.json"}
 
 
 def test_simulated_mode_has_no_price():
@@ -239,20 +323,23 @@ def chart(monkeypatch, tmp_path):
 
 
 def test_reading_yahoo_through_yfinance(chart):
-    stamps = [int(datetime(2024, 6, d, 7, tzinfo=timezone.utc).timestamp()) for d in (5, 6, 7, 10)]
-    quote = {"open": [1200.0, None, 120.0, 121.0], "close": [1208.88, None, 120.888, 121.79]}
+    def stamp(day):
+        return int(datetime(2024, 6, day, 7, tzinfo=timezone.utc).timestamp())
+
+    quote = {"open": [1200.0, None, 0.0, 121.0], "close": [1208.88, None, 120.888, 121.79]}
     quote |= {"high": quote["close"], "low": quote["close"], "volume": [1, 0, 1, 1]}
     chart({"chart": {"error": None, "result": [{
         "meta": {"currency": "GBp", "instrumentType": "EQUITY", "exchangeTimezoneName": "Europe/London",
                  "validRanges": ["max"]},
-        "timestamp": stamps,
-        "events": {"splits": {"x": {"date": stamps[3], "numerator": 1, "denominator": 3}}},
+        "timestamp": [stamp(d) for d in (5, 6, 7, 11)],
+        # Le 10 n'a pas de ligne : la colonne « Stock Splits » de yfinance met la division au 7.
+        "events": {"splits": {"x": {"date": stamp(10), "numerator": 1, "denominator": 25_000}}},
         "indicators": {"quote": [quote], "adjclose": [{"adjclose": [1.0, None, 1.0, 1.0]}]}}]}})
     found = prices.Yahoo().daily("X.L", date(2024, 6, 1))
     assert found.currency == "GBp"
-    assert found.rows == [(date(2024, 6, 5), 1200.0, 1208.88), (date(2024, 6, 7), 120.0, 120.888),
-                          (date(2024, 6, 10), 121.0, 121.79)]
-    assert found.splits == [(date(2024, 6, 10), Fraction(1, 3))]
+    assert found.rows == [(date(2024, 6, 5), 1200.0, 1208.88), (date(2024, 6, 7), None, 120.888),
+                          (date(2024, 6, 11), 121.0, 121.79)]
+    assert found.splits == [(date(2024, 6, 10), Fraction(1, 25_000))]
     assert abs((found.today - datetime.now(timezone.utc).date()).days) <= 1
 
 

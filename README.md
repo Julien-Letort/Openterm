@@ -98,12 +98,20 @@ crypto, since 1980 at the earliest. No screen uses them yet (#55).
 
 - They are never simulated, whatever `TERMINAL_DATA` says. With `mock`, or if the source does not answer, a price is missing.
   A closed day takes the last price before it, up to 7 days.
-- Yahoo's closes are, to our knowledge, already adjusted for later splits, but not for dividends. By default the adjustment is
-  undone, to give the price traded on the day, which matches the quantities in the ledger. `adjusted=True` gives the continuous
-  series, for charts and returns.
-- Prices quoted in pence, South African cents or agorot are converted to pounds, rand or shekels.
-- Today's price is the latest known, up to 6 hours old (more during an outage), and marked as such. It is left out of the history, which only has closes.
-- They are kept in `backend/.cache/`: 5 years per symbol, or the whole history once an older date is asked for.
+- Yahoo's closes are already adjusted for later splits, but not for dividends. By default the adjustment is undone, to give the
+  price traded on the day, which matches the quantities in the ledger. `adjusted=True` gives the continuous series, for charts
+  and returns. On a day without a session, the price is for one share of that day: if a split took place since the last session,
+  it is that session's price converted to the new shares.
+- Yahoo's splits are sometimes wrong, or its earlier prices not adjusted. Prices traded before a split are then missing, not
+  guessed: when the ratio is implausible (over 500 for 1), when no price follows the split yet, or when the price jumps by about
+  that ratio. In this last case they are missing from the adjusted series too. A list can therefore start later than asked.
+  A false split with an ordinary ratio, or an adjustment forgotten for a ratio below 1.5, cannot be detected.
+- Prices quoted in pence, US or South African cents, agorot or Kuwaiti fils are converted to the main unit. Yahoo gives no
+  currency for some indices: it is then unknown.
+- For today, the price is the latest known, up to 6 hours old (more during an outage), and marked as such, even if it comes from
+  an earlier session. The history leaves today out, as it only has closes.
+- They are kept in `backend/.cache/`: 5 years per symbol, or the whole history once an older date is asked for. Above 50 MB, the
+  oldest files are deleted.
 - The source is one small class, `Yahoo`, to be replaced before prices are shown to the public (#21).
 
 Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ, ^SPX…): Yahoo
