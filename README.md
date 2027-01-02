@@ -657,7 +657,7 @@ A person can also enter what no source gives:
   instruments. They are deleted with the instrument.
 
 Prices of an instrument are stored as one JSON text, not one field a day: Firestore indexes every field, and deleting a full
-ledger or account could then exceed the size it allows at once. Amounts in hundredths of a currency (GBX, ILA, ZAC) are refused
+ledger or account could then exceed the size it allows at once. Amounts in a smaller unit (GBX, ILA, KWF, USX, ZAC) are refused
 when saving: convert them first. Those already saved are still read.
 
 While `features.new_personal_data` is closed, all three are refused with `not_available`; other transactions are still accepted.

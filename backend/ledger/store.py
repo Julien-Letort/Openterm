@@ -21,7 +21,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import Any
 
-from ledger.model import HUNDREDTHS, EnteredPrice, Event, LedgerError
+from ledger.model import MINOR_UNITS, EnteredPrice, Event, LedgerError
 from ledger.positions import in_order
 from ledger.records import (
     Account, Book, Instrument, currencies, is_id, read_account, read_event, read_instrument, read_price, uses, write_event,
@@ -46,7 +46,7 @@ def _days(record: dict[str, str]) -> dict[str, Any]:
 
 def _check_units(used: set[str]) -> None:
     """Vérifié à l'écriture seulement : ce qui est déjà enregistré doit rester lisible."""
-    if used & HUNDREDTHS:
+    if used & MINOR_UNITS:
         raise LedgerError("invalid_currency")
 
 

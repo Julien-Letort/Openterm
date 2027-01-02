@@ -29,8 +29,8 @@ CURRENCIES = frozenset(
     "CNH "  # yuan échangé hors de Chine : pas un code ISO, mais les courtiers l'utilisent
     "ATS BEF BGN CYP DEM EEK ESP FIM FRF GRD HRK IEP ITL LTL LUF LVL MTL NLG PTE SIT SKK".split())
 
-# Centièmes que des sources donnent comme des monnaies : 100 GBX font 1 GBP. Lus comme une livre, ils fausseraient tout.
-HUNDREDTHS = frozenset({"GBX", "ILA", "ZAC"})
+# Petites unités que des sources donnent comme des monnaies, les mêmes que dans prices.py : 100 GBX font 1 GBP. Lus comme une livre, ils fausseraient tout.
+MINOR_UNITS = frozenset({"GBX", "ILA", "KWF", "USX", "ZAC"})
 
 _CASH = "cash:"
 

@@ -17,7 +17,9 @@ import features
 import ledger
 import ledger_api
 import preferences
+import prices
 from ledger import LedgerError, read_account, read_event, read_instrument, write_event
+from ledger.model import MINOR_UNITS
 from ledger.records import write_price
 from ledger.store import _one_field
 
@@ -558,6 +560,10 @@ def test_refused_prices(day, record, expected):
     with pytest.raises(LedgerError) as error:
         ledger.read_price(day, record)
     assert error.value.code == expected
+
+
+def test_the_small_units_refused_are_those_that_prices_convert():
+    assert MINOR_UNITS == {code for code in prices.MINOR_UNITS if code.isupper()}
 
 
 def test_zero_has_no_sign():
