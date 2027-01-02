@@ -76,7 +76,7 @@ jobs:
           gcloud run deploy "$SERVICE" --quiet --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
             --service-account "openterm@$PROJECT.iam.gserviceaccount.com" \
             --set-secrets AUTH0_CLIENT_SECRET=auth0-client-secret:latest,AUTH0_MANAGEMENT_CLIENT_SECRET=auth0-management-secret:latest \
-            --set-env-vars "TERMINAL_DATA=$DATA,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID,FIRESTORE_PROJECT=$PROJECT,AUTH0_MANAGEMENT_DOMAIN=$AUTH0_DOMAIN,AUTH0_MANAGEMENT_CLIENT_ID=$AUTH0_MANAGEMENT_CLIENT_ID" \
+            --set-env-vars "TERMINAL_DATA=$DATA,OPENTERM_UNENCRYPTED=on,AUTH0_DOMAIN=$AUTH0_DOMAIN,AUTH0_CLIENT_ID=$AUTH0_CLIENT_ID,FIRESTORE_PROJECT=$PROJECT,AUTH0_MANAGEMENT_DOMAIN=$AUTH0_DOMAIN,AUTH0_MANAGEMENT_CLIENT_ID=$AUTH0_MANAGEMENT_CLIENT_ID" \
             --no-invoker-iam-check --default-url --max-instances 1 --memory 1Gi
           echo "DATA=$DATA" >> "$GITHUB_ENV"
 
