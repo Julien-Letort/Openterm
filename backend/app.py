@@ -31,6 +31,7 @@ import options as opt
 import pictures
 import preferences
 import screens
+import tax_api
 from account import signed_in
 from errors import DataError, http_error, live_error
 
@@ -520,6 +521,7 @@ def fetch(method: str, *args: Any) -> tuple[Any, str]:
 
 app = FastAPI(title="Terminal API")
 app.include_router(ledger_api.router)
+app.include_router(tax_api.router)
 
 
 def _symbols(raw: str) -> list[str]:

@@ -13,6 +13,7 @@ COPY backend/requirements.lock ./
 RUN pip install --no-cache-dir -r requirements.lock
 COPY backend/*.py ./
 COPY backend/ledger/ ./ledger/
+COPY backend/tax/ ./tax/
 COPY --from=interface /build/dist /app/frontend/dist
 # backend/.cache (indicateurs économiques) doit être accessible en écriture.
 RUN mkdir .cache && chown openterm .cache

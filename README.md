@@ -89,7 +89,7 @@ and the ECB, without a key. Downloading them takes 10 to 20 s, so they are kept 
 downloaded version stays on screen. The list is configured in `backend/macro.py`.
 
 Exchange rates for the portfolio are the ECB's daily reference rates, since 1999 (`backend/rates.py`). No screen uses them yet
-(#55). A weekend or a holiday takes the last rate published before it, up to 7 days. Beyond that, or for a currency that the
+(#55), only the tax files. A weekend or a holiday takes the last rate published before it, up to 7 days. Beyond that, or for a currency that the
 ECB does not publish, the rate is missing: a total that needs it must be marked as incomplete. These rates are never simulated,
 and do not cover crypto. They are kept in `backend/.cache/` too. A screen that uses them must name the ECB as the source.
 
@@ -592,6 +592,9 @@ frontend/public/         homepage, terms and privacy policy in each language, re
 backend/auth.py         sign-in with Auth0, session cookie
 backend/ledger_api.py   addresses of the ledger, under /api/ledger
 backend/ledger/         transactions and the positions they give (see Modules)
+backend/tax_api.py      addresses of the tax module, under /api/tax
+backend/tax/            where someone lived, what to check, and the files for an accountant (see Modules)
+backend/personal.py     the other modules' personal records in Firestore: the one place to encrypt them
 backend/preferences.py  preferences saved with each account, in Firestore
 backend/account.py      changes to an account, deletion of the account and its data
 backend/terms.py        acceptance of the terms of use, kept in Firestore
@@ -625,7 +628,7 @@ Portfolio, risk and tax are being added as modules of this app, each in its own 
 | `ledger` | nothing | Stores transactions and computes positions; no screen yet (#54) |
 | `portfolio` | `ledger` | To build (#55) |
 | `risk` | `ledger`, `portfolio` | To build (#56) |
-| `tax` | `ledger` | To build (#57) |
+| `tax` | `ledger` | Points to check and files for an accountant; no screen yet, and no calculation (#57) |
 
 A module is used only through the names in its `__init__.py`. `backend/tests/test_modules.py` refuses any other import. A new
 module also needs a line in the `Dockerfile` and in `.dockerignore`.
@@ -640,6 +643,35 @@ country has its own rule, and all of them must start from the same transactions.
 Each person's ledger is in Firestore, under their account (`backend/ledger/store.py`), and is erased with it. `backend/ledger_api.py` gives
 access to it under `/api/ledger`: accounts, instruments, transactions (`events`), positions at any date, export and deletion. The caller
 chooses the identifiers, so sending the same request twice adds nothing. Quantities are text in the database, the API and the export.
+
+A module other than the ledger keeps its personal records through `personal.Records` (`backend/personal.py`), and never
+talks to Firestore itself: `all`, `read`, `write`, `change`, `delete` and `erase`, with records in the form of JSON. `change` runs
+in a database transaction, so that two devices do not overwrite each other. The number and size of the records are limited. Each
+one is stored as a single text, written and read in one place, where encryption (#72) will go. They are all erased with the account.
+
+#### Tax
+
+Nothing here says what is owed: the points are things to check, and no adviser has reviewed them yet (#57).
+
+| Address, under `/api/tax` | |
+|---|---|
+| `PUT /profile` | `{"us_person": "yes"}`, `"no"`, or `"unknown"` for "prefer not to say" |
+| `PUT /years/{year}/residence` | `{"stays": [{"country": "FR", "from": "2026-01-01"}, {"country": "US", "from": "2026-07-01"}]}`. France, the US or the UK. The first stay starts with the year, and each ends the day before the next |
+| `GET /years/{year}` | the answers and the points to check |
+| `PATCH /years/{year}/points/{id}` | what changes among `{"done": true, "ticked": {"account-id": true}, "note": "…"}` |
+| `GET /files`, `GET /files/{file}` | number of lines, transactions to review, then the lines of one file |
+| `GET /export`, `DELETE` | everything the person entered here |
+
+- **Points.** `foreign_accounts` (France, US): accounts outside the country, or without a country. `pea` (US, UK) and `isa`
+  (France, US): accounts of that type. `foreign_fund` (US): ETFs and funds whose ISIN does not start with `US`, or that have
+  none; one recorded as a stock is not detected. The US points also appear for US citizens and green card holders, and until
+  someone answers "no". When in doubt, a point is shown: all accounts and securities count, whatever the year of their transactions.
+- **Done** means that what was shown then has been checked. A new account, fund or country opens the point again.
+- **Files** (`transactions`, `sales`, `income`, `accounts`) hold the whole history. `sales` includes swaps, and `income` includes
+  rewards and taxes recorded on their own. Currency exchanges, transfers and splits are in `transactions`. Each amount is
+  also in euros, dollars and pounds, at the ECB rate of the transaction's day. When a rate is missing, the amount stays empty and
+  `rate_source` says `missing`; for something exchanged, received or paid without cash, it says `no_value`. Fees or taxes in
+  several currencies take extra lines with the same `transaction`.
 
 These tests need a local Firestore, as CI does; without it they are skipped:
 `gcloud emulators firestore start --host-port=localhost:8085`, then
