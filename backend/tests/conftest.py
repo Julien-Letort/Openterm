@@ -25,7 +25,7 @@ for pattern in ("terms.*", "confidentialite.html", "privacy.html", "privacidad.h
     "/src/demo/main.tsx", "/assets/demo-abc.js"), encoding="utf-8")
 (dist / "assets" / "demo-abc.js").write_text("// js", encoding="utf-8")
 os.environ.update(TERMINAL_DATA="mock", OPENTERM_USER="testeur", OPENTERM_PASSWORD="clé:secrète\n",
-                  OPENTERM_DIST=str(dist))
+                  OPENTERM_DIST=str(dist), OPENTERM_UNENCRYPTED="on")
 
 import macro  # noqa: E402  (après le réglage de l'environnement)
 import options  # noqa: E402

@@ -126,6 +126,7 @@
   "error.ledger_full": "se ha alcanzado el límite: no puede añadir más.",
   "error.ledger_unavailable": "no se puede acceder a sus operaciones por ahora. Inténtelo de nuevo en un momento.",
   "error.no_time_zone": "falta la zona horaria de la fecha.",
+  "error.not_available": "esta función aún no está disponible.",
   "error.unknown_account": "esta cuenta no existe o ya no existe.",
   "error.unknown_instrument": "este título no existe o ya no existe.",
   "error.confirm_identity": "esta operación requiere que se identifique de nuevo.",
