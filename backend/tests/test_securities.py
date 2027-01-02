@@ -63,8 +63,8 @@ def yahoo(monkeypatch, request):
 
 @pytest.fixture(autouse=True)
 def fresh_state(monkeypatch):
-    for name in ("_cache", "_failures", "_open_until"):
-        monkeypatch.setattr(app, name, {})
+    for name in ("_cache", "_failures", "_open_until", "_last_failed"):
+        monkeypatch.setattr(app, name, {}, raising=False)
 
 
 @pytest.mark.parametrize("query, isin", [
@@ -105,18 +105,46 @@ def test_a_failure_is_an_error_and_is_not_kept(yahoo, answer):
     assert find("lvmh")["source"] == "YAHOO"
 
 
-def test_repeated_failures_pause_the_searches_without_simulating(yahoo, monkeypatch):
+def failure(text):
+    with pytest.raises(HTTPException) as error:
+        find(text)
+    assert error.value.status_code == 502
+    return error.value.detail
+
+
+def test_different_searches_that_fail_pause_the_searches_without_simulating(yahoo, monkeypatch):
     yahoo.search = 500
-    details = []
-    for _ in range(5):
-        with pytest.raises(HTTPException) as error:
-            find("lvmh")
-        details.append(error.value.detail)
-    assert len(yahoo.calls) == app.BREAKER_FAILURES  # puis l'erreur est immédiate, avec sa cause
-    assert all(d == {"code": "live_unavailable", "params": {}, "reason": "HTTP Error 500: "} for d in details)
+    for text in ("lvmh", "vodafone"):
+        assert failure(text)["reason"] == "HTTP Error 500: "
+    paused = {"code": "live_unavailable", "params": {}, "reason": {"code": "paused", "params": {}}}
+    assert [failure(text) for text in ("lvmh", "other")] == [paused, paused]
+    assert len(yahoo.calls) == 2  # pendant la pause, Yahoo n'est plus interrogé
     yahoo.search = None
     monkeypatch.setattr(app, "_open_until", {"securities": 0})
     assert find("lvmh")["source"] == "YAHOO"
+
+
+def test_one_search_that_keeps_failing_does_not_pause_the_others(yahoo):
+    yahoo.search = 429
+    for text in ("odd", "ODD", "odd", "ódd"):
+        failure(text)
+    yahoo.search = None
+    assert find("lvmh")["source"] == "YAHOO"
+
+
+def test_a_search_is_never_shown_to_the_next_person(yahoo, monkeypatch):
+    def fail(query):
+        raise RuntimeError(f"no answer for {query}")
+    monkeypatch.setattr(app.live, "securities", fail, raising=False)
+    failure("secret-one")
+    failure("secret-two")
+    assert "secret" not in str(failure("third"))
+    assert "secret" not in str(vars(app)["_last_failed"])
+
+
+def test_an_answer_without_results_does_not_repeat_the_search(yahoo):
+    yahoo.search = {"finance": {"result": None}}
+    assert "secret-search" not in str(failure("secret-search"))
 
 
 def test_hanging_searches_do_not_hold_up_the_quotes(yahoo, monkeypatch):
@@ -212,13 +240,15 @@ def test_the_cache_shrinks_back_to_its_limit(monkeypatch):
     ("Société Générale", "Societe Generale"), ("L’Oréal", "L'Oreal"), ("Hermès", "Hermes"), ("Moët", "Moet"),
     ("Crédit Agricole", "Credit Agricole"), ("Münchener Rück", "Munchener Ruck"), ("Ørsted", "Orsted"), ("Mærsk", "Maersk"),
     ("ŁÓDŹ", "LODZ"), ("Œuvre Straße", "OEuvre Strasse"), ("A–B", "A-B"), ("iShares® S&P 500", "iShares S&P 500"),
-    ("socie\u0301te\u0301", "societe"), ("^FCHI", "^FCHI"), ("a\tb\u00a0c", "a b c")])
+    ("socie\u0301te\u0301", "societe"), ("^FCHI", "^FCHI"), ("a\tb\u00a0c", "a b c"),
+    ("a\u200bb\ufeff\u202a", "ab"), ("FR00\u200b00121014", "FR0000121014"), ("Dr. A/S", "Dr. A/S"), ("A...", "A...")])
 def test_yahoo_receives_the_text_without_accents(yahoo, text, sent):
     find(text)
     assert yahoo.calls[0][1]["q"] == sent
 
 
-@pytest.mark.parametrize("text", ["日本", "Газпром", "🙂", "Apple 🙂", "<script>", "a>b", "a\x00b", "a\u200bb", "€", "&", "\ud800"])
+@pytest.mark.parametrize("text", ["日本", "Газпром", "🙂", "Apple 🙂", "<script>", "a>b", "a\x00b", "\u200b", "€", "&", "\ud800",
+                                  "a../b", "a..\\b", "a/..", "a.. /b", "．．／a", "‥/a", "a.\u200b./", "a.\u0301./", "a.®./", "%2e%2e%2f", "a%2Fb"])
 def test_a_text_yahoo_cannot_search_is_refused_before_asking(yahoo, text):
     with pytest.raises(HTTPException) as error:
         find(text)

@@ -7,6 +7,7 @@ erreur. Seul TERMINAL_DATA=mock répond avec la petite liste ci-dessous, sous la
 from __future__ import annotations
 
 import logging
+import re
 import unicodedata
 from collections.abc import Callable
 
@@ -46,14 +47,18 @@ PLAIN = str.maketrans({
     "‐": "-", "‑": "-", "–": "-", "—": "-", "®": "", "™": "", "©": "",
 })
 
+# Yahoo refuse « < » et « > », et prend « ../ » ou un caractère codé (« %2F ») pour une attaque.
+REFUSED = re.compile(r"[<>]|\.\.\s*[/\\]|[/\\]\s*\.\.|%[0-9a-f]{2}", re.IGNORECASE)
+
 GetJson = Callable[..., dict]  # YfData.get_raw_json : lève une erreur si Yahoo refuse
 
 log = logging.getLogger("uvicorn.error")
 
 
 def plain(text: str) -> str:
-    """Sans accents ni typographie : « L’Oréal » donne « L'Oreal »."""
-    return "".join(c for c in unicodedata.normalize("NFKD", text.translate(PLAIN)) if not unicodedata.combining(c))
+    """Sans accents, typographie ni caractères invisibles : « L’Oréal » donne « L'Oreal »."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.translate(PLAIN))
+                   if not unicodedata.combining(c) and unicodedata.category(c) != "Cf")
 
 
 def clean(text: str) -> str | None:
@@ -62,7 +67,7 @@ def clean(text: str) -> str | None:
     if len(text) > MAX_QUERY:
         return None
     query = " ".join(plain(text).split())
-    if not (query.isascii() and query.isprintable() and any(c.isalnum() for c in query)) or set(query) & set("<>"):
+    if not (query.isascii() and query.isprintable() and any(c.isalnum() for c in query)) or REFUSED.search(query):
         return None
     code = query.replace(" ", "").upper()
     return code if is_isin(code) else query
@@ -88,7 +93,7 @@ def search(get_json: GetJson, query: str) -> list[dict]:
                                           "enableFuzzyQuery": False, "quotesQueryId": "tss_match_phrase_query"},
                       timeout=SEARCH_TIMEOUT)
     if not isinstance(answer.get("quotes"), list):
-        raise DataError("no_data", symbol=query)
+        raise DataError("no_quotes")  # sans le texte cherché : il reste entre la personne et Yahoo
     found = [q for q in answer["quotes"] if q.get("symbol") and q.get("quoteType") not in NOT_HELD][:MAX_RESULTS]
     quotes = _quotes(get_json, [q["symbol"] for q in found])
     hits = []

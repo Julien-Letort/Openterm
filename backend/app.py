@@ -513,7 +513,8 @@ _pool = ThreadPoolExecutor(max_workers=8)
 # Un coupe-circuit par type de donnée : une panne des actualités ne doit pas couper les cours.
 _failures: dict[str, int] = {}
 _open_until: dict[str, float] = {}
-_causes: dict[str, HTTPException] = {}  # erreur à répéter pendant la coupure, pour NEVER_SIMULATED
+# Pour NEVER_SIMULATED : empreinte de la dernière demande en échec. La même, répétée, ne coupe pas la source pour tous.
+_last_failed: dict[str, int] = {}
 
 
 def fetch(method: str, *args: Any) -> tuple[Any, str]:
@@ -523,22 +524,28 @@ def fetch(method: str, *args: Any) -> tuple[Any, str]:
     if own_pool and live is None:  # yfinance n'est pas installé
         raise live_error(ImportError("yfinance"))
     if own_pool and paused:
-        raise HTTPException(502, _causes[method].detail)
+        raise live_error(DataError("paused"))  # jamais la cause : elle peut contenir la demande d'une autre personne
     if live is not None and MODE != "mock" and (MODE == "live" or not paused):
         call = (own_pool or _pool).submit(getattr(live, method), *args)
         try:
             result = call.result(timeout=SLOW_METHODS.get(method, LIVE_TIMEOUT))
             _failures[method] = 0
+            _last_failed.pop(method, None)
             return result, live.source
         except Exception as exc:  # réseau coupé, symbole inconnu, quota…
             call.cancel()  # encore en attente : personne n'en veut plus
             if MODE == "live" and not own_pool:
                 raise live_error(exc) from exc
-            _causes[method] = live_error(exc)
+            if own_pool:
+                request = hash(str(args).casefold())
+                if _last_failed.get(method) == request:
+                    raise live_error(exc) from exc
+                _last_failed[method] = request
             _failures[method] = _failures.get(method, 0) + 1
             if _failures[method] >= BREAKER_FAILURES:
                 _open_until[method] = time.time() + BREAKER_SECONDS
                 _failures[method] = 0
+                _last_failed.pop(method, None)
             if own_pool:
                 raise live_error(exc) from exc
     return getattr(mock, method)(*args), mock.source

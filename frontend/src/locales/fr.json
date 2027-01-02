@@ -135,6 +135,7 @@
   "error.deletion_unavailable": "la suppression n'est pas disponible ici. Écrivez à privacy@tradingdata.fr.",
   "error.live_unavailable": "source live indisponible : {reason}",
   "error.timeout": "la source met trop de temps à répondre",
+  "error.paused": "trop d'échecs de suite. Réessayez dans une minute.",
   "error.no_symbol": "aucun symbole",
   "error.no_data": "aucune donnée pour {symbol}",
   "error.no_quotes": "aucune cotation exploitable",

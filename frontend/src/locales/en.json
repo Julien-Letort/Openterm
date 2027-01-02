@@ -135,6 +135,7 @@
   "error.deletion_unavailable": "deletion is not available here. Write to privacy@tradingdata.fr.",
   "error.live_unavailable": "live source unavailable: {reason}",
   "error.timeout": "the source took too long to respond",
+  "error.paused": "too many failures in a row. Try again in a minute.",
   "error.no_symbol": "no symbol",
   "error.no_data": "no data for {symbol}",
   "error.no_quotes": "no usable quote",

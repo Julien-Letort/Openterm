@@ -135,6 +135,7 @@
   "error.deletion_unavailable": "la eliminación no está disponible aquí. Escriba a privacy@tradingdata.fr.",
   "error.live_unavailable": "fuente en directo no disponible: {reason}",
   "error.timeout": "la fuente tarda demasiado en responder",
+  "error.paused": "demasiados fallos seguidos. Inténtelo de nuevo en un minuto.",
   "error.no_symbol": "ningún símbolo",
   "error.no_data": "no hay datos de {symbol}",
   "error.no_quotes": "ninguna cotización utilizable",
