@@ -290,7 +290,7 @@ def disk_cached(name: str, build: Callable[[], dict]) -> dict:
             stale = json.loads(path.read_text(encoding="utf-8"))
             if time.time() - stale["saved"] < FRESH_SECONDS:
                 return stale["data"]
-        except (ValueError, KeyError):
+        except (OSError, ValueError, KeyError):  # OSError : fichier supprimé entre-temps
             stale = None
     try:
         data = build()

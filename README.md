@@ -102,10 +102,14 @@ crypto, since 1980 at the earliest. No screen uses them yet (#55).
   price traded on the day, which matches the quantities in the ledger. `adjusted=True` gives the continuous series, for charts
   and returns. On a day without a session, the price is for one share of that day: if a split took place since the last session,
   it is that session's price converted to the new shares.
-- Yahoo's splits are sometimes wrong, or its earlier prices not adjusted. Prices traded before a split are then missing, not
-  guessed: when the ratio is implausible (over 500 for 1), when no price follows the split yet, or when the price jumps by about
-  that ratio. In this last case they are missing from the adjusted series too. A list can therefore start later than asked.
-  A false split with an ordinary ratio, or an adjustment forgotten for a ratio below 1.5, cannot be detected.
+- **Rule for callers:** a split that Yahoo did not list yet when the prices were downloaded (up to 6 hours ago, or 7 days in an
+  outage) is not converted, and `backend/prices.py` cannot tell. If `latest` is true and the ledger has a split after
+  `Price.day` and up to the valuation day, treat the price as missing. A converted price is never `latest`.
+- Yahoo's splits are sometimes wrong, or its earlier prices not adjusted, or adjusted twice. Prices traded before a split are then
+  missing, not guessed: when the ratio is implausible (over 500 for 1), when no price follows the split yet, or when the price
+  jumps by about that ratio, in either direction. In this last case they are missing from the adjusted series too. A list can
+  therefore start later than asked. A false split with an ordinary ratio, or a wrong adjustment for a ratio below 1.5, cannot be
+  detected.
 - Prices quoted in pence, US or South African cents, agorot or Kuwaiti fils are converted to the main unit. Yahoo gives no
   currency for some indices: it is then unknown.
 - For today, the price is the latest known, up to 6 hours old (more during an outage), and marked as such, even if it comes from

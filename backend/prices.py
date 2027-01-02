@@ -8,8 +8,9 @@ l'époque. Par défaut, un cours est donc celui échangé ce jour-là : 400 avan
 `adjusted=True`, la série est continue (100, puis 100) : pour un graphique, un rendement ou une stratégie. Aucune des
 deux ne tient compte des dividendes.
 
-Yahoo annonce parfois une division qui n'a pas eu lieu, ou oublie d'ajuster les cours qui la précèdent. Les cours
-d'avant une division douteuse manquent alors, au lieu d'être devinés : voir `_reliable_from`.
+Yahoo annonce parfois une division qui n'a pas eu lieu, oublie d'ajuster les cours qui la précèdent,
+ou les ajuste deux fois. Les cours d'avant une division douteuse manquent alors, au lieu d'être devinés : voir
+`_reliable_from`.
 
 Dernier cours : tant que la journée n'est pas finie à la Bourse du titre, son cours bouge encore. `close` le donne, avec
 `latest` à vrai, car c'est le plus récent ; `history` l'écarte, car ce n'est pas une clôture. Il peut avoir 6 heures, ou
@@ -45,7 +46,8 @@ MINOR_UNITS = {"GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100), "Z
 # regroupements vont plus loin : 1 pour 700 pour DCTH, 1 pour 25 000 parfois.
 PLAUSIBLE_RATIOS = Fraction(1, 100_000), Fraction(500)
 CHECKED_RATIO = 1.5  # en dessous, un cours non ajusté ressemble à une séance ordinaire
-JUMP_SHARE = 0.6  # part du rapport (en logarithme) à partir de laquelle un saut du cours trahit un ajustement oublié
+# Part du rapport (en logarithme) à partir de laquelle un saut du cours trahit un ajustement oublié, ou fait deux fois.
+JUMP_SHARE = 0.6
 JUMP_SESSIONS = 3  # le saut peut venir un peu avant ou après : un jour sans échange répète le cours précédent
 MAX_AGE = timedelta(days=7)  # comme les taux de change : un week-end ou un jour férié prend le cours qui précède
 RECENT_YEARS = 5  # assez pour presque tout ; l'historique entier n'est téléchargé que pour une date plus ancienne
@@ -154,6 +156,11 @@ def close(symbol: str, day: date, *, adjusted: bool = False, max_age: timedelta 
 
     Il correspond à une action de `day`, comme les quantités du registre. Si une division a eu lieu depuis la dernière
     séance, c'est donc le cours de cette séance ramené aux nouvelles actions, et non celui affiché ce jour-là.
+
+    Exception : une division que Yahoo n'annonçait pas encore au téléchargement, vieux de 6 heures, ou de 7 jours
+    si la source est en panne. Rien ne la signale ici. Si `latest` est vrai et que le registre a une division après
+    `Price.day` et jusqu'à `day`, l'appelant doit donc traiter le cours comme manquant. Un cours ramené aux nouvelles
+    actions n'est jamais `latest`.
     """
     oldest = day - max_age
     series = _series(symbol, oldest)
@@ -278,7 +285,8 @@ def _reliable_from(points: list, days: list[str], splits: list[tuple[str, Fracti
     """Premiers jours fiables des cours échangés et de la série ajustée ; "" si tout l'est.
 
     Une division est douteuse si son rapport est invraisemblable, si aucun cours ne la suit encore, ou si la série, qui
-    devrait être continue, saute d'à peu près ce rapport : ses cours d'avant n'ont pas été ajustés.
+    devrait être continue, saute d'à peu près ce rapport, dans un sens ou dans l'autre : ses cours d'avant n'ont pas été
+    ajustés, ou l'ont été deux fois.
     """
     traded = adjusted = ""
     low, high = PLAUSIBLE_RATIOS
@@ -292,7 +300,7 @@ def _reliable_from(points: list, days: list[str], splits: list[tuple[str, Fracti
             continue
         for i in range(max(1, after - JUMP_SESSIONS), min(len(days), after + JUMP_SESSIONS + 1)):
             before, now = float(points[i - 1][2]), float(points[i][2])
-            if before > 0 and now > 0 and -math.log(now / before) / math.log(ratio) >= JUMP_SHARE:
+            if before > 0 and now > 0 and abs(math.log(now / before) / math.log(ratio)) >= JUMP_SHARE:
                 traded, adjusted = max(traded, day, days[i]), max(adjusted, day, days[i])
     return traded, adjusted
 

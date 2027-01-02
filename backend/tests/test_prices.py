@@ -137,6 +137,43 @@ def test_prices_that_yahoo_did_not_adjust_are_missing(source, closes):
         assert close("X", DAYS[3], adjusted=adjusted) == Decimal("3.09")
 
 
+@pytest.mark.parametrize("ratio, closes", [
+    (Fraction(4), (25.0, 25.0, 100.0, 101.0, 102.0)),
+    (Fraction(2), (14.0, 14.14, 27.02, 27.0, 27.0)),  # RELIANCE.NS, 1997-10-27
+    (Fraction(1, 10), (1000.0, 1000.0, 100.0, 101.0, 102.0)),
+])
+def test_prices_that_yahoo_adjusted_twice_are_missing(source, ratio, closes):
+    source.known["X"] = daily(closes=closes, splits=[(DAYS[2], ratio)])
+    for adjusted in (False, True):
+        assert close("X", DAYS[1], adjusted=adjusted) is None
+        assert [p.day for p in prices.history("X", DAYS[0], adjusted=adjusted)] == DAYS[2:4]
+
+
+@pytest.mark.parametrize("ratio", [Fraction(4), Fraction(1, 10), Fraction(11, 10)])
+def test_a_price_converted_for_a_split_is_never_the_latest(source, ratio):
+    """Le registre en dépend : si `latest` est vrai, une division depuis `Price.day` n'a pas été prise en compte."""
+    converted = 0
+    for offset in range(1, 12):
+        split = DAYS[0] + timedelta(days=offset)
+        source.known[f"S{offset}"] = daily(splits=[(split, ratio)])
+        for after in range(12):
+            day = split + timedelta(days=after)
+            price = prices.close(f"S{offset}", day)
+            if price and price.day < split:
+                assert not price.latest
+                converted += 1
+    assert converted
+
+
+def test_a_split_that_the_cache_does_not_know_leaves_the_price_as_it_was(source):
+    close("MC.PA", TODAY)
+    split = TODAY + timedelta(days=1)
+    source.known["MC.PA"] = daily(closes=[c / 4 for c in (100.0, 101.0, 102.0, 103.0, 104.0)],
+                                  splits=[(split, Fraction(4))])
+    price = prices.close("MC.PA", split)
+    assert (price.day, price.close, price.latest) == (TODAY, 104, True)  # à l'appelant de l'écarter
+
+
 def test_large_reverse_splits_and_ordinary_moves_are_kept(source):
     # DCTH, 2019-12-24 : 1 pour 700, bien ajusté.
     source.known["X"] = daily(closes=(30.1, 29.4, 28.7, 24.0, 21.25), splits=[(DAYS[2], Fraction(1, 700))])
