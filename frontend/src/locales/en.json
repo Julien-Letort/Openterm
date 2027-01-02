@@ -127,6 +127,7 @@
   "error.ledger_full": "the limit is reached: you cannot add any more.",
   "error.ledger_unavailable": "your transactions cannot be reached right now. Try again in a moment.",
   "error.no_time_zone": "the date has no time zone.",
+  "error.not_available": "this feature is not available yet.",
   "error.unknown_account": "this account does not exist, or no longer does.",
   "error.unknown_instrument": "this security does not exist, or no longer does.",
   "error.confirm_identity": "this requires you to sign in again.",

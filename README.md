@@ -502,6 +502,7 @@ gcloud run services update-traffic openterm --to-latest --region europe-west1 --
 | `OPENTERM_DOMAIN` | Public address: `www` and plain HTTP lead to it. Without it, search engines are told to ignore the site |
 | `FIRESTORE_PROJECT` | Google Cloud project whose Firestore database keeps the preferences. Without it, they stay in the browser |
 | `TERMINAL_DATA` | `live` by default in the container: shows an error rather than simulated prices |
+| `OPENTERM_UNENCRYPTED` | `on` opens the features that store new kinds of personal data before they are encrypted (#72): on previews only. Leave it unset in production |
 
 **Limitations.** Yahoo sometimes blocks hosting providers' addresses: the panels then show
 "source live indisponible" (live source unavailable). The same container also runs at home, at
@@ -610,6 +611,9 @@ Portfolio, risk and tax are being added as modules of this app, each in its own 
 
 A module is used only through the names in its `__init__.py`. `backend/tests/test_modules.py` refuses any other import. A new
 module also needs a line in the `Dockerfile` and in `.dockerignore`.
+
+Until personal data is encrypted with each person's key (#72), a route that stores a new kind of it depends on
+`features.new_personal_data` (`backend/features.py`). In production, it then answers `not_available`.
 
 In the ledger, a transaction is a list of movements: a quantity of an asset, received or given, on an account. Cash is an asset
 like any other, so positions are a sum. Quantities are exact decimals, never floating point. There is no cost basis: each

@@ -33,9 +33,25 @@ instead of "Working together" below.
 - A link to a Claude conversation is not a handover: the other person cannot open it.
 - The repository is public. Never post secrets, personal details or private business information.
 
-**Merging** to `main` deploys to production when the app changes. A person decides each merge.
+**Merging** to `main` deploys to production when the app changes. A person decides each merge, except for the back-end
+work below.
 
 A lasting rule or decision that both should follow belongs in this file, through a pull request. Keep it short.
+
+## Back-end work, without waiting for a person
+
+Simon authorised this on 2027-01-02, for the issues of the back-end plan only (#103 to #116; the plan is on #55). Simon's
+Claude creates those issues and pull requests, chooses the order, watches, fixes and merges them. Everything else,
+including other people's pull requests, keeps the rules above.
+
+- **In parallel:** up to 4 agents at a time, each on its own issue, branch and worktree. Two agents do not change the
+  same files at the same time. Only the main session merges.
+- **Merge** when all checks pass on the latest commit, an agent that did not write the code has reviewed it, and no review
+  comment is unanswered. Then watch the deployment. If it fails, stop merging, and fix or revert first.
+- **Questions** go on #117, without stopping work. A pull request that needs the answer waits, and says so; the others go on.
+- **Ask first** before choosing a paid service, changing the terms of use, or deleting data.
+- **Personal data:** what stores new kinds of it stays switched off in production until it is encrypted (#72, #103).
+  Update the privacy policy in the same pull request, and list the change on #117 for Simon to check.
 
 ## Checks before pushing
 
