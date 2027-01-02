@@ -93,6 +93,19 @@ Exchange rates for the portfolio are the ECB's daily reference rates, since 1999
 ECB does not publish, the rate is missing: a total that needs it must be marked as incomplete. These rates are never simulated,
 and do not cover crypto. They are kept in `backend/.cache/` too. A screen that uses them must name the ECB as the source.
 
+Daily prices for the portfolio, risk and strategies come from `backend/prices.py`: the open and close of a stock, fund, index or
+crypto, since 1980 at the earliest. No screen uses them yet (#55).
+
+- They are never simulated, whatever `TERMINAL_DATA` says. With `mock`, or if the source does not answer, a price is missing.
+  A closed day takes the last price before it, up to 7 days.
+- Yahoo's closes are, to our knowledge, already adjusted for later splits, but not for dividends. By default the adjustment is
+  undone, to give the price traded on the day, which matches the quantities in the ledger. `adjusted=True` gives the continuous
+  series, for charts and returns.
+- Prices quoted in pence, South African cents or agorot are converted to pounds, rand or shekels.
+- Today's price is the latest known, up to 6 hours old (more during an outage), and marked as such. It is left out of the history, which only has closes.
+- They are kept in `backend/.cache/`: 5 years per symbol, or the whole history once an older date is asked for.
+- The source is one small class, `Yahoo`, to be replaced before prices are shown to the public (#21).
+
 Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ, ^SPX…): Yahoo
 does not publish options on European stocks. Historical volatility is calculated for every security.
 
@@ -578,6 +591,7 @@ backend/serve.py        deployment: access control, API and built interface on a
 backend/screens.py      screen contents, performance, currency matrix, yield curve
 backend/macro.py        economic indicators (FRED, ECB), disk cache
 backend/rates.py        daily exchange rates with their history (ECB), to value a portfolio
+backend/prices.py       daily prices with their history, never simulated, to value a portfolio
 backend/options.py      option chains, historical and implied volatility, most active stocks
 frontend/src/App.tsx    page layout, command routing, function keys
 frontend/src/commands.ts command line parser
