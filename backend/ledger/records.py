@@ -68,13 +68,17 @@ def _currency(text: str) -> str:
     return text
 
 
-def _isin(text: str) -> str:
+def is_isin(text: str) -> bool:
     """Le dernier chiffre est une clé de contrôle : elle attrape presque toutes les fautes de frappe."""
     if not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]", text):
-        raise LedgerError("invalid_isin")
+        return False
     digits = "".join(str(int(c, 36)) for c in text)
     total = sum(sum(divmod(int(d) * (1 + n % 2), 10)) for n, d in enumerate(reversed(digits)))
-    if total % 10:
+    return total % 10 == 0
+
+
+def _isin(text: str) -> str:
+    if not is_isin(text):
         raise LedgerError("invalid_isin")
     return text
 

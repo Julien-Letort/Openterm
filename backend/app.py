@@ -14,6 +14,7 @@ import hashlib
 import math
 import os
 import random
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -31,8 +32,10 @@ import options as opt
 import pictures
 import preferences
 import screens
+import securities
 from account import signed_in
 from errors import DataError, http_error, live_error
+from ledger import is_isin
 
 MODE = os.environ.get("TERMINAL_DATA", "auto").lower()
 
@@ -91,6 +94,8 @@ INDEX_OPTIONS = {"^SPX", "^XSP", "^NDX", "^RUT", "^VIX"}
 # --------------------------------------------------------------------------- cache
 
 _cache: dict[str, tuple[float, Any]] = {}
+_cache_lock = threading.Lock()  # pour écrire ; jamais pendant un téléchargement
+CACHE_MAX = 2000  # une recherche est un texte libre : sans limite, la mémoire se remplirait
 
 
 def cached(key: str, ttl: float, fn: Callable[[], Any]) -> Any:
@@ -103,7 +108,10 @@ def cached(key: str, ttl: float, fn: Callable[[], Any]) -> Any:
     # Repli simulé : on ne le garde que 15 s, pour revenir vite aux vraies données.
     if isinstance(value, tuple) and len(value) == 2 and value[1] == MOCK and MODE != "mock":
         stamp = now - ttl + 15
-    _cache[key] = (stamp, value)
+    with _cache_lock:
+        _cache[key] = (stamp, value)
+        while len(_cache) > CACHE_MAX:
+            del _cache[next(iter(_cache))]  # la plus ancienne clé
     return value
 
 
@@ -266,6 +274,9 @@ class MockProvider:
 
     def policy(self) -> dict:
         return macro.mock_policy()
+
+    def securities(self, query: str) -> list[dict]:
+        return securities.mock_search(query)
 
     def news(self, symbol: str | None) -> list[dict]:
         # L'interface compose les titres : « news.mock.N » dans frontend/src/locales/.
@@ -433,6 +444,9 @@ class LiveProvider:
     def policy(self) -> dict:
         return macro.disk_cached("policy", macro.build_policy)
 
+    def securities(self, query: str) -> list[dict]:
+        return securities.search(self.yf.data.YfData().get_raw_json, query)
+
     def news(self, symbol: str | None) -> list[dict]:
         items = self.yf.Ticker(symbol or "^GSPC").news or []
         out = []
@@ -491,28 +505,49 @@ BREAKER_SECONDS = 60
 LIVE_TIMEOUT = float(os.environ.get("TERMINAL_LIVE_TIMEOUT", "8"))
 # Les écrans téléchargent un an de données pour 20 à 30 symboles : on leur laisse plus de temps.
 SLOW_METHODS = {"closes": 30.0, "curve": 30.0, "macro": 60.0, "policy": 60.0, "vol": 60.0,
-                "option_expirations": 20.0, "option_chain": 20.0, "movers": 20.0}
+                "option_expirations": 20.0, "option_chain": 20.0, "movers": 20.0, "securities": 15.0}
+# Jamais simulé hors du mode mock : une panne est une erreur. Chacun a ses propres fils d'exécution, car ses demandes en
+# attente feraient sinon échouer les cours, qui passeraient au simulé.
+NEVER_SIMULATED = {"securities": ThreadPoolExecutor(max_workers=4)}
 _pool = ThreadPoolExecutor(max_workers=8)
 # Un coupe-circuit par type de donnée : une panne des actualités ne doit pas couper les cours.
 _failures: dict[str, int] = {}
 _open_until: dict[str, float] = {}
+# Pour NEVER_SIMULATED : empreinte de la dernière demande en échec. La même, répétée, ne coupe pas la source pour tous.
+_last_failed: dict[str, int] = {}
 
 
 def fetch(method: str, *args: Any) -> tuple[Any, str]:
-    """Appelle le fournisseur live, puis retombe sur le simulé si nécessaire."""
-    use_live = live is not None and MODE != "mock" and (MODE == "live" or time.time() >= _open_until.get(method, 0))
-    if use_live:
+    """Appelle le fournisseur live, puis retombe sur le simulé si nécessaire, sauf pour NEVER_SIMULATED."""
+    own_pool = NEVER_SIMULATED.get(method) if MODE != "mock" else None
+    paused = time.time() < _open_until.get(method, 0)
+    if own_pool and live is None:  # yfinance n'est pas installé
+        raise live_error(ImportError("yfinance"))
+    if own_pool and paused:
+        raise live_error(DataError("paused"))  # jamais la cause : elle peut contenir la demande d'une autre personne
+    if live is not None and MODE != "mock" and (MODE == "live" or not paused):
+        call = (own_pool or _pool).submit(getattr(live, method), *args)
         try:
-            result = _pool.submit(getattr(live, method), *args).result(timeout=SLOW_METHODS.get(method, LIVE_TIMEOUT))
+            result = call.result(timeout=SLOW_METHODS.get(method, LIVE_TIMEOUT))
             _failures[method] = 0
+            _last_failed.pop(method, None)
             return result, live.source
         except Exception as exc:  # réseau coupé, symbole inconnu, quota…
-            if MODE == "live":
+            call.cancel()  # encore en attente : personne n'en veut plus
+            if MODE == "live" and not own_pool:
                 raise live_error(exc) from exc
+            if own_pool:
+                request = hash(str(args).casefold())
+                if _last_failed.get(method) == request:
+                    raise live_error(exc) from exc
+                _last_failed[method] = request
             _failures[method] = _failures.get(method, 0) + 1
             if _failures[method] >= BREAKER_FAILURES:
                 _open_until[method] = time.time() + BREAKER_SECONDS
                 _failures[method] = 0
+                _last_failed.pop(method, None)
+            if own_pool:
+                raise live_error(exc) from exc
     return getattr(mock, method)(*args), mock.source
 
 
@@ -737,6 +772,29 @@ def profile(symbol: str) -> dict:
     symbol = symbol.upper()
     data, src = cached(f"p:{symbol}", 600, lambda: fetch("profile", symbol))
     return {"source": src, "data": data}
+
+
+class SecuritySearch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    q: str
+
+
+@app.post("/api/securities/search")
+def find_securities(search: SecuritySearch) -> dict:
+    """Titres qui correspondent à un nom, un symbole ou un ISIN. En POST, pour que le texte ne soit pas dans l'adresse, que
+    les journaux du serveur gardent avec l'adresse IP.
+
+    Un cours de Yahoo se divise par `priceDivisor` pour être dans `currency` : 100 pour un cours en pence. Les deux sont
+    null si la monnaie est inconnue."""
+    query = securities.clean(search.q)
+    if query is None:
+        raise http_error(400, "invalid_search", max=str(securities.MAX_QUERY))
+    key = f"sec:{query.casefold()}"
+    data, src = cached(key, 120, lambda: fetch("securities", query))
+    if any(hit["currency"] is None for hit in data):  # la demande a pu échouer : on ne garde pas ce manque
+        with _cache_lock:
+            _cache.pop(key, None)
+    return {"source": src, "isin": query if is_isin(query) else None, "data": data}
 
 
 @app.get("/api/news")

@@ -12,14 +12,14 @@ from ledger.model import (
 )
 from ledger.positions import Holding, holdings, in_order
 from ledger.records import (
-    FORMAT, Account, AccountType, Book, Instrument, InstrumentType, read_account, read_day, read_event, read_instrument,
-    read_price, write_event,
+    FORMAT, Account, AccountType, Book, Instrument, InstrumentType, is_isin, read_account, read_day, read_event,
+    read_instrument, read_price, write_event,
 )
 from ledger.store import Store
 
 __all__ = [
     "FORMAT", "Account", "AccountType", "Book", "EnteredPrice", "Event", "ExchangeRate", "Holding", "Instrument",
-    "InstrumentType", "Kind", "LedgerError", "Money", "Movement", "Role", "Split", "Store", "Transaction", "amount", "cash",
-    "currency_of", "holdings", "in_order", "read_account", "read_day", "read_event", "read_instrument", "read_price",
-    "write_event",
+    "InstrumentType", "Kind", "LedgerError", "Money", "Movement", "Role", "Split", "Store", "Transaction", "amount",
+    "cash", "currency_of", "holdings", "in_order", "is_isin", "read_account", "read_day", "read_event",
+    "read_instrument", "read_price", "write_event",
 ]
