@@ -216,7 +216,7 @@ def read_price(day: str, record: Any) -> EnteredPrice:
 
 
 def _write(value: Decimal) -> str:
-    return format(value or abs(value), "f")  # str() écrirait parfois « 1E-7 » ; abs : « 0 », pas « -0 »
+    return format(value or value.copy_abs(), "f")  # str() écrirait parfois « 1E-7 » ; copy_abs : « 0 », pas « -0 »
 
 
 def write_event(event: Event) -> dict[str, Any]:

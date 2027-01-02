@@ -1,6 +1,8 @@
 *
 !backend/*.py
 !backend/ledger/*.py
+!backend/trades/*.py
+!backend/portfolio/*.py
 !backend/requirements.lock
 !frontend
 frontend/node_modules

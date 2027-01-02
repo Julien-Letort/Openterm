@@ -6,7 +6,8 @@ import pytest
 from conftest import BACKEND
 
 # Un module → les modules qu'il peut utiliser. Le risque et les impôts ne se connaissent pas.
-MODULES = {"ledger": set(), "portfolio": {"ledger"}, "risk": {"ledger", "portfolio"}, "tax": {"ledger"}}
+MODULES = {"ledger": set(), "portfolio": {"ledger"}, "risk": {"ledger", "portfolio"}, "tax": {"ledger"},
+           "trades": {"ledger", "portfolio"}}
 
 
 def imported(source):

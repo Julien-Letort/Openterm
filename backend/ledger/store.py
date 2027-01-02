@@ -205,8 +205,10 @@ class Store:
     def erase(self, user_id: str) -> None:
         """Efface tout le journal, les opérations d'abord. En cas de panne au milieu, on peut recommencer.
 
+        Encore les opérations à la fin : une autre a pu être enregistrée entre-temps. Sans compte, aucune ne peut plus l'être.
+
         Un titre et ses prix partent ensemble : un prix enregistré au même moment est effacé avec lui, ou refusé."""
-        for name in ("events", "instruments", "accounts"):
+        for name in ("events", "instruments", "accounts", "events"):
             every = self._all(user_id, name)
             while found := list(every.limit(BATCH).stream(timeout=SECONDS)):
                 batch = every._client.batch()

@@ -405,6 +405,37 @@ def test_a_price_saved_during_an_erase_does_not_survive_it(person, monkeypatch):
 
 
 @emulator
+def test_a_transaction_saved_during_an_erase_does_not_survive_it(person, monkeypatch):
+    """Dès que les anciennes opérations sont effacées, un autre appareil en enregistre, avant chaque suppression qui suit."""
+    from google.cloud.firestore_v1.batch import WriteBatch
+
+    store, commit, attempts = ledger_api.store, WriteBatch.commit, []
+    deposit = {"kind": "deposit", "when": BUY["when"], "movements": [{"account": "ib", "asset": "cash:USD", "quantity": "1"}]}
+
+    def add():
+        for id, record in (("nouvel-achat", BUY), ("versement", deposit)):
+            try:
+                store.save_event(person.user_id, read_event(id, record))
+                attempts.append((id, "saved"))
+            except LedgerError as exc:
+                attempts.append((id, exc.code))
+
+    def interrupted(batch, *args, **kwargs):
+        if "achat" not in {event.id for event in store.load(person.user_id).events}:
+            add()
+        return commit(batch, *args, **kwargs)
+
+    fill(person)
+    monkeypatch.setattr(WriteBatch, "commit", interrupted)
+    store.erase(person.user_id)
+    monkeypatch.undo()
+    assert attempts[:4] == [("nouvel-achat", "saved"), ("versement", "saved"),  # avant d'effacer les titres
+                            ("nouvel-achat", "unknown_instrument"), ("versement", "saved")]  # avant d'effacer les comptes
+    assert {result for _, result in attempts[4:]} <= {"unknown_account"}
+    assert store.load(person.user_id) == ledger.Book()
+
+
+@emulator
 def test_a_price_in_another_currency_is_refused(person):
     """Un autre appareil a changé la monnaie du titre : 4,20 dollars ne doivent pas devenir 4,20 euros."""
     price = f"{URL}/instruments/apple/prices/2026-02-01"

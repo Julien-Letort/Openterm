@@ -77,7 +77,7 @@ def amount(text: str) -> Decimal:
 def _checked(value: Decimal) -> Decimal:
     if not isinstance(value, Decimal):
         raise TypeError("Decimal attendu")
-    if not value.is_finite() or abs(value) >= MAX_AMOUNT or -value.as_tuple().exponent > MAX_DECIMALS:
+    if not value.is_finite() or value.copy_abs() >= MAX_AMOUNT or abs(value.as_tuple().exponent) > MAX_DECIMALS:
         raise LedgerError("invalid_amount")
     return value
 
