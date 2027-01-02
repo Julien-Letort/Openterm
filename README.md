@@ -606,6 +606,8 @@ frontend/public/         homepage, terms and privacy policy in each language, re
 backend/auth.py         sign-in with Auth0, session cookie
 backend/ledger_api.py   addresses of the ledger, under /api/ledger
 backend/ledger/         transactions and the positions they give (see Modules)
+backend/trades_api.py   address of the strategy test, under /api/trades
+backend/trades/         the test of a strategy on past prices (see Modules)
 backend/preferences.py  preferences saved with each account, in Firestore
 backend/account.py      changes to an account, deletion of the account and its data
 backend/terms.py        acceptance of the terms of use, kept in Firestore
@@ -641,6 +643,7 @@ Portfolio, risk and tax are being added as modules of this app, each in its own 
 | `portfolio` | `ledger` | Values the ledger and calculates gains; no address or screen yet (#55) |
 | `risk` | `ledger`, `portfolio` | To build (#56) |
 | `tax` | `ledger` | To build (#57) |
+| `trades` | `ledger`, `portfolio` | Tests a strategy on past prices; no screen yet (#114). Ideas and orders to build (#74) |
 
 A module is used only through the names in its `__init__.py`. `backend/tests/test_modules.py` refuses any other import. A new
 module also needs a line in the `Dockerfile` and in `.dockerignore`.
@@ -668,6 +671,42 @@ chooses the identifiers, so sending the same request twice adds nothing. Quantit
 These tests need a local Firestore, as CI does; without it they are skipped:
 `gcloud emulators firestore start --host-port=localhost:8085`, then
 `FIRESTORE_EMULATOR_HOST=localhost:8085 python -m pytest backend/tests`.
+
+#### Strategies
+
+`POST /api/trades/strategies/test` tries a simple rule on past prices, next to buying once and holding. The calculation is in
+`backend/trades/strategy.py`. It needs an account, and saves nothing.
+
+```json
+{"symbol": "MC.PA", "rule": "averages_cross", "average": 200, "short": 50, "years": 5, "capital": "10000", "fee": "5"}
+```
+
+| Field | |
+|---|---|
+| `rule` | `above_average`: hold while the close is above its average. `averages_cross`: hold while the short average is above the long one. `monthly`: equal parts of the capital, on the first session of the period and of each month after it |
+| `average`, `short` | 20, 50, 100 or 200 sessions. `average` for the first two rules, `short` for `averages_cross` only, and shorter |
+| `years` | 1, 3 or 5, up to the last close |
+| `capital`, `fee` | text, in the currency of the security: 100 to 1 billion, and 0 to 100 for each order |
+
+- **No knowledge of the future.** A signal comes from a close, and its order is filled at the next session's open, as in the demo.
+  The monthly purchases follow the calendar only.
+- **Same money on both sides.** `pct` is the result on the whole capital, available from the first day: with `monthly`, the rest
+  waits in cash and earns nothing. `yearly_pct` is a yearly rate that counts each sum only from the day it is due to be invested
+  (a money-weighted return): it compares monthly purchases with holding without the effect of the waiting cash.
+  It is null if no rate gives the final value, for example when nothing is left.
+- **Exact amounts.** Money, fees and quantities are decimals. Only two things are rounded: the quantity bought, down to 12
+  decimals, and the parts of `monthly`, to the cent (they still add up to the capital). Percentages and the lines use floating point. The answer gives them as text, rounded to two decimals, as is `value`.
+- **An order that the money does not cover is not placed,** and `limits` then has `orders_not_placed`. This differs from the
+  demo, where a sale can leave less than zero once the fee is paid.
+- **`currency`** is null when the source gives none, as for some indices.
+- **`limits`** always lists what the result leaves out: `past_results` (they do not predict the future), `dividends_not_counted`,
+  `taxes_not_counted`, `spreads_not_counted`, `exchange_rates_not_counted`, `cash_earns_nothing`, `fractional_shares`.
+- **No figure without its prices.** The period is never shortened: if the security, or the average before the period, does not go
+  back far enough, the answer is `too_little_history`. More than 14 days without a session, or no open on the day of an order,
+  gives `missing_prices`. A single missing session cannot be detected. Prices are never simulated: with `TERMINAL_DATA=mock`, the answer is
+  `price_unavailable`.
+- **Limits of use:** one test at a time and 10 a minute, 60 an hour for each person, and 4 at a time in all. Beyond that, the
+  answer is `too_many_tests`.
 
 ### Demo
 

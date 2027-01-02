@@ -33,6 +33,7 @@ import pictures
 import preferences
 import screens
 import securities
+import trades_api
 from account import signed_in
 from errors import DataError, http_error, live_error
 from ledger import is_isin
@@ -555,6 +556,7 @@ def fetch(method: str, *args: Any) -> tuple[Any, str]:
 
 app = FastAPI(title="Terminal API")
 app.include_router(ledger_api.router)
+app.include_router(trades_api.router)
 
 
 def _symbols(raw: str) -> list[str]:
