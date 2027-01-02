@@ -49,9 +49,9 @@ def event(day, kind, *movements, about=None):
 event.count = 0
 
 
-def split(day, asset, new, old):
+def split(day, asset, new, old, account="a"):
     event.count += 1
-    return Split(f"e{event.count:05}", datetime(day.year, day.month, day.day, 12, tzinfo=UTC), "a", asset, D(new), D(old),
+    return Split(f"e{event.count:05}", datetime(day.year, day.month, day.day, 12, tzinfo=UTC), account, asset, D(new), D(old),
                  event.count)
 
 
@@ -193,6 +193,42 @@ def test_a_transfer_of_more_than_is_known_changes_no_cost():
         "a": (D("-0.1"), near("3000")), "b": (1, near("3000"))}
 
 
+@pytest.mark.parametrize("received", ["101", "150"])
+def test_money_transferred_after_an_overdraft_keeps_the_price_of_the_day(received):
+    events = [event(D1, "withdrawal", ("USD", "-100")), event(D2, "deposit", ("USD", received)),
+              event(D2, "transfer", ("USD", "-50"), ("USD", "50", "main", "b"))]
+    assert valued(events, accounts=["b"]).paid_in.amount == near("45")
+    assert balanced(valued(events))
+
+
+def test_money_transferred_the_day_it_arrives_mixes_old_and_new():
+    events = [event(D1, "deposit", ("USD", "100")), event(D2, "deposit", ("USD", "100")),
+              event(D2, "transfer", ("USD", "-50"), ("USD", "50", "main", "b"))]
+    assert valued(events, accounts=["b"]).paid_in.amount == near("42.5")  # 50 $ à 0,85
+
+
+def test_money_that_moves_both_ways_is_a_gain_only_for_the_account_that_sold():
+    events = [event(D1, "deposit", ("USD", "100", "main", "b")), event(D2, "deposit", ("USD", "50")),
+              event(D2, "withdrawal", ("USD", "-100", "main", "b"))]
+    assert [valued(events, accounts=shown).realised.amount for shown in (None, ["a"], ["b"])] == [near("5"), 0, near("5")]
+
+
+@pytest.mark.parametrize("order", ["ab", "ba"])
+def test_the_order_of_a_split_between_accounts_changes_nothing(order):
+    events = [event(D1, "buy", ("eth", "20"), ("EUR", "-2000")),
+              event(D1, "sell", ("eth", "-10", "main", "b"), ("EUR", "1000", "main", "b")),
+              *(split(D2, "eth", "2", "1", account) for account in order)]
+    v = valued(events)
+    assert v.realised.amount == 0 and v.unrealised.amount == near("2400") and balanced(v)  # 20 × 170 € − 1 000 €
+    assert [p.average_cost for p in v.positions if p.asset == "eth"] == [near("50")] * 2
+
+
+def test_a_split_that_leaves_no_security_closes_its_cost():
+    v = valued([event(D1, "buy", ("eth", "6"), ("EUR", "-600")),
+                event(D1, "sell", ("eth", "-2", "main", "b"), ("EUR", "200", "main", "b")), split(D2, "eth", "1", "3")])
+    assert v.realised.amount == near("-400") and balanced(v)
+
+
 def test_a_transfer_from_an_empty_account():
     """Il manque l'achat : un compte doit ce que l'autre détient."""
     v = valued([event(D1, "transfer", ("btc", "-1"), ("btc", "1", "main", "b"))])
@@ -298,7 +334,7 @@ def test_nothing_is_lost_or_counted_twice(seed):
             lambda: event(day, "transfer", (money, "-" + n, "main", "b"), (money, n, "main", "a")),
             lambda: event(day, "dividend", (money, n, "main", account), (money, "-1", "tax", account), about=asset),
             lambda: event(day, "reward", (asset, n, "main", account)),
-            lambda: split(day, asset, n, "3"),
+            lambda: split(day, asset, n, "3", account),
         ])()
     events = [some() for _ in range(40)]
     for currency in ("EUR", "USD", "GBP"):

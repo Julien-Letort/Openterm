@@ -15,6 +15,9 @@ toujours vrai : un achat sur un autre compte change le prix de revient, donc le 
 Le jour d'une opération est celui de son propre fuseau. Des opérations du même jour saisies dans des fuseaux très éloignés
 peuvent donc compter dans un autre ordre : le total reste juste, mais pas toujours sa part réalisée.
 
+Une division doit être enregistrée au même instant sur tous les comptes qui ont le titre : une vente entre les deux mêlerait
+d'anciens et de nouveaux titres dans le prix moyen. Le gain total resterait juste, pas sa part réalisée.
+
 Un cours ou un taux qui manque donne un montant inconnu, et le total qui en dépend dit lesquels. Pendant le calcul, un
 montant inconnu est NaN : il rend inconnu tout ce qu'il touche, sans qu'une addition puisse l'oublier.
 """
@@ -145,6 +148,7 @@ class _Calculation:
         self.results: dict[str, Result] = {}
         self.exchanged, self.interest, self.fees, self.tax, self.paid_in = (Total() for _ in range(5))
         self.natives: dict[str, str | None] = {}
+        self.splits: dict[str, tuple[Decimal, str]] = {}  # divisions qui se suivent : quantité d'avant, premier compte
         self.today: dict[str, dict[str, tuple[Decimal, Decimal]]] = {}  # argent du jour, par compte : quantité et coût
 
     def shown(self, account: str) -> bool:
@@ -225,11 +229,19 @@ class _Calculation:
         before = self.held.get((s.account, s.asset), ZERO)
         after = self.held[s.account, s.asset] = ledger.after_split(before, s)
         lot = self.lot(s.asset)
-        old, lot.quantity = lot.quantity, lot.quantity + after - before
-        if old and old * lot.quantity <= 0:
-            # Historique incomplet, ou poussière arrondie à zéro : il n'y a plus rien à quoi rattacher ce coût.
-            self.realise(-lot.cost, s.asset, {s.account: Decimal(1)})
-            lot.cost = lot.native = ZERO
+        self.splits.setdefault(s.asset, (lot.quantity, s.account))
+        lot.quantity += after - before
+
+    def after_splits(self) -> None:
+        """Une division est enregistrée compte par compte : on ne regarde le total qu'après la dernière, pour que leur ordre
+        ne change rien. Si le total a changé de signe, l'historique est incomplet (ou c'est une poussière arrondie à zéro) :
+        il n'y a plus rien à quoi rattacher le coût."""
+        for asset, (before, account) in self.splits.items():
+            lot = self.lot(asset)
+            if before and before * lot.quantity <= 0:
+                self.realise(-lot.cost, asset, {account: Decimal(1)})
+                lot.cost = lot.native = ZERO
+        self.splits.clear()
 
     def transaction(self, t: Transaction) -> None:
         day = t.when.date()
@@ -291,7 +303,9 @@ class _Calculation:
         quantity, cost = lot.quantity, lot.cost
         today = self.today.get(asset, {}).values()
         if (more := sum((q for q, _ in today), ZERO)) > 0:
-            quantity, cost = quantity + more, cost + sum((c for _, c in today), ZERO)
+            added = sum((c for _, c in today), ZERO)
+            # Ce qui rembourse un découvert ne laisse que l'argent du jour, à son propre prix.
+            quantity, cost = (more, added) if quantity < 0 else (quantity + more, cost + added)
         if quantity > 0:
             return cost / quantity
         amount, currency = self.worth(asset, Decimal(1), day)
@@ -325,7 +339,12 @@ class _Calculation:
             if day != last:
                 self.settle()
                 last = day
-            self.split(event) if isinstance(event, Split) else self.transaction(event)
+            if isinstance(event, Split):
+                self.split(event)
+            else:
+                self.after_splits()
+                self.transaction(event)
+        self.after_splits()
         self.settle()
 
         found = [self.position(account, asset, quantity) for (account, asset), quantity in sorted(self.held.items())
