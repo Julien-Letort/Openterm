@@ -118,6 +118,19 @@ crypto, since 1980 at the earliest. No screen uses them yet (#55).
   oldest files are deleted.
 - The source is one small class, `Yahoo`, to be replaced before prices are shown to the public (#21).
 
+`POST /api/securities/search`, with `{"q": "..."}`, finds a security by name, symbol or ISIN (`backend/securities.py`), for the
+ledger. No screen uses it yet (#54). It is a POST so that the text stays out of the address, which access logs keep next to the IP
+address. Results come from Yahoo, 10 at most, without indices and currency pairs. In `auto` mode too, a failure is an error, never a
+simulated security: only `mock` answers from a short fixed list, with the source `MOCK`. After 2 different searches fail in a row,
+all searches return the error `paused` for 60 s. It never repeats what someone searched for.
+
+- Yahoo receives the text without accents or invisible characters, because it finds nothing with accents. Text that it refuses,
+  such as Chinese, an emoji or `../`, returns `invalid_search`.
+- `currency` is the one that the ledger expects, and `priceDivisor` is what to divide Yahoo's price by: 100 for a London price in
+  pence (`GBp`) or a US one in cents (`USX`), 1000 for a Kuwaiti one in fils (`KWF`), otherwise 1. Both are null if Yahoo gives no
+  currency, or an unknown code. `backend/prices.py` already converts its prices: do not divide them again.
+- `isin` repeats the code when the search was one.
+
 Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ, ^SPX…): Yahoo
 does not publish options on European stocks. Historical volatility is calculated for every security.
 
@@ -581,6 +594,7 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history?warmup= /
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
+                        POST /api/securities/search
 deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
 deploy/setup-domain.sh  one-time connection of the production domain
 deploy/check.sh         checks after each deployment
@@ -605,6 +619,7 @@ backend/screens.py      screen contents, performance, currency matrix, yield cur
 backend/macro.py        economic indicators (FRED, ECB), disk cache
 backend/rates.py        daily exchange rates with their history (ECB), to value a portfolio
 backend/prices.py       daily prices with their history, never simulated, to value a portfolio
+backend/securities.py   search for a security by name, symbol or ISIN
 backend/options.py      option chains, historical and implied volatility, most active stocks
 frontend/src/App.tsx    page layout, command routing, function keys
 frontend/src/commands.ts command line parser
