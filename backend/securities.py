@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 from errors import DataError
 from ledger import InstrumentType, is_isin
+from prices import MINOR_UNITS
 
 MAX_QUERY = 100  # caractères
 MAX_RESULTS = 10
@@ -29,9 +30,6 @@ TYPES = {
     "OPTION": InstrumentType.OPTION, "FUTURE": InstrumentType.FUTURE, "CRYPTOCURRENCY": InstrumentType.CRYPTO,
 }
 NOT_HELD = {"INDEX", "CURRENCY"}  # on ne détient pas un indice ; une monnaie n'est pas un titre
-# Codes de Yahoo pour un cours donné en fraction de la monnaie : pence, cents, agorot, fils (un millième de dinar).
-FRACTIONS = {"GBp": ("GBP", 100), "GBX": ("GBP", 100), "USX": ("USD", 100), "ZAc": ("ZAR", 100), "ILA": ("ILS", 100),
-             "KWF": ("KWD", 1000)}
 # Monnaies de la norme ISO 4217. Un code absent d'ici peut désigner une autre fraction : la monnaie est alors inconnue.
 CURRENCIES = frozenset(
     "AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY "
@@ -75,7 +73,7 @@ def clean(text: str) -> str | None:
 
 def price_currency(code: str | None) -> tuple[str | None, int | None]:
     """Monnaie au sens du journal, et nombre par lequel diviser un cours de Yahoo : « GBp » donne ("GBP", 100)."""
-    return FRACTIONS.get(code) or ((code, 1) if code in CURRENCIES else (None, None))
+    return MINOR_UNITS.get(code) or ((code, 1) if code in CURRENCIES else (None, None))
 
 
 def _hit(symbol: str, name: str, kind: InstrumentType, currency: str | None, exchange: str | None) -> dict:
