@@ -7,9 +7,8 @@ erreur. Seul TERMINAL_DATA=mock répond avec la petite liste ci-dessous, sous la
 from __future__ import annotations
 
 import logging
-import re
+import unicodedata
 from collections.abc import Callable
-from typing import Any
 
 from errors import DataError
 from ledger import InstrumentType, is_isin
@@ -25,32 +24,53 @@ SEARCH_TIMEOUT, QUOTE_TIMEOUT = 8, 4  # secondes
 
 TYPES = {
     "EQUITY": InstrumentType.STOCK, "ETF": InstrumentType.ETF, "MUTUALFUND": InstrumentType.FUND,
-    "MONEYMARKET": InstrumentType.FUND, "BOND": InstrumentType.BOND, "OPTION": InstrumentType.OPTION,
-    "FUTURE": InstrumentType.FUTURE, "CRYPTOCURRENCY": InstrumentType.CRYPTO,
+    "MONEYMARKET": InstrumentType.FUND, "MONEY_MARKET": InstrumentType.FUND, "BOND": InstrumentType.BOND,
+    "OPTION": InstrumentType.OPTION, "FUTURE": InstrumentType.FUTURE, "CRYPTOCURRENCY": InstrumentType.CRYPTO,
 }
 NOT_HELD = {"INDEX", "CURRENCY"}  # on ne détient pas un indice ; une monnaie n'est pas un titre
-# Cours donnés en centièmes de la monnaie : pence, cents sud-africains, agorot.
-HUNDREDTHS = {"GBp": "GBP", "GBX": "GBP", "ZAc": "ZAR", "ILA": "ILS"}
+# Codes de Yahoo pour un cours donné en fraction de la monnaie : pence, cents, agorot, fils (un millième de dinar).
+FRACTIONS = {"GBp": ("GBP", 100), "GBX": ("GBP", 100), "USX": ("USD", 100), "ZAc": ("ZAR", 100), "ILA": ("ILS", 100),
+             "KWF": ("KWD", 1000)}
+# Monnaies de la norme ISO 4217. Un code absent d'ici peut désigner une autre fraction : la monnaie est alors inconnue.
+CURRENCIES = frozenset(
+    "AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY "
+    "COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS "
+    "INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP "
+    "MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR "
+    "SDG SEK SGD SHP SLE SOS SRD SSP STN SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST "
+    "XAF XCD XOF XPF YER ZAR ZMW ZWG".split())
+# Yahoo ne trouve rien avec des accents. Ces caractères-ci ne se décomposent pas en une lettre et un accent.
+PLAIN = str.maketrans({
+    "ø": "o", "Ø": "O", "œ": "oe", "Œ": "OE", "æ": "ae", "Æ": "AE", "ß": "ss", "ẞ": "SS", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D",
+    "ð": "d", "Ð": "D", "þ": "th", "Þ": "Th", "ı": "i", "’": "'", "‘": "'", "ʼ": "'", "´": "'", "“": '"', "”": '"',
+    "‐": "-", "‑": "-", "–": "-", "—": "-", "®": "", "™": "", "©": "",
+})
 
 GetJson = Callable[..., dict]  # YfData.get_raw_json : lève une erreur si Yahoo refuse
 
 log = logging.getLogger("uvicorn.error")
 
 
+def plain(text: str) -> str:
+    """Sans accents ni typographie : « L’Oréal » donne « L'Oreal »."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.translate(PLAIN)) if not unicodedata.combining(c))
+
+
 def clean(text: str) -> str | None:
-    """La recherche telle qu'on l'envoie ; None si elle est vide ou trop longue. Un ISIN perd ses espaces."""
+    """La recherche telle qu'on l'envoie. None si elle est vide, trop longue, ou écrite avec des caractères que Yahoo
+    refuse : il répondrait par une erreur, qui passerait pour une panne. Un ISIN perd ses espaces."""
     if len(text) > MAX_QUERY:
         return None
-    query = " ".join(text.split())
+    query = " ".join(plain(text).split())
+    if not (query.isascii() and query.isprintable() and any(c.isalnum() for c in query)) or set(query) & set("<>"):
+        return None
     code = query.replace(" ", "").upper()
-    return code if is_isin(code) else query or None
+    return code if is_isin(code) else query
 
 
 def price_currency(code: str | None) -> tuple[str | None, int | None]:
     """Monnaie au sens du journal, et nombre par lequel diviser un cours de Yahoo : « GBp » donne ("GBP", 100)."""
-    if code in HUNDREDTHS:
-        return HUNDREDTHS[code], 100
-    return (code, 1) if code and re.fullmatch(r"[A-Z]{3}", code) else (None, None)
+    return FRACTIONS.get(code) or ((code, 1) if code in CURRENCIES else (None, None))
 
 
 def _hit(symbol: str, name: str, kind: InstrumentType, currency: str | None, exchange: str | None) -> dict:
@@ -70,19 +90,24 @@ def search(get_json: GetJson, query: str) -> list[dict]:
     if not isinstance(answer.get("quotes"), list):
         raise DataError("no_data", symbol=query)
     found = [q for q in answer["quotes"] if q.get("symbol") and q.get("quoteType") not in NOT_HELD][:MAX_RESULTS]
-    currencies = _currencies(get_json, [q["symbol"] for q in found])
-    return [_hit(q["symbol"], q.get("longname") or q.get("shortname") or q["symbol"],
-                 TYPES.get(q.get("quoteType"), InstrumentType.OTHER), currencies.get(q["symbol"]),
-                 q.get("exchDisp") or q.get("exchange")) for q in found]
+    quotes = _quotes(get_json, [q["symbol"] for q in found])
+    hits = []
+    for q in found:
+        quote = quotes.get(q["symbol"], {})
+        # Le type donné avec le cours est plus sûr : la recherche prend certains ETF pour des actions.
+        kind = TYPES.get(quote.get("quoteType")) or TYPES.get(q.get("quoteType"), InstrumentType.OTHER)
+        hits.append(_hit(q["symbol"], q.get("longname") or q.get("shortname") or q["symbol"], kind, quote.get("currency"),
+                         q.get("exchDisp") or q.get("exchange")))
+    return hits
 
 
-def _currencies(get_json: GetJson, symbols: list[str]) -> dict[str, Any]:
+def _quotes(get_json: GetJson, symbols: list[str]) -> dict[str, dict]:
     """La recherche ne donne pas la monnaie : une seule demande de plus la donne pour tous. Sans réponse, elle manque."""
     if not symbols:
         return {}
     try:
         answer = get_json(QUOTE_URL, params={"symbols": ",".join(symbols), "formatted": "false"}, timeout=QUOTE_TIMEOUT)
-        return {q["symbol"]: q.get("currency") for q in answer["quoteResponse"]["result"]}
+        return {q["symbol"]: q for q in answer["quoteResponse"]["result"]}
     except Exception as exc:
         log.warning("Monnaie des titres indisponible (%s)", type(exc).__name__)
         return {}
@@ -100,6 +125,6 @@ MOCK_LIST = [
 
 
 def mock_search(query: str) -> list[dict]:
-    text = query.casefold()
+    text = plain(query).casefold()
     return [_hit(*rest) for isin, *rest in MOCK_LIST
-            if query == isin or rest[0].casefold().startswith(text) or text in rest[1].casefold()]
+            if query == isin or rest[0].casefold().startswith(text) or text in plain(rest[1]).casefold()]

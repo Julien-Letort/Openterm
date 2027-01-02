@@ -93,11 +93,18 @@ Exchange rates for the portfolio are the ECB's daily reference rates, since 1999
 ECB does not publish, the rate is missing: a total that needs it must be marked as incomplete. These rates are never simulated,
 and do not cover crypto. They are kept in `backend/.cache/` too. A screen that uses them must name the ECB as the source.
 
-`/api/securities?q=` finds a security by name, symbol or ISIN (`backend/securities.py`), for the ledger. No screen uses it yet (#54).
-Results come from Yahoo, 10 at most, without indices and currency pairs. In `auto` mode too, a failure is an error, never a simulated
-security: only `mock` answers from a short fixed list, with the source `MOCK`. `currency` is the one that the ledger expects, and
-`priceDivisor` is what to divide Yahoo's price by: 100 for a London price in pence (`GBp`), otherwise 1. Both are null if Yahoo does
-not give the currency. `isin` repeats the code when the search was one.
+`POST /api/securities/search`, with `{"q": "..."}`, finds a security by name, symbol or ISIN (`backend/securities.py`), for the
+ledger. No screen uses it yet (#54). It is a POST so that the text stays out of the address, which access logs keep next to the IP
+address. Results come from Yahoo, 10 at most, without indices and currency pairs. In `auto` mode too, a failure is an error, never a
+simulated security: only `mock` answers from a short fixed list, with the source `MOCK`. After 2 failures in a row, searches
+return that error at once for 60 s.
+
+- Yahoo receives the text without accents, because it finds nothing with them. Text that it cannot search, such as Chinese or an
+  emoji, returns `invalid_search`.
+- `currency` is the one that the ledger expects, and `priceDivisor` is what to divide Yahoo's price by: 100 for a London price in
+  pence (`GBp`) or a US one in cents (`USX`), 1000 for a Kuwaiti one in fils (`KWF`), otherwise 1. Both are null if Yahoo gives no
+  currency, or a code that is not in the tables of `securities.py`.
+- `isin` repeats the code when the search was one.
 
 Options come from Yahoo and only cover US securities and indices (AAPL, SPY, QQQ, ^SPX…): Yahoo
 does not publish options on European stocks. Historical volatility is calculated for every security.
@@ -562,7 +569,7 @@ backend/app.py          FastAPI: /api/quotes /api/markets /api/history?warmup= /
                         /api/screen/{EQ,FX,CMDTY,CRYPTO} /api/curve?region=US|EU /api/compare
                         /api/macro?region=US|EU|FR /api/policy
                         /api/options?symbol=&expiry= /api/ivol?symbol= /api/movers?kind=
-                        /api/securities?q=
+                        POST /api/securities/search
 deploy/setup-gcp.sh     one-time Google Cloud setup for GitHub Actions
 deploy/setup-domain.sh  one-time connection of the production domain
 deploy/check.sh         checks after each deployment
