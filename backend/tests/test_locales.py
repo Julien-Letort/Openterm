@@ -13,6 +13,7 @@ import ledger_api
 import macro
 import options as opt
 import screens
+import tax_api
 from errors import DataError
 
 LOCALES = {p.stem: json.loads(p.read_text(encoding="utf-8"))
@@ -61,7 +62,7 @@ def test_every_error_code_used_is_declared():
     used = set()
     for file in BACKEND.glob("*.py"):
         used |= set(re.findall(r'(?:DataError\(|detail\(|http_error\(\d+, )"(\w+)"', file.read_text(encoding="utf-8")))
-    assert used | ledger_api.CODES == errors.CODES
+    assert used | ledger_api.CODES | tax_api.CODES == errors.CODES
 
 
 @pytest.mark.parametrize("failure, reason", [
