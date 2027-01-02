@@ -121,6 +121,7 @@
   "error.invalid_date": "cette date n'est pas valable.",
   "error.invalid_instrument": "ce titre n'est pas valable. Vérifiez le symbole, le type et la monnaie.",
   "error.invalid_isin": "ce code ISIN n'est pas valable : vérifiez qu'il est bien recopié.",
+  "error.invalid_search": "tapez un nom, un symbole ou un code ISIN, de {max} caractères au plus.",
   "error.invalid_split": "cette division de titres n'est pas valable.",
   "error.invalid_transaction": "les montants de cette opération ne correspondent pas à son type.",
   "error.ledger_full": "la limite est atteinte : vous ne pouvez pas en ajouter d'autres.",

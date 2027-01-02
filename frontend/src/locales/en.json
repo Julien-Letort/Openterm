@@ -121,6 +121,7 @@
   "error.invalid_date": "this date is not valid.",
   "error.invalid_instrument": "this security is not valid. Check the symbol, type and currency.",
   "error.invalid_isin": "this ISIN code is not valid: check that it was copied correctly.",
+  "error.invalid_search": "type a name, a symbol or an ISIN code, of {max} characters at most.",
   "error.invalid_split": "this split is not valid.",
   "error.invalid_transaction": "the amounts of this transaction do not match its type.",
   "error.ledger_full": "the limit is reached: you cannot add any more.",

@@ -121,6 +121,7 @@
   "error.invalid_date": "esta fecha no es válida.",
   "error.invalid_instrument": "este título no es válido. Compruebe el símbolo, el tipo y la moneda.",
   "error.invalid_isin": "este código ISIN no es válido: compruebe que esté bien copiado.",
+  "error.invalid_search": "escriba un nombre, un símbolo o un código ISIN, de {max} caracteres como máximo.",
   "error.invalid_split": "esta división de títulos no es válida.",
   "error.invalid_transaction": "los importes de esta operación no corresponden a su tipo.",
   "error.ledger_full": "se ha alcanzado el límite: no puede añadir más.",

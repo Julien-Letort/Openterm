@@ -31,8 +31,10 @@ import options as opt
 import pictures
 import preferences
 import screens
+import securities
 from account import signed_in
 from errors import DataError, http_error, live_error
+from ledger import is_isin
 
 MODE = os.environ.get("TERMINAL_DATA", "auto").lower()
 
@@ -91,6 +93,7 @@ INDEX_OPTIONS = {"^SPX", "^XSP", "^NDX", "^RUT", "^VIX"}
 # --------------------------------------------------------------------------- cache
 
 _cache: dict[str, tuple[float, Any]] = {}
+CACHE_MAX = 2000  # une recherche est un texte libre : sans limite, la mémoire se remplirait
 
 
 def cached(key: str, ttl: float, fn: Callable[[], Any]) -> Any:
@@ -104,6 +107,8 @@ def cached(key: str, ttl: float, fn: Callable[[], Any]) -> Any:
     if isinstance(value, tuple) and len(value) == 2 and value[1] == MOCK and MODE != "mock":
         stamp = now - ttl + 15
     _cache[key] = (stamp, value)
+    if len(_cache) > CACHE_MAX:
+        _cache.pop(next(iter(_cache)), None)  # la plus ancienne clé
     return value
 
 
@@ -266,6 +271,9 @@ class MockProvider:
 
     def policy(self) -> dict:
         return macro.mock_policy()
+
+    def securities(self, query: str) -> list[dict]:
+        return securities.mock_search(query)
 
     def news(self, symbol: str | None) -> list[dict]:
         # L'interface compose les titres : « news.mock.N » dans frontend/src/locales/.
@@ -433,6 +441,9 @@ class LiveProvider:
     def policy(self) -> dict:
         return macro.disk_cached("policy", macro.build_policy)
 
+    def securities(self, query: str) -> list[dict]:
+        return securities.search(self.yf.data.YfData().get_raw_json, query)
+
     def news(self, symbol: str | None) -> list[dict]:
         items = self.yf.Ticker(symbol or "^GSPC").news or []
         out = []
@@ -491,7 +502,9 @@ BREAKER_SECONDS = 60
 LIVE_TIMEOUT = float(os.environ.get("TERMINAL_LIVE_TIMEOUT", "8"))
 # Les écrans téléchargent un an de données pour 20 à 30 symboles : on leur laisse plus de temps.
 SLOW_METHODS = {"closes": 30.0, "curve": 30.0, "macro": 60.0, "policy": 60.0, "vol": 60.0,
-                "option_expirations": 20.0, "option_chain": 20.0, "movers": 20.0}
+                "option_expirations": 20.0, "option_chain": 20.0, "movers": 20.0, "securities": 15.0}
+# Jamais simulé hors du mode mock : une panne est une erreur, comme en mode live.
+NEVER_SIMULATED = {"securities"}
 _pool = ThreadPoolExecutor(max_workers=8)
 # Un coupe-circuit par type de donnée : une panne des actualités ne doit pas couper les cours.
 _failures: dict[str, int] = {}
@@ -499,20 +512,23 @@ _open_until: dict[str, float] = {}
 
 
 def fetch(method: str, *args: Any) -> tuple[Any, str]:
-    """Appelle le fournisseur live, puis retombe sur le simulé si nécessaire."""
-    use_live = live is not None and MODE != "mock" and (MODE == "live" or time.time() >= _open_until.get(method, 0))
+    """Appelle le fournisseur live, puis retombe sur le simulé si nécessaire, sauf pour NEVER_SIMULATED."""
+    real_only = MODE == "live" or (MODE != "mock" and method in NEVER_SIMULATED)
+    use_live = live is not None and MODE != "mock" and (real_only or time.time() >= _open_until.get(method, 0))
     if use_live:
         try:
             result = _pool.submit(getattr(live, method), *args).result(timeout=SLOW_METHODS.get(method, LIVE_TIMEOUT))
             _failures[method] = 0
             return result, live.source
         except Exception as exc:  # réseau coupé, symbole inconnu, quota…
-            if MODE == "live":
+            if real_only:
                 raise live_error(exc) from exc
             _failures[method] = _failures.get(method, 0) + 1
             if _failures[method] >= BREAKER_FAILURES:
                 _open_until[method] = time.time() + BREAKER_SECONDS
                 _failures[method] = 0
+    if real_only:  # yfinance n'est pas installé
+        raise live_error(ImportError("yfinance"))
     return getattr(mock, method)(*args), mock.source
 
 
@@ -737,6 +753,17 @@ def profile(symbol: str) -> dict:
     symbol = symbol.upper()
     data, src = cached(f"p:{symbol}", 600, lambda: fetch("profile", symbol))
     return {"source": src, "data": data}
+
+
+@app.get("/api/securities")
+def find_securities(q: str = "") -> dict:
+    """Titres qui correspondent à un nom, un symbole ou un ISIN. Un cours de Yahoo se divise par `priceDivisor` pour être
+    dans `currency` : 100 pour un cours en pence. Les deux sont null si la monnaie est inconnue."""
+    query = securities.clean(q)
+    if query is None:
+        raise http_error(400, "invalid_search", max=str(securities.MAX_QUERY))
+    data, src = cached(f"sec:{query.casefold()}", 120, lambda: fetch("securities", query))
+    return {"source": src, "isin": query if is_isin(query) else None, "data": data}
 
 
 @app.get("/api/news")

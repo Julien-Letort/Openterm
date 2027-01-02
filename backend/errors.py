@@ -11,8 +11,8 @@ from fastapi import HTTPException
 CODES = {
     "account_not_changed", "account_not_editable", "confirm_identity", "deletion_failed", "deletion_unavailable",
     "empty_curve", "empty_screen", "empty_series", "in_use", "incomplete", "invalid_account", "invalid_amount",
-    "invalid_currency", "invalid_date", "invalid_instrument", "invalid_isin", "invalid_split",
-    "invalid_transaction", "ledger_full", "ledger_unavailable", "live_unavailable", "no_closes", "no_data",
+    "invalid_currency", "invalid_date", "invalid_instrument", "invalid_isin", "invalid_search",
+    "invalid_split", "invalid_transaction", "ledger_full", "ledger_unavailable", "live_unavailable", "no_closes", "no_data",
     "no_expirations", "no_indicators", "no_news", "no_quotes", "no_recent_data", "no_symbol", "no_time_zone",
     "password_link_failed", "picture_not_changed", "picture_too_large", "picture_unreadable",
     "preferences_not_saved", "price_unavailable", "profile_not_found", "signed_out", "timeout", "unknown_account",
