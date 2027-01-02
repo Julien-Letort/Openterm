@@ -166,6 +166,55 @@ def test_a_transfer_keeps_the_cost_and_is_not_a_gain():
     assert b.value.amount == near("230") and balanced(b) and balanced(valued(events, accounts=["a"]))
 
 
+def test_a_transfer_of_more_than_is_known_keeps_the_known_cost():
+    events = [event(D1, "deposit", ("EUR", "3000")), event(D1, "buy", ("btc", "0.9"), ("EUR", "-2700")),
+              event(D2, "transfer", ("btc", "-1"), ("btc", "1", "main", "b"))]
+    v = valued(events)
+    assert v.realised.amount == 0 and balanced(v)
+    held = {p.account: p for p in v.positions if p.asset == "btc"}
+    assert held["b"].average_cost == near("3060")  # 2 700 €, et 0,1 au cours de 3 600 €
+    assert (held["a"].quantity, held["a"].average_cost) == (D("-0.1"), near("3600"))
+
+
+def test_a_transfer_of_an_unknown_cost_realises_nothing():
+    events = [event(D1, "deposit", ("obscure", "2")), event(D2, "transfer", ("obscure", "-1"), ("obscure", "1", "main", "b"))]
+    for v in (valued(events), valued(events[:1] + [event(D2, "transfer", ("obscure", "-2"), ("obscure", "2", "main", "b"))])):
+        assert not v.realised.missing and v.unrealised.missing == {"obscure"}
+
+
+def test_an_exchange_with_one_unknown_rate_is_not_a_loss():
+    for sides in ((("EUR", "-2000"), ("TWD", "70000")), (("TWD", "70000"), ("EUR", "-2000"))):
+        v = valued([event(D1, "deposit", ("EUR", "10000")), event(D1, "exchange", *sides)])
+        assert v.realised.amount == v.gain.amount == 0 and v.gain.missing == {"cash:TWD"}
+
+
+@pytest.mark.parametrize("unknown", [None, Price(D("5"), "TWD")])
+def test_a_swap_uses_what_is_given_when_what_is_received_has_no_value(unknown):
+    v = valued([event(D1, "deposit", ("EUR", "3000")), event(D1, "buy", ("btc", "1"), ("EUR", "-3000")),
+                event(D2, "swap", ("btc", "-1"), ("eth", "20"))],
+               prices=lambda asset, day: unknown if (asset, day) == ("eth", D2) else price(asset, day))
+    assert v.realised.amount == near("600")
+    assert next(p for p in v.positions if p.asset == "eth").average_cost == near("180") and balanced(v)
+
+
+def test_money_kept_from_one_day_to_another_gains_with_its_rate():
+    events = [event(D1, "deposit", ("USD", "100")), event(D2, "exchange", ("USD", "-50"), ("EUR", "45"))]
+    v = valued(events)
+    assert v.realised.amount == near("5") and v.unrealised.amount == near("10") and balanced(v)
+    moved = valued([events[0], event(D2, "transfer", ("USD", "-100"), ("USD", "100", "main", "b"))])
+    assert moved.realised.amount == 0 and moved.unrealised.amount == near("20")
+
+
+def test_a_security_deposited_counts_at_its_value_of_that_day():
+    v = valued([event(D1, "deposit", ("vodafone", "10")), event(D2, "withdrawal", ("vodafone", "-5"))])
+    assert v.paid_in.amount == near("25.625")  # 50 £ à 1,20, moins 27,50 £ à 1,25
+    assert v.realised.amount == near("4.375") and balanced(v)
+
+
+def test_debts_alone_have_no_weight():
+    assert [p.weight for p in valued([event(D1, "withdrawal", ("EUR", "-5"))]).positions] == [None]
+
+
 def test_a_short_sale_gains_when_the_price_falls():
     events = [event(D1, "sell", ("vodafone", "-10"), ("GBP", "50")), event(D2, "buy", ("vodafone", "15"), ("GBP", "-60"))]
     v = valued(events, "GBP")

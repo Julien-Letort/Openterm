@@ -10,6 +10,9 @@ L'argent est un actif comme un autre : des dollars gardés par quelqu'un qui com
 
 Il y a toujours : valeur − versements = gain + impôts retenus (négatifs).
 
+Le jour d'une opération est celui de son propre fuseau. Des opérations du même jour saisies dans des fuseaux très éloignés
+peuvent donc compter dans un autre ordre : le total reste juste, mais pas toujours sa part réalisée.
+
 Un cours ou un taux qui manque donne un montant inconnu, et le total qui en dépend dit lesquels. Pendant le calcul, un
 montant inconnu est NaN : il rend inconnu tout ce qu'il touche, sans qu'une addition puisse l'oublier.
 """
@@ -222,12 +225,16 @@ class _Calculation:
                 # Une vente puis un achat, à la valeur de ce qui est reçu ; à défaut, de ce qui est donné.
                 given, received = sorted(main, key=lambda m: m.quantity)
                 amount, currency = self.worth(received.asset, received.quantity, day)
-                if amount.is_nan():
+                if self.converted(amount, currency, self.currency, day).is_nan():
                     amount, currency = self.worth(given.asset, -given.quantity, day)
                 self.move(given, -amount, currency, day)
                 self.move(received, amount, currency, day)
             case Kind.TRANSFER:
                 self.transfer(main, day)
+            case Kind.EXCHANGE:
+                # Écart entre le taux obtenu et celui du jour. Inconnu si un seul des deux côtés l'est.
+                given, received = (self.move(m, m.quantity, currency_of(m.asset), day) for m in main)
+                self.add(self.exchanged, main[0] if given.is_nan() else main[1], given + received)
             case Kind.REWARD:
                 # Rien n'a été payé : tout ce que vaut le titre est un gain.
                 self.move(main[0], ZERO, None, day)
@@ -239,8 +246,6 @@ class _Calculation:
                             self.add(self.paid_in, m, amount)
                         case Kind.INTEREST:
                             self.add(self.interest, m, amount)
-                        case Kind.EXCHANGE:  # écart entre le taux obtenu et celui du jour
-                            self.add(self.exchanged, m, amount)
                         case Kind.DIVIDEND:
                             if self.shown(m.account):
                                 self.result(t.about).dividends.add(amount, t.about)
@@ -256,14 +261,20 @@ class _Calculation:
         given, received = sorted(main, key=lambda m: m.quantity)
         self.settle((given.account, given.asset), (received.account, received.asset))
         source, quantity = self.lot(given.account, given.asset), received.quantity
-        if source.quantity >= quantity:
-            part = quantity / source.quantity
+        cost = native = ZERO
+        covered = min(max(source.quantity, ZERO), quantity)
+        if covered:
+            part = covered / source.quantity
             cost, native = source.cost * part, source.native * part
-        else:  # découvert, ou historique incomplet
-            amount, currency = self.worth(given.asset, quantity, day)
-            cost = self.converted(amount, currency, self.currency, day)
-            native = quantity if currency_of(given.asset) else self.converted(amount, currency, self.native(given.asset), day)
-        self.enter(given.account, given.asset, -quantity, -cost, -native)
+            source.quantity -= covered
+            source.cost = source.cost - cost if source.quantity else ZERO
+            source.native = source.native - native if source.quantity else ZERO
+        if rest := quantity - covered:  # découvert, ou historique incomplet : ce qui manque compte à sa valeur du jour
+            amount, currency = self.worth(given.asset, rest, day)
+            more = self.converted(amount, currency, self.currency, day)
+            also = rest if currency_of(given.asset) else self.converted(amount, currency, self.native(given.asset), day)
+            self.enter(given.account, given.asset, -rest, -more, -also)
+            cost, native = cost + more, native + also
         self.enter(received.account, received.asset, quantity, cost, native)
         if self.shown(given.account) != self.shown(received.account):
             self.add(self.paid_in, given, -cost)
@@ -278,7 +289,7 @@ class _Calculation:
         # Rien payé : pas de taux d'achat, tout vient du cours.
         effect = (worth - lot.native) * (lot.cost / lot.native) if lot.native else unrealised
         return {"account": account, "asset": asset, "quantity": lot.quantity, "currency": money or self.native(asset),
-                "price": price and price.amount, "average_cost": _known(lot.native / lot.quantity), "value": _known(value),
+                "price": price and _known(price.amount), "average_cost": _known(lot.native / lot.quantity), "value": _known(value),
                 "unrealised": _known(unrealised), "price_effect": _known(effect), "currency_effect": _known(unrealised - effect)}
 
     def run(self) -> Valuation:
